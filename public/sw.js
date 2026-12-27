@@ -4,11 +4,17 @@
  * Router build whose JS/CSS chunks carry content-hashed names, so this
  * worker precaches the KNOWN shell URLs (routes + manifest + icons)
  * and caches the hashed chunks at RUNTIME on first load. The study
- * data (content.json + all 16 bank files) is statically imported by
- * src/lib/data.ts and bundled INTO those chunks — caching
- * /_next/static/* is what makes Library notes, flashcards and practice
- * MCQs work offline. The raw JSON files are never served as URLs, so
- * they cannot be precached by URL; see VERIFY-stage4a-pwa.md §2.
+ * data is bundled INTO those chunks — caching /_next/static/* is what
+ * makes flashcards and practice MCQs work offline. Since UI/UX4 §7
+ * the Library notes are a LAZY chunk (generated/notes.json via
+ * loadNotes() in src/lib/data.ts), not part of the shell: it is
+ * cache-first like every hashed asset, so it works offline after the
+ * first fetch (first online Library visit or tutor retrieve) — the
+ * same contract as the 16 lazy MCQ bank chunks. The note subjects/
+ * counts/titles metadata (content-meta.ts) IS in the shell, so AskBar
+ * search works offline even before the notes chunk is cached. The raw
+ * JSON files are never served as URLs, so they cannot be precached by
+ * URL; see VERIFY-stage4a-pwa.md §2.
  *
  * OFFLINE HONESTY: offline use works after the first ONLINE visit
  * (the visit that installs this worker and caches the chunks). A
@@ -28,7 +34,7 @@
  * mid-quiz. Activation then claims clients and cleans old caches.
  */
 
-const CACHE_VERSION = "etea-prep-v3";
+const CACHE_VERSION = "etea-prep-v4";
 
 // App shell: every statically prerendered route, the manifest and the
 // icons. Dynamic routes (/mock/[id], /tracks/[id]) are cached at

@@ -9,8 +9,9 @@
 // instead of a table.
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type CSSProperties } from "react";
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { FLASHCARDS, TRACKS, subjectKeyForLabel } from "@/lib/data";
 import {
   clearAttempts,
@@ -40,7 +41,33 @@ import {
 import { computeTopicStats } from "@/lib/practice-advance";
 import { lri, useLang } from "@/lib/i18n";
 import { formatAppDateTime, formatStoredDate } from "@/lib/format";
-import { AccuracyTrendChart, DueForecastChart } from "@/components/AnalysisCharts";
+import { Counter } from "@/components/motion";
+import { Skeleton } from "@/components/ui/skeleton";
+import { toast } from "@/components/Toast";
+
+// UI/UX4 7 — AnalysisCharts (Recharts) loads via next/dynamic so it
+// leaves the /analysis first-load JS; the chunk fetches only when the
+// charts render. ssr:false is behaviour-identical here: the page
+// renders its loading state until attempts load after mount, so the
+// charts never server-rendered. The loading placeholder matches the
+// chart card geometry (heading + h-64 plot area) to avoid CLS.
+function ChartSkeleton({ titleKey }: { titleKey: string }) {
+  const { t } = useLang();
+  return (
+    <div className="card p4-card-static" aria-hidden="true">
+      <h3>{t(titleKey)}</h3>
+      <Skeleton className="tw:h-64 tw:w-full" />
+    </div>
+  );
+}
+const DueForecastChart = dynamic(
+  () => import("@/components/AnalysisCharts").then((m) => m.DueForecastChart),
+  { ssr: false, loading: () => <ChartSkeleton titleKey="chartDueForecast" /> },
+);
+const AccuracyTrendChart = dynamic(
+  () => import("@/components/AnalysisCharts").then((m) => m.AccuracyTrendChart),
+  { ssr: false, loading: () => <ChartSkeleton titleKey="chartAccuracyTrend" /> },
+);
 
 function heat(acc: number) {
   return acc < 50 ? "red" : acc < 70 ? "yellow" : "green";
@@ -108,18 +135,24 @@ export default function Analysis() {
     recordExport();
     setLastExport(loadLastExport());
     setMsg(t("exportMsg"));
+    // UI/UX4 6.2 — backup export/import toast feedback. The inline
+    // status below stays: import counts are detail the owner may need
+    // after the toast dismisses.
+    toast(t("exportMsg"));
   }
   function doImport(file: File) {
     const r = new FileReader();
     r.onload = () => {
       const res = importProgress(String(r.result ?? ""));
+      let message = "";
       if (!res.ok) {
-        setMsg(res.error ?? t("importFailed"));
+        message = res.error ?? t("importFailed");
+        setMsg(message);
       } else if (res.counts) {
         recordImport();
         setLastImport(loadLastImport());
         const c = res.counts;
-        setMsg(
+        message =
           tf("importMsg", {
             a: c.attempts,
             i: c.issues,
@@ -131,11 +164,14 @@ export default function Analysis() {
             (c.attemptsSkipped + c.issuesSkipped + c.sessionsSkipped > 0
               ? tf("importSkipped", { n: c.attemptsSkipped + c.issuesSkipped + c.sessionsSkipped })
               : "") +
-            (lang === "ur" ? "۔" : "."), // U1: Urdu terminal punctuation, not a Latin period
-        );
+            (lang === "ur" ? "۔" : "."); // U1: Urdu terminal punctuation, not a Latin period
+        setMsg(message);
       } else {
-        setMsg(tf("importSimple", { n: res.imported ?? 0 }));
+        message = tf("importSimple", { n: res.imported ?? 0 });
+        setMsg(message);
       }
+      // UI/UX4 6.2 — import result toast (inline detail kept, above).
+      if (message) toast(message);
       refresh();
     };
     r.readAsText(file);
@@ -215,7 +251,21 @@ export default function Analysis() {
         ? `${adaptiveBase}&mode=adaptive`
         : `${adaptiveBase}?mode=adaptive`;
 
-  if (!loaded) return <p role="status">{t("loading")}</p>;
+  if (!loaded)
+    return (
+      <div role="status">
+        <p className="muted">{t("loading")}</p>
+        {/* UI/UX4 3.8 — skeleton matching the stat-grid geometry. */}
+        <div className="grid" aria-hidden="true">
+          {[0, 1, 2, 3, 4, 5].map((i) => (
+            <div className="card stat p4-card-static" key={i}>
+              <Skeleton className="tw:mx-auto tw:h-8 tw:w-16" />
+              <Skeleton className="tw:mx-auto tw:mt-2 tw:h-4 tw:w-24" />
+            </div>
+          ))}
+        </div>
+      </div>
+    );
   const last14 = stats.daily.slice(-14);
   const maxDay = Math.max(1, ...last14.map((d) => d.total));
   const recent = [...filteredAttempts].sort((a, b) => b.date.localeCompare(a.date)).slice(0, 20);
@@ -275,11 +325,13 @@ export default function Analysis() {
       )}
       {/* Step 2b — filters: every number below is computed from the
           filtered attempts, and the note states the denominator. */}
-      <h2>{t("filtersHeading")}</h2>
+      <div className="card p4-card-static">
+      <h2 className="p4-h2" style={{ marginTop: 0 }}>{t("filtersHeading")}</h2>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         <label>
           {t("dateWord")}{" "}
           <select
+            className="tw:min-h-11 tw:rounded-[14px]"
             aria-label={t("dateWord")}
             value={dateFilter}
             onChange={(e) => setDateFilter(e.target.value as "all" | "7" | "30")}
@@ -292,6 +344,7 @@ export default function Analysis() {
         <label>
           {t("subjectWord")}{" "}
           <select
+            className="tw:min-h-11 tw:rounded-[14px]"
             aria-label={t("subjectWord")}
             value={subjectFilter}
             onChange={(e) => setSubjectFilter(e.target.value)}
@@ -307,6 +360,7 @@ export default function Analysis() {
         <label>
           {t("filterTrackLabel")}{" "}
           <select
+            className="tw:min-h-11 tw:rounded-[14px]"
             aria-label={t("filterTrackLabel")}
             value={trackFilter}
             onChange={(e) => setTrackFilter(e.target.value)}
@@ -320,45 +374,57 @@ export default function Analysis() {
           </select>
         </label>
       </div>
-      <p className="muted">
+      <p className="muted p4-num" style={{ marginBottom: 0 }}>
         <span dir="auto">{tf("filteredNote", { n: filteredAttempts.length, total: attempts.length })}</span>
       </p>
+      </div>
       <div className="grid">
-        <div className="card stat">
-          <b>{stats.totalAttempts}</b>
+        <div className="card stat p4-card-static">
+          <b><Counter value={stats.totalAttempts} /></b>
           <span>{t("attempts")}</span>
         </div>
-        <div className="card stat">
-          <b>{stats.hasData && stats.totalQuestions > 0 ? `${Math.round(stats.accuracy)}%` : "—"}</b>
+        <div className="card stat p4-card-static">
+          <b>
+            {stats.hasData && stats.totalQuestions > 0 ? (
+              <Counter value={Math.round(stats.accuracy)} format={(n) => `${Math.round(n)}%`} />
+            ) : (
+              "—"
+            )}
+          </b>
           <span>
             {t("accuracy")} {t("mcqOnly")}
           </span>
         </div>
-        <div className="card stat">
+        <div className="card stat p4-card-static">
           <b>
             {/* Stage 1 P1 Tier 4 (B03) — fractions isolated LTR so they
                 cannot reverse in RTL (Urdu) mode. */}
-            <span dir="ltr">
-              {stats.totalCorrect}/{stats.totalQuestions}
+            <span dir="ltr" className="p4-num">
+              <Counter value={stats.totalCorrect} />/{stats.totalQuestions}
             </span>
           </b>
           <span>{t("mcqCorrectLabel")}</span>
         </div>
-        <div className="card stat">
-          <b>{stats.streakDays}</b>
+        <div className="card stat p4-card-static">
+          <b><Counter value={stats.streakDays} /></b>
           <span>{t("streak")}</span>
         </div>
-        <div className="card stat">
+        <div className="card stat p4-card-static">
           {/* Step 2a (RTL) — duration isolated. */}
           <b>
-            <span dir="ltr">{tf("minsLabel", { mins: stats.totalMinutes })}</span>
+            <span dir="ltr">
+              <Counter
+                value={stats.totalMinutes}
+                format={(n) => tf("minsLabel", { mins: Math.round(n) })}
+              />
+            </span>
           </b>
           <span>{t("timeSpent")}</span>
         </div>
-        <div className="card stat">
+        <div className="card stat p4-card-static">
           <b>
-            <span dir="ltr">
-              {stats.flashRecalled}/{stats.flashReviewed}
+            <span dir="ltr" className="p4-num">
+              <Counter value={stats.flashRecalled} />/{stats.flashReviewed}
             </span>
           </b>
           <span>{tf("flashRecalledLabel", { n: stats.flashAttempts })}</span>
@@ -387,7 +453,7 @@ export default function Analysis() {
         <AccuracyTrendChart daily={stats.daily} />
       </div>
 
-      <h2>{t("perSubjectHeading")}</h2>
+      <h2 className="p4-h2">{t("perSubjectHeading")}</h2>
       {Object.keys(stats.perSubject).length === 0 ? (
         <p className="muted">{t("noSubjectData")}</p>
       ) : (
@@ -395,6 +461,7 @@ export default function Analysis() {
           {/* Step 2a (P1.1) — labelled, keyboard-accessible scoped
               horizontal scroll region (same pattern as vacancies). */}
           <p className="muted">{t("tableScrollHint")}</p>
+          <div className="p4-table-wrap">
           <div className="table-scroll" role="region" aria-label={t("analysisPerSubjectAria")} tabIndex={0}>
           <table>
           <thead>
@@ -411,9 +478,9 @@ export default function Analysis() {
             {Object.entries(stats.perSubject)
               .sort((a, b) => a[1].accuracy - b[1].accuracy)
               .map(([s, v]) => (
-                <tr key={s}>
+                <tr key={s} className="tw:transition-colors tw:hover:bg-[color-mix(in_srgb,var(--p4-violet-600)_8%,var(--card))]">
                   <td>
-                    <span className={`heat ${heat(v.accuracy)}`} />
+                    <span aria-hidden="true" className={`heat ${heat(v.accuracy)}`} />
                     <span dir="ltr">{s}</span>
                     {/* Step 2b — small samples are labelled, never
                         hidden: a subject with under 5 questions gets
@@ -440,16 +507,17 @@ export default function Analysis() {
           </tbody>
         </table>
           </div>
+          </div>
         </>
       )}
 
-      <h2>{t("weakHeatmap")}</h2>
+      <h2 className="p4-h2">{t("weakHeatmap")}</h2>
       {stats.weakest.length === 0 ? (
         <p className="muted">{t("weakNeedData")}</p>
       ) : (
         stats.weakest.map((w) => (
           <p key={w.subject}>
-            <span className={`heat ${heat(w.accuracy)}`} />
+            <span aria-hidden="true" className={`heat ${heat(w.accuracy)}`} />
             <span dir="ltr">{w.subject}</span> —{" "}
             <span dir="ltr">{Math.round(w.accuracy)}%</span>{" "}{tf("weakOver", { total: w.total })}{" "}
             <Link href={drillHref(w.subject)}>{t("drillArrow")}</Link>
@@ -463,11 +531,11 @@ export default function Analysis() {
           action — never silently hidden. */}
       {stats.provisional.length > 0 && (
         <>
-          <h2>{t("provisionalHeading")}</h2>
+          <h2 className="p4-h2">{t("provisionalHeading")}</h2>
           <p className="muted">{t("provisionalIntro")}</p>
           {stats.provisional.map((p) => (
             <p key={p.subject}>
-              <span className={`heat ${heat(p.accuracy)}`} />
+              <span aria-hidden="true" className={`heat ${heat(p.accuracy)}`} />
               <span dir="ltr">{p.subject}</span> —{" "}
               <span dir="ltr">{Math.round(p.accuracy)}%</span>{" "}{tf("weakOver", { total: p.total })}{" "}
               <span className="badge grey">{t("provisionalSmallSample")}</span>{" "}
@@ -482,7 +550,7 @@ export default function Analysis() {
           ItemRecord carries no subject key, so a topic cannot be
           mapped to a bank subject for a drill link. The entry links
           above the table lead to adaptive / revise practice instead. */}
-      <h2>{t("topicAccuracyHeading")}</h2>
+      <h2 className="p4-h2">{t("topicAccuracyHeading")}</h2>
       <p className="muted">{t("topicAccuracyIntro")}</p>
       {stats.hasData && (
         <p>
@@ -496,6 +564,7 @@ export default function Analysis() {
         <>
           {/* Same scroll-region pattern as the per-subject table. */}
           <p className="muted">{t("tableScrollHint")}</p>
+          <div className="p4-table-wrap">
           <div className="table-scroll" role="region" aria-label={t("topicAccuracyTableAria")} tabIndex={0}>
           <table>
           <thead>
@@ -508,9 +577,9 @@ export default function Analysis() {
           </thead>
           <tbody>
             {topicStats.map((s) => (
-              <tr key={s.topic}>
+              <tr key={s.topic} className="tw:transition-colors tw:hover:bg-[color-mix(in_srgb,var(--p4-violet-600)_8%,var(--card))]">
                 <td>
-                  <span className={`heat ${heat(s.accuracy)}`} />
+                  <span aria-hidden="true" className={`heat ${heat(s.accuracy)}`} />
                   <span dir="ltr">{s.topic}</span>
                   {s.total < 5 && (
                     <>
@@ -530,10 +599,11 @@ export default function Analysis() {
           </tbody>
         </table>
           </div>
+          </div>
         </>
       )}
 
-      <h2>{t("last14Heading")}</h2>
+      <h2 className="p4-h2">{t("last14Heading")}</h2>
       {last14.length === 0 ? (
         <p className="muted">{t("noActivity")}</p>
       ) : (
@@ -549,13 +619,13 @@ export default function Analysis() {
               {/* Step 2a — the bar is decorative: the fraction + attempts
                   text beside it is the text alternative carrying the
                   same data, so the bar is hidden from assistive tech. */}
-              <div className="bar" style={{ flex: 1 }} aria-hidden="true">
-                <i style={{ width: `${(d.total / maxDay) * 100}%` }} />
+              <div className="p4-progress" style={{ flex: 1 }} aria-hidden="true">
+                <i style={{ "--p4-progress-value": d.total / maxDay } as CSSProperties} />
               </div>
               {/* Localization Pass 1 (RTL) — the fraction stays an
                   isolated LTR span; the attempts count is a translated
                   word, kept outside the span. */}
-              <span dir="ltr">
+              <span dir="ltr" className="p4-num">
                 {d.correct}/{d.total}
               </span>{" "}
               ({d.attempts} {t("attempts")})
@@ -564,12 +634,13 @@ export default function Analysis() {
         </div>
       )}
 
-      <h2>{t("mockHistoryHeading")}</h2>
+      <h2 className="p4-h2">{t("mockHistoryHeading")}</h2>
       {stats.mockHistory.length === 0 ? (
         <p className="muted">{t("noMocks")}</p>
       ) : (
         <>
           <p className="muted">{t("tableScrollHint")}</p>
+          <div className="p4-table-wrap">
           <div className="table-scroll" role="region" aria-label={t("mockHistoryTableAria")} tabIndex={0}>
           <table>
           <thead>
@@ -596,6 +667,7 @@ export default function Analysis() {
                 }}
                 tabIndex={0}
                 role="button"
+                className="tw:transition-colors tw:hover:bg-[color-mix(in_srgb,var(--p4-violet-600)_8%,var(--card))]"
                 style={{ cursor: "pointer", height: 44 }}
                 title={t("clickDetailTitle")}
               >
@@ -615,15 +687,17 @@ export default function Analysis() {
           </tbody>
         </table>
           </div>
+          </div>
         </>
       )}
 
-      <h2>{t("allAttemptsHeading")}</h2>
+      <h2 className="p4-h2">{t("allAttemptsHeading")}</h2>
       {recent.length === 0 ? (
         <p className="muted">{t("noAttemptsYet")}</p>
       ) : (
         <>
           <p className="muted">{t("tableScrollHint")}</p>
+          <div className="p4-table-wrap">
           <div className="table-scroll" role="region" aria-label={t("allAttemptsTableAria")} tabIndex={0}>
           <table>
           <thead>
@@ -649,6 +723,7 @@ export default function Analysis() {
                 }}
                 tabIndex={0}
                 role="button"
+                className="tw:transition-colors tw:hover:bg-[color-mix(in_srgb,var(--p4-violet-600)_8%,var(--card))]"
                 style={{ cursor: "pointer", height: 44 }}
                 title={t("clickDetailTitle")}
               >
@@ -666,11 +741,12 @@ export default function Analysis() {
           </tbody>
         </table>
           </div>
+          </div>
         </>
       )}
 
       {selected && (
-        <div className="card">
+        <div className="card p4-card-static">
           <h3>
             {tf("attemptDetailHeading", {
               title: lri(selected.title),
@@ -707,6 +783,7 @@ export default function Analysis() {
                 {/* Step 2a (P1.1) — the 10-column item table gets the
                     same scroll region; it is the widest table on the site. */}
                 <p className="muted">{t("tableScrollHint")}</p>
+                <div className="p4-table-wrap">
                 <div className="table-scroll" role="region" aria-label={t("itemRecordsTableAria")} tabIndex={0}>
               <table>
                 <thead>
@@ -725,7 +802,7 @@ export default function Analysis() {
                 </thead>
                 <tbody>
                   {selected.itemRecords.map((r, i) => (
-                    <tr key={r.questionId}>
+                    <tr key={r.questionId} className="tw:transition-colors tw:hover:bg-[color-mix(in_srgb,var(--p4-violet-600)_8%,var(--card))]">
                       <td>{i + 1}</td>
                       {/* UI/UX2 M42 — the unbounded question/answer
                           columns get a 320px max-width + wrapping, so
@@ -744,12 +821,13 @@ export default function Analysis() {
                 </tbody>
               </table>
                 </div>
+                </div>
               </>
             ))}
         </div>
       )}
 
-      <h2>{t("yourDataHeading")}</h2>
+      <h2 className="p4-h2">{t("yourDataHeading")}</h2>
       <p className="muted">{t("yourDataBody")}</p>
       {/* Step 2b — last export/import dates: the panel already had
           export/import/delete; the missing piece was knowing WHEN the

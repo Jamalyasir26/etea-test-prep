@@ -15,7 +15,11 @@ export default function PwaUpdateBanner() {
   if (!updateWaiting) return null;
 
   return (
-    <div className="alert" role="status">
+    // UI/UX Program 4 (DESIGN.md §3.1): .p4-card radius + shadow via
+    // utilities only — adding .p4-card itself would override the
+    // .alert tint/border (components layer beats the legacy base
+    // layer), and the alert colours must stay byte-identical.
+    <div className="alert tw:rounded-[20px] tw:shadow-[var(--p4-shadow-card)]" role="status">
       <p>{t("pwaUpdateAvailable")}</p>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <button onClick={applyUpdate}>{t("pwaUpdateRefresh")}</button>

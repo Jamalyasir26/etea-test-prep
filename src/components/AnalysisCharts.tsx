@@ -10,7 +10,16 @@
 // (var() works in inline styles, unlike SVG presentation attributes).
 // The chart wrapper is dir="ltr": Recharts lays out left-to-right
 // and must not mirror in Urdu (RTL) mode.
+//
+// UI/UX4 3.8 — chart cards are .p4-card-static; entrance animation is
+// 600ms and respects prefers-reduced-motion (A17). Violet is reserved
+// for a series-3 only: neither chart has a third series (due = one bar
+// series, accuracy = bar + line), and inventing one would fabricate
+// data — so violet correctly does not appear here and every audited
+// fill/line/tick colour below is unchanged.
 "use client";
+
+import { useEffect, useState } from "react";
 
 import {
   Bar,
@@ -37,8 +46,25 @@ const GRID = { stroke: "#94a3b8", strokeOpacity: 0.25, vertical: false } as cons
 
 type FlashCardLite = { front: string; back: string; category: string };
 
+/** Reduced-motion for Recharts' isAnimationActive. Read via matchMedia
+ *  (not motion/react: that import is allow-listed to motion.tsx +
+ *  flashcards, DESIGN.md 9). Starts false to match SSR/first render,
+ *  then follows the media query, including live changes. */
+function usePrefersReducedMotion(): boolean {
+  const [reduce, setReduce] = useState(false);
+  useEffect(() => {
+    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
+    setReduce(mq.matches);
+    const onChange = (e: MediaQueryListEvent) => setReduce(e.matches);
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
+  }, []);
+  return reduce;
+}
+
 export function DueForecastChart({ cards, state }: { cards: FlashCardLite[]; state: FlashState }) {
   const { t, theme } = useLang();
+  const reduce = usePrefersReducedMotion();
   // U1 (F3.2) — theme-aware ticks: #94a3b8 fails on light cards
   // (2.56:1); the site's own --muted passes (5.57:1). Dark keeps #94a3b8.
   const tick = { fill: theme === "dark" ? "#94a3b8" : "#5a6b70", fontSize: 12 } as const;
@@ -56,14 +82,14 @@ export function DueForecastChart({ cards, state }: { cards: FlashCardLite[]; sta
   // (A fresh user is unaffected — new cards count toward today.)
   if (data.every((d) => d.due === 0)) {
     return (
-      <div className="card">
+      <div className="card p4-card-static">
         <h3>{t("chartDueForecast")}</h3>
         <p className="muted">{t("chartNoData")}</p>
       </div>
     );
   }
   return (
-    <div className="card">
+    <div className="card p4-card-static">
       <h3>{t("chartDueForecast")}</h3>
       {/* Step 2a — the chart is an image with a text alternative: the
           same data in a table below it, inside a disclosure. */}
@@ -74,7 +100,7 @@ export function DueForecastChart({ cards, state }: { cards: FlashCardLite[]; sta
             <XAxis dataKey="label" tick={tick} />
             <YAxis tick={tick} allowDecimals={false} />
             <Tooltip contentStyle={TOOLTIP_STYLE} labelFormatter={(label) => `${label}`} />
-            <Bar dataKey="due" name={t("chartDueWord")} fill={barFill} radius={[4, 4, 0, 0]} />
+            <Bar dataKey="due" name={t("chartDueWord")} fill={barFill} radius={[4, 4, 0, 0]} isAnimationActive={!reduce} animationDuration={600} />
           </BarChart>
         </ResponsiveContainer>
       </div>
@@ -87,6 +113,7 @@ export function DueForecastChart({ cards, state }: { cards: FlashCardLite[]; sta
       <details>
         <summary style={{ minHeight: 44, display: "flex", alignItems: "center" }}>{t("chartViewData")}</summary>
         <p className="muted">{t("tableScrollHint")}</p>
+        <div className="p4-table-wrap">
         <div className="table-scroll" role="region" aria-label={t("chartDueForecast")} tabIndex={0}>
         <table>
           <thead>
@@ -97,13 +124,14 @@ export function DueForecastChart({ cards, state }: { cards: FlashCardLite[]; sta
           </thead>
           <tbody>
             {data.map((d) => (
-              <tr key={d.date}>
+              <tr key={d.date} className="tw:transition-colors tw:hover:bg-[color-mix(in_srgb,var(--p4-violet-600)_8%,var(--card))]">
                 <td dir="ltr">{d.date.slice(5)}</td>
                 <td>{d.due}</td>
               </tr>
             ))}
           </tbody>
         </table>
+        </div>
         </div>
       </details>
     </div>
@@ -114,6 +142,7 @@ export type DailyPoint = { date: string; correct: number; total: number; attempt
 
 export function AccuracyTrendChart({ daily }: { daily: DailyPoint[] }) {
   const { t, theme } = useLang();
+  const reduce = usePrefersReducedMotion();
   // U1 (F3.2) — theme-aware ticks + accuracy line (see DueForecastChart):
   // light line #0f766e passes (5.47:1) where #14b8a6 fails (2.49:1).
   const tick = { fill: theme === "dark" ? "#94a3b8" : "#5a6b70", fontSize: 12 } as const;
@@ -137,14 +166,14 @@ export function AccuracyTrendChart({ daily }: { daily: DailyPoint[] }) {
     }));
   if (points.length === 0) {
     return (
-      <div className="card">
+      <div className="card p4-card-static">
         <h3>{t("chartAccuracyTrend")}</h3>
         <p className="muted">{t("chartNoData")}</p>
       </div>
     );
   }
   return (
-    <div className="card">
+    <div className="card p4-card-static">
       <h3>{t("chartAccuracyTrend")}</h3>
       {/* Step 2a — same text-alternative pattern as the forecast chart. */}
       <div dir="ltr" className="tw:h-64 tw:w-full" role="img" aria-label={t("chartAccuracyAria")}>
@@ -155,8 +184,8 @@ export function AccuracyTrendChart({ daily }: { daily: DailyPoint[] }) {
             <YAxis yAxisId="left" tick={tick} allowDecimals={false} />
             <YAxis yAxisId="right" orientation="right" tick={tick} domain={[0, 100]} />
             <Tooltip contentStyle={TOOLTIP_STYLE} />
-            <Bar yAxisId="left" dataKey="questions" name={t("chartQuestionsWord")} fill={barFill} fillOpacity={0.8} radius={[4, 4, 0, 0]} />
-            <Line yAxisId="right" type="monotone" dataKey="accuracy" name={t("chartAccuracyWord")} stroke={lineStroke} strokeWidth={2} dot={{ r: 3 }} />
+            <Bar yAxisId="left" dataKey="questions" name={t("chartQuestionsWord")} fill={barFill} fillOpacity={0.8} radius={[4, 4, 0, 0]} isAnimationActive={!reduce} animationDuration={600} />
+            <Line yAxisId="right" type="monotone" dataKey="accuracy" name={t("chartAccuracyWord")} stroke={lineStroke} strokeWidth={2} dot={{ r: 3 }} isAnimationActive={!reduce} animationDuration={600} />
           </ComposedChart>
         </ResponsiveContainer>
       </div>
@@ -165,6 +194,7 @@ export function AccuracyTrendChart({ daily }: { daily: DailyPoint[] }) {
       <details>
         <summary style={{ minHeight: 44, display: "flex", alignItems: "center" }}>{t("chartViewData")}</summary>
         <p className="muted">{t("tableScrollHint")}</p>
+        <div className="p4-table-wrap">
         <div className="table-scroll" role="region" aria-label={t("chartAccuracyTrend")} tabIndex={0}>
         <table>
           <thead>
@@ -176,7 +206,7 @@ export function AccuracyTrendChart({ daily }: { daily: DailyPoint[] }) {
           </thead>
           <tbody>
             {points.map((p) => (
-              <tr key={p.date}>
+              <tr key={p.date} className="tw:transition-colors tw:hover:bg-[color-mix(in_srgb,var(--p4-violet-600)_8%,var(--card))]">
                 <td dir="ltr">{p.date}</td>
                 <td>
                   <span dir="ltr">{p.accuracy}%</span>
@@ -186,6 +216,7 @@ export function AccuracyTrendChart({ daily }: { daily: DailyPoint[] }) {
             ))}
           </tbody>
         </table>
+        </div>
         </div>
       </details>
     </div>

@@ -24,7 +24,10 @@ execSync(
   { cwd: ROOT, stdio: "ignore" },
 );
 const require = createRequire(import.meta.url);
-const { NOTES, localizeQuestion, localizeNote, hasTranslation } = require(join(OUT, "lib/data.js"));
+const data = require(join(OUT, "lib/data.js"));
+const { localizeQuestion, localizeNote, hasTranslation } = data;
+// UI/UX4 §7: NOTES export removed (lazy notes chunk) — load via loadNotes().
+const NOTES = await data.loadNotes();
 // Lazy loading (Nov 2026): QUESTIONS is no longer exported from
 // data.ts (banks load dynamically). Rebuild it from the bank files
 // in canonical bank order — identical to the old static order. The

@@ -1,11 +1,13 @@
-// shadcn/ui Skeleton (new-york style), adapted for this codebase:
-// every utility carries the `tw:` prefix (see globals.css). The pulse
-// animation comes from Tailwind's animate-pulse utility; no keyframes
-// are defined locally.
+// shadcn/ui Skeleton (new-york style), adapted for this codebase.
+// UI/UX Program 4 (DESIGN.md §3.2): the old tw:animate-pulse had NO
+// reduced-motion guard (a real defect); it is replaced by the
+// .p4-skeleton shimmer in globals.css, which becomes a static
+// muted-surface block under prefers-reduced-motion. Call sites keep
+// aria-hidden as before.
 import { cn } from "@/lib/utils";
 
 function Skeleton({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="skeleton" className={cn("tw:animate-pulse tw:rounded-md tw:bg-muted", className)} {...props} />;
+  return <div data-slot="skeleton" className={cn("p4-skeleton", className)} {...props} />;
 }
 
 export { Skeleton };

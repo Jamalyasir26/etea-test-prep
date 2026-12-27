@@ -43,7 +43,9 @@ check("4B1 tsc harness: no unexpected type errors", tscErrors.every((l) => l.inc
 const require = createRequire(import.meta.url);
 const data = require(join(OUT, "lib/data.js"));
 const ledger = require(join(OUT, "lib/ledger.js"));
-const { NOTES, FLASHCARDS, MOCKS, ZAM_FIXED, VISIBLE_COUNTS } = data;
+const { FLASHCARDS, MOCKS, ZAM_FIXED, VISIBLE_COUNTS } = data;
+// UI/UX4 §7: NOTES export removed (lazy notes chunk) — load via loadNotes().
+const NOTES = await data.loadNotes();
 const { displayExplanation, pendingEnglishExplanations, buildMockQuestions } = data;
 // Lazy loading (Nov 2026): QUESTIONS/BY_SUBJECT/BY_ID are no longer
 // exported from data.ts (banks load dynamically). Rebuild them from

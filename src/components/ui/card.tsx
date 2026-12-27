@@ -13,7 +13,11 @@ function Card({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="card"
       className={cn(
-        "tw:bg-card tw:text-card-foreground tw:flex tw:flex-col tw:gap-6 tw:rounded-xl tw:border tw:border-border tw:py-6 tw:shadow-sm",
+        // UI/UX Program 4 (DESIGN.md §3.2): 20px radius + layered p4
+        // shadow. Border stays the --line hairline (via border-border
+        // mapping). No hover lift here — opt in with .p4-card at the
+        // call site where the whole card is interactive.
+        "tw:bg-card tw:text-card-foreground tw:flex tw:flex-col tw:gap-6 tw:rounded-[20px] tw:border tw:border-border tw:py-6 tw:shadow-[var(--p4-shadow-card)]",
         className,
       )}
       {...props}

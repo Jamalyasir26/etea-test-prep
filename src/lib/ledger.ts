@@ -55,7 +55,7 @@
 // Provisional (PDF 435 not directly verified in the report pass) and
 // does not get the green badge.
 
-import { FLASHCARDS, NOTES, TRACKS, VISIBLE_MOCKS, VISIBLE_TRACKS, type Track } from "./data";
+import { FLASHCARDS, NOTE_COUNTS, TRACKS, VISIBLE_MOCKS, VISIBLE_TRACKS, type Track } from "./data";
 import { BANK_COUNTS, BANK_TRUSTED } from "./banks";
 
 export type LedgerCoverage = "exact" | "proxy" | "partial" | "unknown";
@@ -65,7 +65,7 @@ export type LedgerPatternState = "confirmed" | "provisional" | "unpublished";
 /** One blueprint subject within a post's weightage. `bankKeys` are the
  *  BY_SUBJECT keys whose questions practise this block (empty = no
  *  bank exists, e.g. the SST subject portion); `noteSubjects` are
- *  NOTES keys; `cardCategories` are FLASHCARDS categories. */
+ *  note-subject keys; `cardCategories` are FLASHCARDS categories. */
 export type LedgerWeightageEntry = {
   label: string;
   /** Exact official figure: "30 Q" for 100-MCQ papers, "60%" for the
@@ -594,7 +594,9 @@ function sourceStateFor(pattern: LedgerPatternState): LedgerSourceState {
  *  weightage entry, from the REAL data. */
 function countFor(entry: LedgerWeightageEntry): { notes: number; mcqs: number; cards: number } {
   let notes = 0;
-  for (const s of entry.noteSubjects) notes += NOTES[s]?.length ?? 0;
+  // UI/UX4 §7 — exact per-subject counts from the generated meta; the
+  // notes bodies are a lazy chunk the ledger must not pull in.
+  for (const s of entry.noteSubjects) notes += NOTE_COUNTS[s] ?? 0;
   let mcqs = 0;
   for (const k of entry.bankKeys) mcqs += BANK_COUNTS[k] ?? 0;
   let cards = 0;

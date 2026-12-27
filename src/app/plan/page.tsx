@@ -32,6 +32,9 @@ import {
 import { computeStats, loadAttempts, safeRead, safeWrite, savePlanState } from "@/lib/tracking";
 import { apiErrorText, lri, useLang } from "@/lib/i18n";
 import BoldText from "@/components/BoldText";
+import { Counter, Reveal } from "@/components/motion";
+import { toast } from "@/components/Toast";
+import type { CSSProperties, ReactNode } from "react";
 
 const LINK_KEY: Record<PlanTaskLinkKind, string> = {
   library: "planTaskLinkLibrary",
@@ -92,7 +95,12 @@ export default function PlanPage() {
   function resetDates() {
     const today = new Date();
     safeWrite(PLAN_START_KEY, toLocalDateKey(today));
-    setStartDate(new Date(today.getFullYear(), today.getMonth(), today.getDate()));
+    const start = new Date(today.getFullYear(), today.getMonth(), today.getDate());
+    setStartDate(start);
+    // UI/UX4 6.2 — plan-reset feedback toast, worded with the existing
+    // start-date line (no new string; the button label is an action,
+    // not a confirmation, so it is not toasted verbatim).
+    toast(tf("planStartDate", { date: lri(formatPlanDay(start, start.getFullYear(), lang)) }));
   }
 
   async function generateAiPlan() {
@@ -122,11 +130,30 @@ export default function PlanPage() {
         <b>{t("planAlertTitle")}</b> <span dir="auto">{t("planAlertBody")}</span>
       </div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-        {[3, 6, 12].map((w) => (
-          <button key={w} className={weeks === w ? "" : "secondary"} onClick={() => setWeeks(w as 3 | 6 | 12)}>
-            {tf("weeksLabel", { n: w })}
-          </button>
-        ))}
+        {/* UI/UX4 3.8 — segmented week toggle: one pill track, the
+            selected segment keeps the teal selection semantics
+            (.p4-chip-selected), never violet. */}
+        <div
+          className="tw:inline-flex tw:flex-wrap tw:gap-1 tw:rounded-full tw:border tw:border-[var(--line)] tw:bg-[var(--card)] tw:p-1"
+          role="group"
+          aria-label={t("studyPlanHeading")}
+        >
+          {[3, 6, 12].map((w) => (
+            <button
+              key={w}
+              aria-pressed={weeks === w}
+              className={weeks === w ? "p4-chip p4-chip-selected" : "p4-chip"}
+              style={
+                weeks === w
+                  ? undefined
+                  : { background: "transparent", color: "var(--ink)", borderColor: "transparent" }
+              }
+              onClick={() => setWeeks(w as 3 | 6 | 12)}
+            >
+              {tf("weeksLabel", { n: w })}
+            </button>
+          ))}
+        </div>
         <span className="muted">
           {t(PACING_KEY[weeks])}
           {startDate && (
@@ -145,8 +172,8 @@ export default function PlanPage() {
               between "0/63" and "کام مکمل" cannot collapse or attach
               to the wrong side in RTL. */}
           <span dir="auto">
-            <span dir="ltr">
-              {doneCount}/{totalTasks}
+            <span dir="ltr" className="p4-num">
+              <Counter value={doneCount} />/{totalTasks}
             </span>{" "}
             {t("tasksDone")}
           </span>
@@ -174,18 +201,18 @@ export default function PlanPage() {
       )}
       {/* Step 2a — numeric progressbar semantics (was role="img"). */}
       <div
-        className="bar"
+        className="p4-progress"
         role="progressbar"
         aria-valuenow={doneCount}
         aria-valuemin={0}
         aria-valuemax={totalTasks}
         aria-label={tf("tasksDoneAria", { done: doneCount, total: totalTasks })}
       >
-        <i style={{ width: `${(doneCount / totalTasks) * 100}%` }} />
+        <i style={{ "--p4-progress-value": totalTasks ? doneCount / totalTasks : 0 } as CSSProperties} />
       </div>
       {aiPlan && (
-        <div className="card">
-          <h3>{tf("aiPlanHeading", { weeks })}</h3>
+        <div className="card p4-card-static">
+          <h2 className="p4-h3">{tf("aiPlanHeading", { weeks })}</h2>
           <p className="muted">{t("aiPlanNote")}</p>
           {/* Localization Pass 1 (RTL) — the AI plan may be English,
               Urdu or Arabic depending on the answer language; dir="auto"
@@ -197,17 +224,43 @@ export default function PlanPage() {
         </div>
       )}
       {calendar.map((entry, entryIndex) => {
+        // UI/UX4 3.8 — today detection is presentational only: the
+        // entry whose date range contains today (mount-gated via
+        // startDate, so SSR/first render never claims a "today").
+        const now = new Date();
+        const todayKey = toLocalDateKey(now);
+        const isToday =
+          startDate !== null &&
+          toLocalDateKey(entry.startDate) <= todayKey &&
+          todayKey <= toLocalDateKey(entry.endDate);
+        const todayStyle: CSSProperties | undefined = isToday
+          ? {
+              border: "1px solid transparent",
+              background:
+                "linear-gradient(var(--card), var(--card)) padding-box, var(--p4-gradient-cta) border-box",
+            }
+          : undefined;
+        // Reveal stagger capped at the first 6 entries (A2/3.8);
+        // the rest render instantly (long list).
+        const wrap = (node: ReactNode) =>
+          entryIndex < 6 ? (
+            <Reveal key={entryIndex} delay={entryIndex * 0.04}>
+              {node}
+            </Reveal>
+          ) : (
+            node
+          );
         if (entry.kind === "rest") {
-          return (
-            <div className="card" key={`rest-${entryIndex}`}>
-              <h3>{t("planRestDay")}</h3>
+          return wrap(
+            <div className="card p4-card-static" key={`rest-${entryIndex}`} style={todayStyle}>
+              <h2 className="p4-h3">{t("planRestDay")}</h2>
               {startDate && (
                 <p className="muted">
                   <span dir="ltr">{formatPlanDay(entry.startDate, refYear, lang)}</span>
                 </p>
               )}
               <p className="muted">{t("planRestDayNote")}</p>
-            </div>
+            </div>,
           );
         }
         const day = entry.dayLabel;
@@ -215,9 +268,9 @@ export default function PlanPage() {
         const dayView = resolvePlanDayLabel(dayEntry, lang);
         const tasks = dayEntry[1];
         const workload = tasks.reduce((s, [mins]) => s + mins, 0);
-        return (
-          <div className="card" key={day} id={`plan-day-${entry.unitIndex + 1}`}>
-            <h3>
+        return wrap(
+          <div className="card p4-card-static" key={day} id={`plan-day-${entry.unitIndex + 1}`} style={todayStyle}>
+            <h2 className="p4-h3">
               {/* Phase 2 — day headings render in the chosen language
                   (English source stays the id input); the badge shows
                   only when the translated heading renders. */}
@@ -241,7 +294,7 @@ export default function PlanPage() {
                   <span className="badge teal">{t("planCatchUpLabel")}</span>
                 </>
               )}
-            </h3>
+            </h2>
             <p className="muted">
               {startDate && (
                 <>
@@ -274,8 +327,17 @@ export default function PlanPage() {
               // min-height 44px with centered alignment, so a
               // one-line task row is a 44px tap target.
               return (
-                <label key={id} style={{ display: "flex", gap: 8, alignItems: "center", minHeight: 44, padding: "6px 0" }}>
-                  <input type="checkbox" checked={!!checked[id]} onChange={() => toggle(id)} />
+                <label
+                  key={id}
+                  className="tw:rounded-[14px] tw:px-2 tw:transition-colors tw:hover:bg-[color-mix(in_srgb,var(--p4-violet-600)_8%,var(--card))]"
+                  style={{ display: "flex", gap: 8, alignItems: "center", minHeight: 44, padding: "6px 8px" }}
+                >
+                  <input
+                    type="checkbox"
+                    className="tw:size-5 tw:shrink-0"
+                    checked={!!checked[id]}
+                    onChange={() => toggle(id)}
+                  />
                   <span>
                     {/* Step 2a (RTL) — duration isolated. */}
                     <b>
@@ -292,7 +354,7 @@ export default function PlanPage() {
                 </label>
               );
             })}
-          </div>
+          </div>,
         );
       })}
     </div>

@@ -43,6 +43,16 @@ export const metadata: Metadata = {
     ],
     apple: [{ url: "/icons/icon-192.png", sizes: "192x192", type: "image/png" }],
   },
+  // UI/UX Program 4 — OpenGraph for link previews (title/description
+  // already existed; OG was the only missing piece). No url/image is
+  // declared: this is a personal, noindex site.
+  openGraph: {
+    title: "ETEA Prep Library — KP Government Jobs",
+    description:
+      "Personal preparation library for KP government job tests (ETEA / KPPSC): 8000 MCQs, notes, flashcards, mocks, live AI tutor and preparation tracking.",
+    type: "website",
+    siteName: "ETEA Prep Library",
+  },
   // Supplemental only: ask search engines not to index. This is NOT access
   // control — anyone with the link can still open the site.
   robots: { index: false },

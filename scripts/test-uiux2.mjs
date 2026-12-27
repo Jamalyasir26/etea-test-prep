@@ -107,14 +107,20 @@ check(
   })(),
 );
 
-// --- M25 (P2, task-labelled M29): practice timed-toggle checkbox row 44px ---
+// --- M25 (P2, task-labelled M29): practice timed toggle 44px ---
+// UI/UX4 §3.4 — DELIBERATE: checkbox row became an aria-pressed
+// chip; button.p4-chip is min-height 44px in globals.css.
 check(
-  "M25 timed toggle label has 44px min-height",
+  "M25 timed toggle is a 44px aria-pressed chip",
   (() => {
     const i = practice.indexOf('t("timedToggleLabel")');
     if (i < 0) return false;
     const window = practice.slice(Math.max(0, i - 400), i);
-    return window.includes("minHeight: 44") && window.includes('display: "flex"');
+    const css = read("src/app/globals.css");
+    return window.includes("className={chipClass(timedEnabled)}") &&
+      window.includes("aria-pressed={timedEnabled}") &&
+      window.includes("onClick={() => setTimedEnabled(!timedEnabled)}") &&
+      css.includes("button.p4-chip,") && /button\.p4-chip,[\s\S]*?min-height: 44px/.test(css);
   })(),
 );
 
@@ -206,10 +212,11 @@ check(
 // nextAction.href); resume stays reachable as primary (rule 1) or
 // via the secondary pool. The M15 intent — actions share one
 // wrapping flex row, never one <p> — is unchanged.
+// UI/UX4 — DELIBERATE: primary CTA is wrapped in <Magnetic> as the
+// first child of the same wrapping flex row.
 check(
-  "W3 M15 Start Here actions in a wrapping flex row (UI/UX3 primary first)",
-  home.includes('<div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>\n            <Link') &&
-    home.includes("href={nextAction.href}") &&
+  "W3 M15 Start Here actions in a wrapping flex row (Magnetic primary first)",
+  home.includes('<div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>\n            <Magnetic>\n              <Link className="p4-btn-primary" href={nextAction.href}>') &&
     home.includes("{secondaryActions.map((a) => ("),
 );
 check(
@@ -269,9 +276,12 @@ check(
   "W3 M33 both flip faces text-align start",
   count(flashcards, /className="flip-face flip-(front|back)" style=\{\{ textAlign: "start" \}\}/g) === 2,
 );
+// UI/UX4 — DELIBERATE: class gained p4-card-static; textAlign start
+// now lives in cardStyle (both branches share it).
 check(
-  "W3 M33 reduced-motion card text-align start",
-  flashcards.includes('className="card flashcard" style={{ textAlign: "start" }}'),
+  "W3 M33 reduced-motion card text-align start (p4-card-static + cardStyle)",
+  flashcards.includes('className="card flashcard p4-card-static" style={cardStyle}') &&
+    flashcards.includes('textAlign: "start" as const'),
 );
 
 // --- M34 (P2): flip rotation mirrors in RTL ---
@@ -300,9 +310,11 @@ check(
 );
 
 // --- M45 (P2): plan fraction + label in one dir=auto span ---
+// UI/UX4 — DELIBERATE: fraction numerator is a Counter inside the
+// same dir=ltr p4-num span within the dir=auto label span.
 check(
-  "W3 M45 plan fraction+label share one dir=auto span",
-  plan.includes('<span dir="auto">\n            <span dir="ltr">\n              {doneCount}/{totalTasks}'),
+  "W3 M45 plan fraction+label share one dir=auto span (Counter numerator)",
+  plan.includes('<span dir="auto">\n            <span dir="ltr" className="p4-num">\n              <Counter value={doneCount} />/{totalTasks}'),
 );
 check(
   "W3 M45 no bare LTR fraction + tasksDone adjacency remains",
@@ -310,7 +322,8 @@ check(
 );
 
 // --- M46-part (P2): plan checkbox rows are 44px hit areas ---
-check("W3 M46 plan task label min-height 44px", plan.includes('minHeight: 44, padding: "6px 0"'));
+// UI/UX4 — DELIBERATE: label padding 6px 0 -> 6px 8px (card inset).
+check("W3 M46 plan task label min-height 44px", plan.includes('minHeight: 44, padding: "6px 8px"'));
 check(
   "W3 M46 plan task label centers checkbox and text",
   plan.includes('alignItems: "center", minHeight: 44'),

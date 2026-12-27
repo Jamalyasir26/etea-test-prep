@@ -108,7 +108,7 @@ export default function TutorHealth({ variant }: { variant: "full" | "summary" }
     return variant === "summary" ? (
       <p className="muted">{t("checkingStatus")}</p>
     ) : (
-      <div className="alert">{t("checkingStatus")}</div>
+      <div className="alert" style={{ borderRadius: 20 }}>{t("checkingStatus")}</div>
     );
   }
 
@@ -120,7 +120,7 @@ export default function TutorHealth({ variant }: { variant: "full" | "summary" }
     return variant === "summary" ? (
       <p className="muted">{msg}</p>
     ) : (
-      <div className="alert red">
+      <div className="alert red" style={{ borderRadius: 20 }}>
         {msg}{" "}
         <button className="secondary" disabled={refreshing || inCooldown} onClick={refresh}>
           {t("refreshStatus")}
@@ -145,7 +145,10 @@ export default function TutorHealth({ variant }: { variant: "full" | "summary" }
 
   const entries = Object.entries(state.data.providers ?? {});
   return (
-    <div className={`alert ${summary.overall === "ok" ? "green" : summary.overall === "degraded" ? "" : "red"}`}>
+    <div
+      className={`alert ${summary.overall === "ok" ? "green" : summary.overall === "degraded" ? "" : "red"}`}
+      style={{ borderRadius: 20 }}
+    >
       <p style={{ margin: "0 0 8px" }}>
         <b>{capabilityLine}</b> {ageText}
         {summary.coldStart ? ` ${t("coldStartNote")}` : ""}

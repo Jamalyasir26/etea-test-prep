@@ -86,7 +86,7 @@ function SourceBadge({ state }: { state: LedgerSourceState }) {
 function LedgerCard({ row }: { row: LedgerRow }) {
   const { t, tf } = useLang();
   return (
-    <div className="card">
+    <div className="card p4-card-static">
       <h3>
         <span dir="auto">{row.trackName}</span>{" "}
         <span dir="ltr" className="badge teal">
@@ -138,7 +138,7 @@ function LedgerCard({ row }: { row: LedgerRow }) {
         {row.subjects.map((s) => (
           <li key={s.label}>
             <span dir="ltr">{s.label}</span> — <span dir="ltr">{s.weightLabel}</span> ·{" "}
-            <span dir="auto">
+            <span dir="auto" className="p4-num">
               {tf("ledgerSubjectCounts", { notes: s.notes, mcqs: s.mcqs, cards: s.cards })}
             </span>
           </li>
@@ -177,7 +177,9 @@ function LedgerCard({ row }: { row: LedgerRow }) {
         <b>{t("ledgerNextLabel")}:</b> <span dir="auto">{row.nextAction}</span>
       </p>
       <p>
-        <Link href={`/tracks/${row.trackId}`}>{t("ledgerViewTrack")}</Link>
+        <Link href={`/tracks/${row.trackId}`} className="tw:inline-flex tw:min-h-11 tw:items-center">
+          {t("ledgerViewTrack")}
+        </Link>
       </p>
     </div>
   );
@@ -208,21 +210,25 @@ export default function Vacancies() {
           horizontally (report P1.1 acceptance: the affordance must be
           visible, not discoverable only by trying). */}
       <p className="muted">{t("tableScrollHint")}</p>
+      {/* UI/UX4 3.7 — .p4-table-wrap shell; the .table-scroll region
+          and table semantics are unchanged. Sticky header cells carry
+          an opaque card background so rows never show through. */}
+      <div className="p4-table-wrap">
       <div className="table-scroll" role="region" aria-label={t("vacTableAria")} tabIndex={0}>
         <table>
           <thead>
             <tr>
-              <th>{t("postWord")}</th>
-              <th>BPS</th>
-              <th>{t("vacanciesWord")}</th>
-              <th>{t("lastDateWord")}</th>
-              <th>{t("eligibilityWord")}</th>
-              <th>{t("sourceWord")}</th>
+              <th className="tw:sticky tw:top-0 tw:z-10 tw:bg-[var(--card)]">{t("postWord")}</th>
+              <th className="tw:sticky tw:top-0 tw:z-10 tw:bg-[var(--card)]">BPS</th>
+              <th className="tw:sticky tw:top-0 tw:z-10 tw:bg-[var(--card)]">{t("vacanciesWord")}</th>
+              <th className="tw:sticky tw:top-0 tw:z-10 tw:bg-[var(--card)]">{t("lastDateWord")}</th>
+              <th className="tw:sticky tw:top-0 tw:z-10 tw:bg-[var(--card)]">{t("eligibilityWord")}</th>
+              <th className="tw:sticky tw:top-0 tw:z-10 tw:bg-[var(--card)]">{t("sourceWord")}</th>
             </tr>
           </thead>
           <tbody>
             {VISIBLE_VACANCIES.map((v) => (
-              <tr key={v.post}>
+              <tr key={v.post} className="tw:transition-colors tw:hover:bg-[color-mix(in_srgb,var(--p4-violet-600)_8%,var(--card))]">
                 <td dir="auto">{v.post}</td>
                 <td dir="ltr">{v.bps}</td>
                 <td>{v.vac}</td>
@@ -234,10 +240,11 @@ export default function Vacancies() {
           </tbody>
         </table>
       </div>
+      </div>
 
       {/* Step 3a — Vacancy Coverage Ledger (teaching posts only). The
           id anchors the link from the Tracks page. */}
-      <h2 id="ledger">{t("ledgerHeading")}</h2>
+      <h2 id="ledger" className="p4-h2">{t("ledgerHeading")}</h2>
       <p className="muted">{t("ledgerIntro")}</p>
       {ledger.map((row) => (
         <LedgerCard key={row.trackId} row={row} />

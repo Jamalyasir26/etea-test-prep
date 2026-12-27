@@ -212,6 +212,8 @@ fs.writeFileSync(trackingJs, fs.readFileSync(trackingJs, "utf8").replace('requir
 execSync(`ln -sfn ${join(ROOT, "node_modules")} ${join(OUT, "node_modules")}`, { stdio: "ignore" });
 const require = createRequire(import.meta.url);
 const data = require(join(OUT, "lib/data.js"));
+// UI/UX4 §7: NOTES export removed (lazy notes chunk) — load via loadNotes().
+const NOTES = await data.loadNotes();
 const plan = require(join(OUT, "lib/plan.js"));
 // Lazy loading (Nov 2026): QUESTIONS/BY_SUBJECT are no longer
 // exported from data.ts (banks load dynamically), and mockLabels /
@@ -226,7 +228,7 @@ const QUESTIONS = BANK_KEYS.flatMap((k) => BY_SUBJECT[k]);
 check("counts: 8000 MCQs", QUESTIONS.length === 8000, `got ${QUESTIONS.length}`);
 check(
   "counts: 301 notes",
-  Object.values(data.NOTES).reduce((s, l) => s + l.length, 0) === 301,
+  Object.values(NOTES).reduce((s, l) => s + l.length, 0) === 301,
 );
 check("counts: 70 flashcards", data.FLASHCARDS.length === 70, `got ${data.FLASHCARDS.length}`);
 check("counts: 19 tracks", data.TRACKS.length === 19, `got ${data.TRACKS.length}`);
@@ -329,7 +331,7 @@ check(
   "libraryScope: every question label maps to a NOTES key or 'all'",
   distinctLabels.every((l) => {
     const s = data.libraryScopeForSubjectLabel(l);
-    return s === "all" || Boolean(data.NOTES[s]);
+    return s === "all" || Boolean(NOTES[s]);
   }),
   distinctLabels.join(", "),
 );

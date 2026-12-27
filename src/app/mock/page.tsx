@@ -70,10 +70,18 @@ export default function MockList() {
     return `${base}${mode === "trusted" ? "&" : "?"}penalty=${ov}`;
   }
 
+  // UI/UX Program 4 (DESIGN.md §3.5): segmented mode chips with the
+  // TEAL selected state (never violet); unselected chips override the
+  // hero-glass chip colours for AA on the page wash.
+  const chipClass = (selected: boolean) =>
+    selected
+      ? "p4-chip p4-chip-selected tw:max-w-full"
+      : "p4-chip tw:max-w-full tw:bg-[var(--card)] tw:text-[var(--ink)] tw:border-[var(--border)] tw:hover:bg-[var(--selected-bg)]";
+
   return (
     <div>
-      <h1>{t("mocks")}</h1>
-      <div className="alert">
+      <h1 className="p4-h1">{t("mocks")}</h1>
+      <div className="alert tw:rounded-[20px] tw:shadow-[var(--p4-shadow-card)]">
         {/* Factual banner stays English (precision); isolated LTR so its
             punctuation cannot jump in RTL mode. */}
         <b>
@@ -90,16 +98,22 @@ export default function MockList() {
       <p className="muted">{t("teachingOnlyNote")}</p>
       {/* Stage 1 P1 Tier 4 (B01) — the two long mode buttons overflowed at
           360px without wrapping; they now stack instead of running off-screen. */}
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 16 }} role="group" aria-label={t("mockModeGroup")}>
+      <div
+        className="tw:mb-4 tw:flex tw:flex-wrap tw:gap-1 tw:rounded-[20px] tw:bg-[var(--muted-surface)] tw:p-1"
+        role="group"
+        aria-label={t("mockModeGroup")}
+      >
         <button
-          className={mode === "provisional" ? "" : "secondary"}
+          type="button"
+          className={chipClass(mode === "provisional")}
           onClick={() => setMode("provisional")}
           aria-pressed={mode === "provisional"}
         >
           {t("provisionalMode")}
         </button>
         <button
-          className={mode === "trusted" ? "" : "secondary"}
+          type="button"
+          className={chipClass(mode === "trusted")}
           onClick={() => setMode("trusted")}
           aria-pressed={mode === "trusted"}
         >
@@ -114,8 +128,8 @@ export default function MockList() {
         // (item-level fallback); variant/comp/seeds are untouched.
         const view = resolveMockView(m, lang);
         return (
-          <div className="card" key={m.id}>
-            <h3>
+          <div className="card p4-card" key={m.id}>
+            <h3 className="p4-h3">
               <span dir="auto">{view.title}</span>{" "}
               {view.translated && (
                 <span
@@ -127,10 +141,10 @@ export default function MockList() {
                   [Auto-Translated]
                 </span>
               )}{" "}
-              <span dir="ltr" className="badge teal">
+              <span dir="ltr" className="badge teal p4-num">
                 {tf("questionsShort", { n: m.total })}
               </span>{" "}
-              <span dir="ltr" className="badge grey">
+              <span dir="ltr" className="badge grey p4-num">
                 {tf("minsLabel", { mins: m.minutes })}
               </span>
             </h3>
@@ -174,7 +188,7 @@ export default function MockList() {
             <p className="muted">
               <span dir="auto">{view.note}</span>
             </p>
-            <p className="muted">
+            <p className="muted p4-num">
               {trusted > 0 ? (
                 <>
                   {/* Phase 2 — count renders through the ofCount key;
@@ -186,13 +200,14 @@ export default function MockList() {
                 t("noReviewedYet")
               )}
             </p>
-            <p className="muted">
+            <p className="muted p4-num">
               {t("scoringWord")} {localizedScoringLabel(mockScoring(m), lang)}
               {m.scoring ? t("mockOwnConfig") : t("noPolicyNote")}
             </p>
-            <label>
+            <label className="tw:mb-3 tw:flex tw:flex-wrap tw:items-center tw:gap-2">
               <span className="muted">{t("scoringForRun")}</span>
               <select
+                className="tw:min-h-11 tw:min-w-0 tw:max-w-full tw:rounded-[14px]"
                 aria-label={tf("scoringForAria", { title: lri(view.title) })}
                 value={penaltyOverride[m.id] ?? "default"}
                 onChange={(e) =>
@@ -207,14 +222,14 @@ export default function MockList() {
               </select>
             </label>
             {trustedDisabled ? (
-              <button className="btn" disabled>
+              <button
+                className="p4-btn-primary tw:[background:var(--disabled-bg)] tw:text-[var(--disabled-text)] tw:shadow-none"
+                disabled
+              >
                 {t("startMockTrusted")}
               </button>
             ) : (
-              <Link
-                className="btn"
-                href={startHref(m)}
-              >
+              <Link className="p4-btn-primary tw:active:scale-[.99]" href={startHref(m)}>
                 {/* Step 2b — reviewed subsets get the explicit CTA with
                     the real X/Y; full trusted sets and provisional mode
                     keep the existing labels. */}

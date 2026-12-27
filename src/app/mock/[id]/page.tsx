@@ -6,6 +6,18 @@
 // scope) so a reload resumes the SAME questions; otherwise a fresh seed is
 // used and QuizRunner persists it in the session. QuizRunner is keyed by
 // scope so switching modes remounts it instead of leaking state.
+//
+// UI/UX Program 4 note (DESIGN.md §7, generateStaticParams assessed
+// and SKIPPED): this route is a client component (useParams /
+// useSearchParams for ?mode= + ?penalty=, storage-backed session
+// resume), and generateStaticParams may only be exported from a
+// Server Component — prerendering would need a new server wrapper
+// file plus a client split. Hidden/unknown ids currently render
+// the in-page not-found screen (HTTP 200 shell), and that behaviour
+// must not change; with dynamicParams left at its default the
+// prerender would buy only first-paint HTML for a page whose
+// questions, reviews and session all resolve client-side anyway.
+// Not worth the restructure risk on an exam surface.
 "use client";
 
 import { Suspense, useEffect, useMemo, useState } from "react";
@@ -88,9 +100,11 @@ function MockRunInner() {
   if (!mock) {
     return (
       <div>
-        <h1>{t("mockNotFound")}</h1>
+        <h1 className="p4-h1">{t("mockNotFound")}</h1>
         <p>
-          <Link href="/mock">{t("backToMocks")}</Link>
+          <Link className="tw:inline-flex tw:min-h-11 tw:items-center tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" href="/mock">
+            {t("backToMocks")}
+          </Link>
         </p>
       </div>
     );
@@ -136,15 +150,17 @@ function MockRunInner() {
   if (bankError !== null) {
     return (
       <div>
-        <h1>{view.title}</h1>
-        <div className="alert">
+        <h1 className="p4-h1">{view.title}</h1>
+        <div className="alert tw:rounded-[20px] tw:shadow-[var(--p4-shadow-card)]">
           <p>{t(bankError === "offline" ? "bankLoadFailedOffline" : "bankLoadFailed")}</p>
-          <button className="secondary" onClick={() => setRetryNonce((n) => n + 1)}>
+          <button className="secondary tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" onClick={() => setRetryNonce((n) => n + 1)}>
             {t("retryButton")}
           </button>
         </div>
         <p>
-          <Link href="/mock">{t("backToMocks")}</Link>
+          <Link className="tw:inline-flex tw:min-h-11 tw:items-center tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" href="/mock">
+            {t("backToMocks")}
+          </Link>
         </p>
       </div>
     );
@@ -152,8 +168,15 @@ function MockRunInner() {
   if (questions === null) {
     return (
       <div>
-        <h1>{view.title}</h1>
-        <p className="muted" role="status">{t("loading")}</p>
+        <h1 className="p4-h1">{view.title}</h1>
+        {/* UI/UX4: skeleton card near disclosure geometry; status
+            text is the announcement, blocks are decorative. */}
+        <div className="card p4-card-static">
+          <p className="muted" role="status">{t("loading")}</p>
+          <div aria-hidden="true" className="p4-skeleton tw:mb-3 tw:h-6 tw:w-3/4" />
+          <div aria-hidden="true" className="p4-skeleton tw:mb-2 tw:h-11" />
+          <div aria-hidden="true" className="p4-skeleton tw:h-11" />
+        </div>
       </div>
     );
   }
@@ -163,11 +186,15 @@ function MockRunInner() {
   if (questions.length === 0) {
     return (
       <div>
-        <h1>{view.title}</h1>
-        <p>{t("noQuestions")}</p>
-        <p>
-          <Link href="/mock">{t("backToMocks")}</Link>
-        </p>
+        <h1 className="p4-h1">{view.title}</h1>
+        <div className="p4-empty">
+          <p>{t("noQuestions")}</p>
+          <p>
+            <Link className="tw:inline-flex tw:min-h-11 tw:items-center tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" href="/mock">
+              {t("backToMocks")}
+            </Link>
+          </p>
+        </div>
       </div>
     );
   }
@@ -180,7 +207,7 @@ function MockRunInner() {
         {allocation.map(([s, n]) => (
           <li key={s}>
             <span dir="ltr">{s}</span>:{" "}
-            <span dir="ltr">{tf("prestartQuestions", { n })}</span>
+            <span dir="ltr" className="p4-num">{tf("prestartQuestions", { n })}</span>
           </li>
         ))}
       </ul>
@@ -192,7 +219,9 @@ function MockRunInner() {
   return (
     <div>
       <p>
-        <Link href="/mock">{t("backToMocks")}</Link>
+        <Link className="tw:inline-flex tw:min-h-11 tw:items-center tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" href="/mock">
+          {t("backToMocks")}
+        </Link>
       </p>
       <QuizRunner
         key={scope}

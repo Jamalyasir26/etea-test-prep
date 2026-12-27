@@ -24,7 +24,9 @@ export default function TrackDetail() {
       <div>
         <h1>{t("trackNotFound")}</h1>
         <p>
-          <Link href="/tracks">{t("backToTracks")}</Link>
+          <Link href="/tracks" className="tw:inline-flex tw:min-h-11 tw:items-center">
+            {t("backToTracks")}
+          </Link>
         </p>
       </div>
     );
@@ -32,16 +34,25 @@ export default function TrackDetail() {
   const mocks = VISIBLE_MOCKS.filter((m) => m.track === tr.id);
   return (
     <div>
-      <h1>
-        <span dir="auto">{tr.name}</span>{" "}
-        <span dir="ltr" className="badge teal">
-          {tr.bps}
-        </span>
-      </h1>
-      <div className="card">
-        <h3>{t("eligibilityHeading")}</h3>
+      {/* UI/UX4 3.7 — hero-lite header (name + BPS + pattern as the
+          subtitle); the full eligibility/pattern card below is
+          unchanged, so no information moves or disappears. */}
+      <div className="p4-hero" style={{ marginBottom: 12 }}>
+        <div className="p4-hero-orb p4-hero-orb-violet" aria-hidden="true" />
+        <h1 className="p4-h1" style={{ marginTop: 0 }}>
+          <span dir="auto">{tr.name}</span>{" "}
+          <span dir="ltr" className="badge teal">
+            {tr.bps}
+          </span>
+        </h1>
+        <p dir="auto" style={{ color: "var(--p4-on-gradient-2)", marginBottom: 0 }}>
+          {tr.pattern}
+        </p>
+      </div>
+      <div className="card p4-card-static">
+        <h2 className="p4-h3">{t("eligibilityHeading")}</h2>
         <p dir="auto">{tr.elig}</p>
-        <h3>{t("patternHeading")}</h3>
+        <h2 className="p4-h3">{t("patternHeading")}</h2>
         <p dir="auto">{tr.pattern}</p>
         {tr.id === "zamungkor" && (
           <p>
@@ -53,9 +64,11 @@ export default function TrackDetail() {
           <TrackConfidenceBadge conf={tr.conf} />
         </p>
       </div>
-      <h2>{t("mocksForTrack")}</h2>
+      <h2 className="p4-h2">{t("mocksForTrack")}</h2>
       {mocks.length === 0 ? (
-        <p className="muted">{t("noMockYet")}</p>
+        <div className="p4-empty">
+          <p>{t("noMockYet")}</p>
+        </div>
       ) : (
         mocks.map((m) => {
           // Phase 2 — mock title/note resolve into the chosen
@@ -63,7 +76,7 @@ export default function TrackDetail() {
           // stays English (later phase).
           const view = resolveMockView(m, lang);
           return (
-          <div className="card" key={m.id}>
+          <div className="card p4-card" key={m.id}>
             <h3>
               <span dir="auto">{view.title}</span>{" "}
               {view.translated && (
@@ -86,7 +99,7 @@ export default function TrackDetail() {
             <p className="muted">
               <span dir="auto">{view.note}</span>
             </p>
-            <Link className="btn" href={`/mock/${m.id}`}>
+            <Link className="btn p4-btn-primary" href={`/mock/${m.id}`}>
               {t("startMock")}
             </Link>
           </div>
@@ -94,7 +107,9 @@ export default function TrackDetail() {
         })
       )}
       <p>
-        <Link href="/tracks">{t("allTracksLink")}</Link>
+        <Link href="/tracks" className="tw:inline-flex tw:min-h-11 tw:items-center">
+          {t("allTracksLink")}
+        </Link>
       </p>
     </div>
   );

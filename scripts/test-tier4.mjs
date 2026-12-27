@@ -53,13 +53,23 @@ check(
     vacancies.includes("tabIndex={0}") &&
     vacancies.includes("<table>"),
 );
-check("B01: mock mode buttons row wraps", /role="group" aria-label=\{t\("mockModeGroup"\)\}/.test(mockList) && /display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 16/.test(mockList));
+// UI/UX4 §3.5 — DELIBERATE: mode row is a segmented chip group
+// (tw:flex tw:flex-wrap), buttons aria-pressed.
+check("B01: mock mode buttons row wraps (segmented chips)",
+  /role="group"\s+aria-label=\{t\("mockModeGroup"\)\}/.test(mockList) &&
+  mockList.includes("tw:mb-4 tw:flex tw:flex-wrap") &&
+  mockList.includes('aria-pressed={mode === "provisional"}') &&
+  mockList.includes('aria-pressed={mode === "trusted"}'));
 
 // No fixed width above 360px anywhere (widths that would force
 // horizontal overflow on a 360px phone). max-width is exempt: it only
 // caps, never forces. Percentages and the 220px grid floor are fine.
 {
-  const badCss = [...css.matchAll(/(?<!max-)width:\s*(\d+)px|min-width:\s*(\d+)px/g)]
+  // UI/UX4 — @media (min-width: 768px) breakpoints are not element
+  // widths; strip media conditions so the pin still catches any real
+  // width/min-width declaration above 360px.
+  const cssNoMedia = css.replace(/@media[^{]+\{/g, "@media {");
+  const badCss = [...cssNoMedia.matchAll(/(?<!max-)width:\s*(\d+)px|min-width:\s*(\d+)px/g)]
     .map((m) => Number(m[1] ?? m[2]))
     .filter((n) => n > 360);
   check("B01: no CSS width/min-width above 360px", badCss.length === 0, badCss.join(","));
@@ -96,7 +106,10 @@ check("B02: focus-visible style exists (keyboard focus visible)", /:focus-visibl
 function countDirLtr(src) {
   return (src.match(/dir="ltr"/g) ?? []).length;
 }
-check("B03: plan progress fraction isolated", plan.includes('<span dir="ltr">') && plan.includes("{doneCount}/{totalTasks}"));
+// UI/UX4 — DELIBERATE: numerator is Counter in dir=ltr p4-num span.
+check("B03: plan progress fraction isolated (Counter numerator)",
+  plan.includes('<span dir="ltr" className="p4-num">') &&
+  plan.includes("<Counter value={doneCount} />/{totalTasks}"));
 check("B03: quiz score + raw accuracy + exam score isolated", countDirLtr(quizRunner) >= 4);
 check("B03: quiz question counter + timer isolated", quizRunner.includes('tf("ofCount", { a: lri(String(idx + 1)), b: lri(String(total)) })') && quizRunner.includes('<span dir="ltr">{mm}:{ss}</span>'));
 check("B03: mock list trusted count isolated", mockList.includes('<span dir="ltr">') && mockList.includes('tf("ofCount", { a: lri(String(trusted)), b: lri(String(m.total)) })'));
@@ -179,15 +192,19 @@ check(
   // UI/UX2 M33 — the reduced-motion button gained style={{ textAlign:
   // "start" }} (long backs align start, not center). The native
   // button + type + flip handler + aria-pressed are all still present.
-  /<button type="button" className="card flashcard"( style=\{\{ textAlign: "start" \}\})? onClick=\{\(\) => setFlipped\(!flipped\)\} aria-pressed=\{flipped\}>/.test(flashcards),
+  // UI/UX4 — class gained p4-card-static, style is shared cardStyle
+  // (textAlign start preserved, pinned in test-uiux2 M33).
+  /<button type="button" className="card flashcard p4-card-static" style=\{cardStyle\} onClick=\{\(\) => setFlipped\(!flipped\)\} aria-pressed=\{flipped\}>/.test(flashcards),
 );
 check(
   "B05: 3D flip surface is a native motion.button with type=button + flip handler",
-  /<motion\.button\n?\s*type="button"\n?\s*className="card flashcard flip-inner"\n?\s*onClick=\{\(\) => setFlipped\(!flipped\)\}\n?\s*aria-pressed=\{flipped\}/.test(flashcards),
+  /<motion\.button\n?\s*type="button"\n?\s*className="card flashcard flip-inner p4-card-static"\n?\s*style=\{cardStyle\}\n?\s*onClick=\{\(\) => setFlipped\(!flipped\)\}\n?\s*aria-pressed=\{flipped\}/.test(flashcards),
 );
 check("B05: no role=button/tabIndex hack left on the card", !flashcards.includes('role="button"') && !flashcards.includes("tabIndex={0}"));
-check("B05: native Flip card button preserved", flashcards.includes('{t("flipCard")}</button>'));
-check("B05: no aria-label hiding the card text (content is the name)", !/className="card flashcard"[\s\S]{0,120}aria-label/.test(flashcards));
+// UI/UX4 — Flip button gained press-feedback classes.
+check("B05: native Flip card button preserved",
+  /<button className="tw:transition-transform[^"]*" onClick=\{\(\) => setFlipped\(true\)\}>\s*\{t\("flipCard"\)\}\s*<\/button>/.test(flashcards));
+check("B05: no aria-label hiding the card text (content is the name)", !/className="card flashcard[^"]*"[\s\S]{0,120}aria-label/.test(flashcards));
 check("B05: .flashcard sets ink text colour (button rule sets white)", /\.flashcard \{[\s\S]*?color: var\(--ink\)/.test(css));
 check("B05: grade buttons untouched", flashcards.includes('grade("again")') && flashcards.includes('grade("easy")'));
 

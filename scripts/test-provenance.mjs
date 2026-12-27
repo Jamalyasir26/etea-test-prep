@@ -23,7 +23,10 @@ execSync(
   { cwd: ROOT, stdio: "ignore" },
 );
 const require = createRequire(import.meta.url);
-const { NOTES, provenanceBadge } = require(join(OUT, "lib/data.js"));
+const data = require(join(OUT, "lib/data.js"));
+const { provenanceBadge } = data;
+// UI/UX4 §7: NOTES export removed (lazy notes chunk) — load via loadNotes().
+const NOTES = await data.loadNotes();
 // Lazy loading (Nov 2026): QUESTIONS/BY_ID are no longer exported
 // from data.ts (banks load dynamically). Rebuild them from the bank
 // files in canonical bank order — identical to the old static order.

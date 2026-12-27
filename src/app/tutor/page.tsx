@@ -325,6 +325,7 @@ function TutorInner() {
           <b>{t("answerLanguage")}</b>
         </label>
         <select
+          className="tw:min-h-11 tw:rounded-[14px]"
           id="tutor-lang"
           value={effectiveTutorLang}
           onChange={(e) => setTutorLang(e.target.value)}
@@ -344,7 +345,18 @@ function TutorInner() {
           // Localization Pass 1 (RTL) — dir="auto": the bubble direction
           // follows the message's own first strong character, so English
           // and Urdu/Arabic answers both keep their punctuation.
-          <div key={i} dir="auto" className={`msg ${m.role}`}>
+          // UI/UX4 3.9 — radius 20; user bubble stays teal, ai bubble
+          // is glass-static (glass surface, no backdrop blur); only
+          // newly appended messages fade in (i>0; the greeting/history
+          // renders instantly), opacity only, reduced-motion off.
+          <div key={i} dir="auto" className={`msg ${m.role}${i > 0 ? " tw:animate-[p4-fade-in_180ms_ease-out_both] tw:motion-reduce:animate-none" : ""}`}
+            style={{
+              borderRadius: 20,
+              ...(m.role === "ai"
+                ? { background: "var(--p4-glass-bg)", borderColor: "var(--p4-glass-border)" }
+                : {}),
+            }}
+          >
             {/* Stage 2 — `**bold**` in answers renders as <strong>
                 (BoldText: React text nodes, XSS-safe by construction). */}
             {m.text === GREETING ? t("tutorGreeting") : <BoldText text={m.text} />}
@@ -384,8 +396,23 @@ function TutorInner() {
           </div>
         ))}
         {busy && (
-          <div dir="auto" className="msg ai">
-            {t("thinking")}
+          <div
+            dir="auto"
+            className="msg ai"
+            style={{
+              borderRadius: 20,
+              background: "var(--p4-glass-bg)",
+              borderColor: "var(--p4-glass-border)",
+            }}
+          >
+            {/* UI/UX4 3.9 — typing dots are decorative; the status
+                text is the accessible announcement. */}
+            <span role="status">{t("thinking")}</span>{" "}
+            <span className="p4-typing" aria-hidden="true">
+              <i />
+              <i />
+              <i />
+            </span>
           </div>
         )}
       </div>
@@ -403,7 +430,12 @@ function TutorInner() {
           </div>
         </div>
       )}
-      <div style={{ display: "flex", gap: 8 }}>
+      {/* UI/UX4 3.9 — composer glass pill like the AskBar (the AskBar
+          is hidden on /tutor, so this is the route's second blur layer
+          at most). No mic button. Prefill-never-autosend untouched. */}
+      <div
+        className="p4-glass tw:flex tw:items-center tw:gap-2 tw:rounded-full tw:p-1.5 tw:focus-within:shadow-[var(--p4-glow)]"
+      >
         <input
           id="tutor-ask-input"
           type="text"
@@ -415,34 +447,42 @@ function TutorInner() {
           // Stage 1 P1 Tier 4 (B01) — flex items refuse to shrink below
           // their content width unless min-width is 0; without it the
           // input + Ask button ran off-screen at 360px.
-          style={{ flex: 1, minWidth: 0 }}
+          className="tw:min-h-11"
+          style={{
+            flex: 1,
+            minWidth: 0,
+            background: "transparent",
+            border: "none",
+            borderRadius: 999,
+            paddingInlineStart: 14,
+          }}
         />
         {busy ? (
-          <button className="secondary" onClick={cancelRequest}>
+          <button className="p4-btn-ghost" onClick={cancelRequest}>
             {t("cancel")}
           </button>
         ) : (
-          <button onClick={() => send()} disabled={!input.trim()}>
+          <button className="p4-btn-primary" onClick={() => send()} disabled={!input.trim()}>
             {t("askButton")}
           </button>
         )}
       </div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
-        <button className="secondary" onClick={() => send("Explain Bloom's Taxonomy with an example.")}>
+        <button className="p4-btn-ghost" onClick={() => send("Explain Bloom's Taxonomy with an example.")}>
           {t("quickBloom")}
         </button>
-        <button className="secondary" onClick={() => send("How many Surahs are in the Holy Quran?")}>
+        <button className="p4-btn-ghost" onClick={() => send("How many Surahs are in the Holy Quran?")}>
           {t("quickSurahs")}
         </button>
         {weakest && (
-          <button className="secondary" onClick={() => send(`My weakest subject is ${weakest}. Give me a focused revision drill for it.`)}>
+          <button className="p4-btn-ghost" onClick={() => send(`My weakest subject is ${weakest}. Give me a focused revision drill for it.`)}>
             {t("drillWeakest")} <span dir="ltr">({weakest})</span>
           </button>
         )}
       </div>
 
-      <div className="card">
-        <h3>{t("explainHeading")}</h3>
+      <div className="card p4-card-static">
+        <h2 className="p4-h3">{t("explainHeading")}</h2>
         <p className="muted">{t("explainDesc")}</p>
         <div style={{ display: "flex", gap: 8 }}>
           <input
@@ -456,6 +496,7 @@ function TutorInner() {
             // Stage 1 P1 Tier 4 (B01) — same min-width: 0 fix as the ask
             // row: the input must shrink so the Explain button stays
             // on-screen at 360px.
+            className="tw:min-h-11 tw:rounded-[14px]"
             style={{ flex: 1, minWidth: 0 }}
           />
           <button className="secondary" onClick={() => explainQuestion()}>

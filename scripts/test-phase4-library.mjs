@@ -47,7 +47,9 @@ const tscErrors = tscDiag.split("\n").filter((l) => l.includes("error TS"));
 check("P4L tsc harness: no unexpected type errors", tscErrors.every((l) => l.includes("TS5097")), tscDiag.slice(0, 300));
 const require = createRequire(import.meta.url);
 const data = require(join(OUT, "lib/data.js"));
-const { NOTES, VISIBLE_COUNTS, resolveNoteView } = data;
+const { VISIBLE_COUNTS, resolveNoteView } = data;
+// UI/UX4 §7: NOTES export removed (lazy notes chunk) — load via loadNotes().
+const NOTES = await data.loadNotes();
 
 // --------------------------------- §2 counts
 const EXPECTED = {

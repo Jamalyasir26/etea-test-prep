@@ -35,6 +35,7 @@ import {
   type ReviewStatus,
 } from "@/lib/tracking";
 import ProvenanceBadge from "@/components/ProvenanceBadge";
+import { Skeleton } from "@/components/ui/skeleton";
 
 type StructuralStatus = "pass" | "needs-review" | "problem";
 const STRUCTURAL: Record<string, { status: StructuralStatus; issues: string[] }> =
@@ -261,7 +262,17 @@ export default function ReviewDashboard() {
     return (
       <div>
         <h1>{t("reviewTitle")}</h1>
-        <p className="muted" role="status">{t("loading")}</p>
+        {/* UI/UX4 3.9 — skeleton loading, status text retained. */}
+        <div role="status">
+          <p className="muted">{t("loading")}</p>
+          {[0, 1, 2].map((i) => (
+            <div className="card p4-card-static" key={i} aria-hidden="true">
+              <Skeleton className="tw:h-6 tw:w-2/3" />
+              <Skeleton className="tw:mt-3 tw:h-4 tw:w-full" />
+              <Skeleton className="tw:mt-2 tw:h-4 tw:w-1/2" />
+            </div>
+          ))}
+        </div>
       </div>
     );
   }
@@ -273,19 +284,19 @@ export default function ReviewDashboard() {
         <b>{t("reviewAlertTitle")}</b> {t("reviewAlertBody1")} <b>{t("draftWord")}</b>{" "}
         {t("reviewAlertBody2")}
       </div>
-      <div className="card">
+      <div className="card p4-card-static">
         <p>
           <b>
             {t("zamProgressLabel")}{" "}
             {/* Stage 1 P1 Tier 4 (B03) — progress fraction isolated LTR. */}
-            <span dir="ltr">
+            <span dir="ltr" className="p4-num">
               {zamProgress.verified} / {zamProgress.total}
             </span>{" "}
             {t("verifiedWord")}
           </b>
           {zamProgress.verified === 0 ? ` — ${t("zamProgressNone")}` : ` — ${t("zamProgressSome")}`}
         </p>
-        <p className="muted">
+        <p className="muted p4-num">
           {/* Stage 3 part 2 — LIVE DEFECT (b) ROOT CAUSE: the template
               uses {sneeds} (lowercase) but the call used to pass
               `sNeeds` (camelCase). replaceVars() is case-sensitive, so
@@ -309,11 +320,13 @@ export default function ReviewDashboard() {
           comes from localStorage, so it renders only after mount to
           keep the first render identical to the server HTML. */}
       {mounted && (
-        <div className="card">
-          <h2>{t("flagsHeading")}</h2>
+        <div className="card p4-card-static">
+          <h2 className="p4-h2">{t("flagsHeading")}</h2>
           <p className="muted">{t("flagsIntro")}</p>
           {flags.length === 0 ? (
-            <p className="muted">{t("flagsEmpty")}</p>
+            <div className="p4-empty">
+              <p>{t("flagsEmpty")}</p>
+            </div>
           ) : (
             <>
               {flags.map((f) => {
@@ -352,10 +365,14 @@ export default function ReviewDashboard() {
           )}
         </div>
       )}
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 16 }}>
+      {/* UI/UX4 3.9 — filter bar card (opaque, no blur). */}
+      <div
+        className="card p4-card-static"
+        style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 16 }}
+      >
         <label>
           {t("mockFilterLabel")}{" "}
-          <select aria-label={t("mockFilterLabel")} value={mockFilter} onChange={(e) => { setMockFilter(e.target.value); setVisible(25); }}>
+          <select className="tw:min-h-11 tw:rounded-[14px]" aria-label={t("mockFilterLabel")} value={mockFilter} onChange={(e) => { setMockFilter(e.target.value); setVisible(25); }}>
             {mockFilters.map((f) => (
               <option key={f.value} value={f.value}>{f.label}</option>
             ))}
@@ -363,7 +380,7 @@ export default function ReviewDashboard() {
         </label>
         <label>
           {t("postFilterLabel")}{" "}
-          <select aria-label={t("postFilterLabel")} value={postFilter} onChange={(e) => { setPostFilter(e.target.value); setVisible(25); }}>
+          <select className="tw:min-h-11 tw:rounded-[14px]" aria-label={t("postFilterLabel")} value={postFilter} onChange={(e) => { setPostFilter(e.target.value); setVisible(25); }}>
             <option value="all">{t("allPosts")}</option>
             <option value="tt">{t("postTTFirst")}</option>
             <option value="qari">{t("postQariFirst")}</option>
@@ -371,7 +388,7 @@ export default function ReviewDashboard() {
         </label>
         <label>
           {t("statusFilterLabel")}{" "}
-          <select aria-label={t("statusFilterLabel")} value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setVisible(25); }}>
+          <select className="tw:min-h-11 tw:rounded-[14px]" aria-label={t("statusFilterLabel")} value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setVisible(25); }}>
             {STATUS_FILTERS.map((f) => (
               <option key={f.value} value={f.value}>{t(f.labelKey)}</option>
             ))}
@@ -379,7 +396,7 @@ export default function ReviewDashboard() {
         </label>
         <label>
           {t("structuralFilterLabel")}{" "}
-          <select aria-label={t("structuralFilterLabel")} value={structuralFilter} onChange={(e) => { setStructuralFilter(e.target.value); setVisible(25); }}>
+          <select className="tw:min-h-11 tw:rounded-[14px]" aria-label={t("structuralFilterLabel")} value={structuralFilter} onChange={(e) => { setStructuralFilter(e.target.value); setVisible(25); }}>
             <option value="all">{t("allWord")}</option>
             <option value="pass">{t("passWord")}</option>
             <option value="needs-review">{t("statusNeedsReview")}</option>
@@ -387,12 +404,16 @@ export default function ReviewDashboard() {
           </select>
         </label>
       </div>
-      <p className="muted">
+      <p className="muted p4-num">
         {t("showingWord")}{" "}
         {tf("ofCount", { a: lri(String(shown.length)), b: lri(String(filtered.length)) })}{" "}
         {t("showingRest")}
       </p>
-      {shown.length === 0 && <p>{t("noItemsMatch")}</p>}
+      {shown.length === 0 && (
+        <div className="p4-empty">
+          <p>{t("noItemsMatch")}</p>
+        </div>
+      )}
       {shown.map((q) => {
         const status = effectiveReviewStatus(q, overrides);
         const st = structuralOf(q.id);
@@ -406,7 +427,7 @@ export default function ReviewDashboard() {
         // reading only the localStorage map rendered them "unreviewed").
         const { by, at } = reviewAttribution(q, reviews[q.id]);
         return (
-          <div className="card" key={q.id}>
+          <div className="card p4-card-static" key={q.id}>
             <p>
               <b>
                 <span dir="ltr">{q.id}</span>
@@ -472,17 +493,21 @@ export default function ReviewDashboard() {
               )}
             </p>
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <button onClick={() => act(q.id, "owner-reviewed")}>{t("verifyAction")}</button>
+              <button className="tw:rounded-[14px] tw:transition-transform tw:active:scale-[.98] tw:motion-reduce:transition-none" onClick={() => act(q.id, "owner-reviewed")}>
+                {t("verifyAction")}
+              </button>
               {status === "owner-reviewed" && (
-                <button onClick={() => act(q.id, "approved")}>{t("approveAction")}</button>
+                <button className="tw:rounded-[14px] tw:transition-transform tw:active:scale-[.98] tw:motion-reduce:transition-none" onClick={() => act(q.id, "approved")}>
+                  {t("approveAction")}
+                </button>
               )}
-              <button className="secondary" onClick={() => act(q.id, "needs-review")}>
+              <button className="secondary tw:rounded-[14px] tw:transition-transform tw:active:scale-[.98] tw:motion-reduce:transition-none" onClick={() => act(q.id, "needs-review")}>
                 {t("needsReviewAction")}
               </button>
-              <button className="secondary" onClick={() => act(q.id, "disputed")}>
+              <button className="secondary tw:rounded-[14px] tw:transition-transform tw:active:scale-[.98] tw:motion-reduce:transition-none" onClick={() => act(q.id, "disputed")}>
                 {t("disputedAction")}
               </button>
-              <button className="secondary" onClick={() => act(q.id, "draft")}>
+              <button className="secondary tw:rounded-[14px] tw:transition-transform tw:active:scale-[.98] tw:motion-reduce:transition-none" onClick={() => act(q.id, "draft")}>
                 {t("resetDraftAction")}
               </button>
             </div>
@@ -490,7 +515,7 @@ export default function ReviewDashboard() {
         );
       })}
       {visible < filtered.length && (
-        <button onClick={() => setVisible((v) => v + 25)}>
+        <button className="secondary tw:rounded-[14px] tw:transition-transform tw:active:scale-[.98] tw:motion-reduce:transition-none" onClick={() => setVisible((v) => v + 25)}>
           {t("showMore")}{" "}
           <span dir="ltr">{tf("leftCount", { left: filtered.length - visible })}</span>
         </button>

@@ -33,6 +33,7 @@ import PwaUpdateBanner from "./PwaUpdateBanner";
 import QuranAudioProvider from "./QuranAudioProvider";
 import StickyPlayer from "./StickyPlayer";
 import { PageFade } from "./motion";
+import { ToastHost } from "./Toast";
 
 // Persisted collapse preference (desktop rail). "1" = collapsed.
 const SIDEBAR_KEY = "etea_sidebar_collapsed";
@@ -107,7 +108,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
       </a>
       {mobileOpen && (
         <div
-          className="tw:fixed tw:inset-0 tw:z-30 tw:bg-black/50 tw:md:hidden"
+          className="tw:fixed tw:inset-0 tw:z-30 tw:bg-[rgb(11_16_32/0.55)] tw:md:hidden"
           onClick={() => setMobileOpen(false)}
           aria-hidden="true"
         />
@@ -139,7 +140,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
                 banners. Renders nothing unless an update is waiting. */}
             <PwaUpdateBanner />
             {storageFailed && (
-              <div className="alert red" role="alert">
+              <div className="alert red tw:rounded-[20px] tw:shadow-[var(--p4-shadow-card)]" role="alert">
                 <p>{t("storageSaveFailed")}</p>
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                   <button
@@ -160,7 +161,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
               </div>
             )}
             {otherTabChanged && (
-              <div className="alert" role="alert">
+              <div className="alert tw:rounded-[20px] tw:shadow-[var(--p4-shadow-card)]" role="alert">
                 <p>{t("storageOtherTab")}</p>
                 <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                   <button onClick={() => window.location.reload()}>{t("storageReload")}</button>
@@ -172,8 +173,19 @@ export default function AppShell({ children }: { children: ReactNode }) {
             )}
             {/* Stage 3 part 2 — route entrance (motion, reduced-motion
                 safe). Keyed by pathname so every navigation re-runs the
-                short fade; children themselves are untouched. */}
-            <PageFade key={pathname}>{children}</PageFade>
+                short fade; children themselves are untouched.
+                UI/UX Program 4 (DESIGN.md A1): exam routes (/practice,
+                /mock/<id>) get the calm variant — opacity only, no
+                rise. The /mock list keeps the standard entrance. */}
+            <PageFade
+              key={pathname}
+              calm={
+                pathname !== null &&
+                (pathname === "/practice" || pathname.startsWith("/mock/"))
+              }
+            >
+              {children}
+            </PageFade>
           </main>
           <Footer />
           {/* UI/UX3 §B.5 — AskBar inside the inert region (inert
@@ -192,6 +204,11 @@ export default function AppShell({ children }: { children: ReactNode }) {
       </div>
     </div>
     <StickyPlayer />
+    {/* UI/UX Program 4 (DESIGN.md §6.2): the single toast host for the
+        whole shell, outside the inert region so its dismiss button
+        stays reachable. Dismiss label reuses the existing "close"
+        i18n key. */}
+    <ToastHost dismissLabel={t("close")} />
     </QuranAudioProvider>
     </PwaProvider>
   );

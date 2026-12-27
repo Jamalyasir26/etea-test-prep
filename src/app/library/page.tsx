@@ -8,6 +8,11 @@
 // & ?q=) so tutor citations deep-link here; an "English source text"
 // label where no translation exists; related MCQ / flashcard / plan
 // deep links on every note.
+//
+// UI/UX4 §7 — note bodies load lazily (loadNotes chunk) with a
+// skeleton/status state and a failure/retry state; subjects and counts
+// come from the generated meta in the shell bundle. Rendering after
+// load is identical to the old synchronous NOTES page.
 "use client";
 
 import { Suspense, useEffect, useMemo, useState } from "react";
@@ -15,13 +20,19 @@ import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import {
   flashcardCategoryForNote,
+  loadNotes,
   noteBankKey,
-  NOTES,
+  NOTE_COUNTS,
+  NOTE_SUBJECTS,
   resolveNoteView,
   type Note,
+  type Notes,
 } from "@/lib/data";
+import { Skeleton } from "@/components/ui/skeleton";
 import { planDayForSubject } from "@/lib/plan";
 import { lri, useLang } from "@/lib/i18n";
+import { ChevronDown } from "lucide-react";
+import { toast } from "@/components/Toast";
 import NoteAudioExamples from "@/components/NoteAudioExamples";
 import ProvenanceBadge from "@/components/ProvenanceBadge";
 import {
@@ -38,14 +49,17 @@ const ALL_SUBJECTS = "all";
 function LibraryInner() {
   const { lang, t, tf } = useLang();
   const params = useSearchParams();
-  const subjects = useMemo(() => Object.keys(NOTES).sort(), []);
+  // UI/UX4 §7 — subjects/counts come from the generated meta in the
+  // shell bundle; the note bodies are a lazy chunk (loadNotes below),
+  // so the deep-link scope validates synchronously exactly as before.
+  const subjects = useMemo(() => [...NOTE_SUBJECTS].sort(), []);
   // Step 2b — initial scope/query from the URL (tutor citations link
   // here). An unknown subject falls back to the first subject, never
   // a guessed one; "all" selects the all-subjects scope.
   const [subject, setSubject] = useState(() => {
     const s = params.get("subject") ?? "";
     if (s === ALL_SUBJECTS) return ALL_SUBJECTS;
-    return s && NOTES[s] ? s : (subjects[0] ?? "");
+    return s && NOTE_COUNTS[s] !== undefined ? s : (subjects[0] ?? "");
   });
   const [query, setQuery] = useState(() => params.get("q") ?? "");
   const [hidden, setHidden] = useState<Record<string, boolean>>({});
@@ -62,7 +76,35 @@ function LibraryInner() {
     setOptIn(loadAnnotationOptIn());
   }, []);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
-  const [savedTick, setSavedTick] = useState<Record<string, number>>({});
+
+  // UI/UX4 §7 — lazy notes chunk (banks.ts pattern): skeleton +
+  // role=status while loading, failure/retry state if the chunk cannot
+  // load (e.g. offline before the first online library visit — the
+  // chunk is service-worker cached after that first fetch). Subject
+  // and query state above are untouched by the load, so tutor-citation
+  // deep links land on the same scope once notes arrive.
+  const [notesData, setNotesData] = useState<Notes | null>(null);
+  const [loadError, setLoadError] = useState<"offline" | "error" | null>(null);
+  const [retryNonce, setRetryNonce] = useState(0);
+  useEffect(() => {
+    let live = true;
+    setNotesData(null);
+    setLoadError(null);
+    loadNotes().then(
+      (loaded) => {
+        if (live) setNotesData(loaded);
+      },
+      () => {
+        if (live)
+          setLoadError(
+            typeof navigator !== "undefined" && !navigator.onLine ? "offline" : "error",
+          );
+      },
+    );
+    return () => {
+      live = false;
+    };
+  }, [retryNonce]);
 
   // Step 2b — keep the scope/query in the URL (shareable state) without
   // navigating: replaceState only, so typing never reloads the page.
@@ -77,10 +119,10 @@ function LibraryInner() {
     const scopes = subject === ALL_SUBJECTS ? subjects : [subject];
     const out: { note: Note; subject: string; key: string }[] = [];
     for (const s of scopes) {
-      for (const n of NOTES[s] ?? []) out.push({ note: n, subject: s, key: `${s}||${n.title}` });
+      for (const n of notesData?.[s] ?? []) out.push({ note: n, subject: s, key: `${s}||${n.title}` });
     }
     return out;
-  }, [subject, subjects]);
+  }, [subject, subjects, notesData]);
 
   const notes = useMemo(() => {
     if (!query.trim()) return scoped;
@@ -97,7 +139,9 @@ function LibraryInner() {
     const text = drafts[key] ?? annotations[key] ?? "";
     saveAnnotation(key, text);
     setAnnotations(loadAnnotations());
-    setSavedTick((s) => ({ ...s, [key]: Date.now() }));
+    // UI/UX4 3.7/6.2 — save feedback is the toast ONLY (the old inline
+    // "saved" span is removed; feedback must not appear twice).
+    toast(t("annotationSaved"));
   }
 
   return (
@@ -106,7 +150,7 @@ function LibraryInner() {
       <p className="muted">
         {t("libraryIntro1")} <b>{t("recallFirst")}</b> {t("libraryIntro2")}
       </p>
-      <div className="card">
+      <div className="card p4-card-static">
         <label style={{ display: "block" }}>
           <input
             type="checkbox"
@@ -120,12 +164,14 @@ function LibraryInner() {
       {/* Step 2a (P1.1) — the search input shrinks inside the viewport
           (flex:1 + min-width:0); the select is capped by the global
           `select { max-width: 100% }` rule. */}
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <select aria-label={t("subjectWord")} value={subject} onChange={(e) => setSubject(e.target.value)}>
+      {/* UI/UX4 3.7 — opaque .p4-card filter bar (no backdrop blur:
+          the topbar already spends the blur budget on this route). */}
+      <div className="card p4-card-static" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <select className="tw:min-h-11 tw:rounded-[14px]" aria-label={t("subjectWord")} value={subject} onChange={(e) => setSubject(e.target.value)}>
           <option value={ALL_SUBJECTS}>{t("searchAllSubjects")}</option>
           {subjects.map((s) => (
             <option key={s} value={s}>
-              {s} ({NOTES[s].length})
+              {s} ({NOTE_COUNTS[s]})
             </option>
           ))}
         </select>
@@ -135,12 +181,38 @@ function LibraryInner() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           aria-label={t("searchNotesLabel")}
+          className="tw:min-h-11 tw:rounded-[14px]"
           style={{ flex: 1, minWidth: 0 }}
         />
       </div>
+      {/* UI/UX4 §7 — notes chunk states. Loading: status text +
+          skeleton cards (aria-hidden; the status line announces).
+          Failure: alert + retry (loadNotes evicts its failed promise,
+          so retry really re-fetches), with the dedicated
+          notesLoadFailed / notesLoadFailedOffline strings. */}
+      {loadError !== null ? (
+        <div className="alert" role="alert">
+          <p>{t(loadError === "offline" ? "notesLoadFailedOffline" : "notesLoadFailed")}</p>
+          <button className="secondary" onClick={() => setRetryNonce((n) => n + 1)}>
+            {t("retryButton")}
+          </button>
+        </div>
+      ) : notesData === null ? (
+        <div role="status">
+          <p className="muted">{t("loadingNotes")}</p>
+          {[0, 1, 2].map((i) => (
+            <div className="card p4-card-static" key={i} aria-hidden="true">
+              <Skeleton className="tw:h-6 tw:w-2/3" />
+              <Skeleton className="tw:mt-3 tw:h-4 tw:w-full" />
+              <Skeleton className="tw:mt-2 tw:h-4 tw:w-1/2" />
+            </div>
+          ))}
+        </div>
+      ) : (
+        <>
       {/* Step 2b — matching count, always shown: the scoped total when
           no query is typed, the match count + query when searching. */}
-      <p className="muted">
+      <p className="muted p4-num">
         {query.trim() ? (
           <span dir="auto">{tf("libraryMatchCountQuery", { n: notes.length, q: lri(query.trim()) })}</span>
         ) : (
@@ -151,8 +223,8 @@ function LibraryInner() {
           query and broaden to all subjects (the existing
           searchAllSubjects string — no new wording). */}
       {notes.length === 0 && (
-        <p>
-          {t("noNotesMatch")}{" "}
+        <div className="p4-empty">
+          <p>{t("noNotesMatch")}</p>
           <button
             className="secondary"
             onClick={() => {
@@ -162,7 +234,7 @@ function LibraryInner() {
           >
             {t("searchAllSubjects")}
           </button>
-        </p>
+        </div>
       )}
       {notes.map((e, noteIndex) => {
         const n = e.note;
@@ -188,8 +260,9 @@ function LibraryInner() {
         const flashCategory = flashcardCategoryForNote(e.subject);
         const planDay = planDayForSubject(e.subject);
         return (
-          <div className="card" key={e.key}>
-            <h3 dir="auto">{shown.title}</h3>
+          <div className="card p4-card-static" key={e.key}>
+            {/* UI/UX4 3.7/8 — note titles are h2 (was h1->h3 skip). */}
+            <h2 dir="auto" className="p4-h2">{shown.title}</h2>
             {/* Stage 1 P2 — provenance badge (renders only when the note
                 carries a sourceKind, e.g. the 15 concept-extracted notes). */}
             <ProvenanceBadge source={n.source} sourceKind={n.sourceKind} syllabusClause={n.syllabusClause} />
@@ -231,12 +304,18 @@ function LibraryInner() {
               {shown.body}
             </p>
             <button
-              className="secondary"
+              className="secondary tw:inline-flex tw:items-center tw:gap-1.5"
               aria-expanded={!isHidden}
               aria-controls={bodyId}
               onClick={() => setHidden((h) => ({ ...h, [e.key]: !isHidden }))}
             >
               {isHidden ? t("recallReveal") : t("hideAgain")}
+              <ChevronDown
+                size={16}
+                aria-hidden="true"
+                className="tw:transition-transform tw:duration-200 tw:motion-reduce:transition-none"
+                style={{ transform: isHidden ? undefined : "rotate(180deg)" }}
+              />
             </button>
             {/* Stage 4B (Quran audio) — approved example ayahs with
                 Play buttons, on Tajweed notes only (keyed by the
@@ -276,7 +355,7 @@ function LibraryInner() {
                   value={draft}
                   onChange={(e2) => setDrafts((d) => ({ ...d, [e.key]: e2.target.value }))}
                   rows={2}
-                  style={{ display: "block", width: "100%", marginTop: 4 }}
+                  style={{ display: "block", width: "100%", marginTop: 4, borderRadius: 14, boxSizing: "border-box" }}
                   placeholder={t("annotationPlaceholder")}
                 />
               </label>
@@ -285,14 +364,13 @@ function LibraryInner() {
                 <button className="secondary" onClick={() => saveNoteAnnotation(e.key)}>
                   {t("saveAnnotation")}
                 </button>
-                {savedTick[e.key] && (
-                  <span className="muted">{t("annotationSaved")}</span>
-                )}
               </div>
             </div>
           </div>
         );
       })}
+        </>
+      )}
     </div>
   );
 }

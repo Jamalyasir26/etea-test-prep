@@ -223,14 +223,13 @@ check(
 // ---- §6 service-worker cache version (the stale-cache remediation) ----
 // The /mock list observation was a stale v2 cache: sw.js bytes never
 // changed in Phase 2/3 and CACHE_VERSION stayed v2, so old caches
-// survived activation. Phase 4 bumps the version to v3: the byte
-// change makes browsers install the new worker (update banner), and
-// activation evicts the v2 cache. Pinned exactly so a future deploy
-// must consciously bump again instead of silently reusing v3.
+// survived activation. Phase 4 bumped v2 -> v3; UI/UX4 §7 (content
+// split, shell changed) bumped v3 -> v4. Pinned exactly so a future
+// deploy must consciously bump again instead of silently reusing v4.
 const sw = fs.readFileSync(join(ROOT, "public/sw.js"), "utf8");
 check(
-  "SW CACHE_VERSION is etea-prep-v3 (Phase 4 bump evicts stale v2 caches)",
-  sw.includes('const CACHE_VERSION = "etea-prep-v3";'),
+  "SW CACHE_VERSION is etea-prep-v4 (UI/UX4 bump evicts stale v3 caches)",
+  sw.includes('const CACHE_VERSION = "etea-prep-v4";'),
 );
 
 if (failures > 0) {

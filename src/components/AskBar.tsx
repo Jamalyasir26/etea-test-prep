@@ -2,12 +2,19 @@
 // search over notes/library subjects/practice subjects/visible mocks/
 // visible tracks/flashcard categories/pages, plus an always-offered
 // tutor hand-off row. The index is built lazily on first focus from
-// metadata already in the shell bundle (content.json via data.ts —
-// the Sidebar already pulls it onto every page); question-bank JSON
-// is never loaded here. Matching/ranking lives in the pure
+// metadata already in the shell bundle (generated content-meta titles
+// via data.ts — UI/UX4 §7; the notes bodies are a lazy chunk and are
+// never loaded here); question-bank JSON is never loaded here either.
+// Matching/ranking lives in the pure
 // src/lib/ask-search.ts; this component owns entry building,
 // rendering, keyboard and routing. Query state is component-local
 // and nothing is written to storage.
+//
+// UI/UX Program 4 (DESIGN.md §3.1, visual only): pill + results are
+// .p4-glass, the pill glows on focus-within, the send button is the
+// CTA gradient, the active option is violet-tinted, and the Sparkles
+// cue rotates on focus-within. Index/search/keyboard/routing logic
+// is untouched.
 //
 // Placement (§B.5): fixed bottom pill, safe-area aware, offset above
 // the StickyPlayer when a Quran track is loaded and past the desktop
@@ -23,7 +30,8 @@ import { useLang } from "@/lib/i18n";
 import {
   BANK_KEYS,
   FLASHCARDS,
-  NOTES,
+  NOTE_SUBJECTS,
+  NOTE_TITLES,
   SUBJECT_LABELS,
   VISIBLE_MOCKS,
   VISIBLE_TRACKS,
@@ -118,10 +126,12 @@ export default function AskBar({ collapsed }: { collapsed: boolean }) {
     if (!built) return [];
     const enc = encodeURIComponent;
     const list: SearchEntry[] = [];
-    // Notes (301): EN/Roman/Urdu titles; the deep link passes the
-    // ENGLISH subject + title because the library filter matches
-    // English title+body only (§0.6).
-    for (const [subject, notes] of Object.entries(NOTES)) {
+    // Notes (301): EN/Roman/Urdu titles from the generated meta (same
+    // subject/note order as the old NOTES iteration, so entries and
+    // ranking are identical); the deep link passes the ENGLISH subject
+    // + title because the library filter matches English title+body
+    // only (§0.6).
+    for (const [subject, notes] of Object.entries(NOTE_TITLES)) {
       for (const note of notes) {
         list.push({
           id: `note:${subject}:${note.title}`,
@@ -134,7 +144,7 @@ export default function AskBar({ collapsed }: { collapsed: boolean }) {
       }
     }
     // Library subjects (13, English names in data).
-    for (const subject of Object.keys(NOTES)) {
+    for (const subject of NOTE_SUBJECTS) {
       list.push({
         id: `library-subject:${subject}`,
         type: "library-subject",
@@ -301,7 +311,7 @@ export default function AskBar({ collapsed }: { collapsed: boolean }) {
     >
       <div ref={wrapRef} className="tw:pointer-events-auto tw:relative tw:mx-auto tw:max-w-xl">
         {open && (
-          <div className="tw:absolute tw:inset-x-0 tw:bottom-full tw:mb-2 tw:max-h-[min(50vh,24rem)] tw:overflow-y-auto tw:rounded-2xl tw:border tw:border-[var(--border)] tw:bg-[var(--card)] tw:p-2 tw:shadow-xl">
+          <div className="p4-glass p4-panel tw:absolute tw:inset-x-0 tw:bottom-full tw:mb-2 tw:max-h-[min(50vh,24rem)] tw:overflow-y-auto tw:rounded-3xl tw:p-2 tw:shadow-[var(--p4-shadow-pop)]">
             {showHint && (
               <p className="tw:m-0 tw:px-3 tw:py-2 tw:text-sm tw:text-muted-foreground">
                 {t("askHint")}
@@ -331,9 +341,11 @@ export default function AskBar({ collapsed }: { collapsed: boolean }) {
                       onClick={() => activate(option)}
                       className={cn(
                         "tw:flex tw:min-h-11 tw:w-full tw:items-center tw:gap-2 tw:rounded-xl tw:px-3 tw:py-2 tw:text-start tw:text-sm",
+                        // UI/UX4: active/hover option violet tint
+                        // (ink on violet-100 / #2e1065 dark, §2.3).
                         active
-                          ? "tw:bg-accent tw:text-accent-foreground"
-                          : "tw:bg-transparent tw:text-foreground tw:hover:bg-accent tw:hover:text-accent-foreground",
+                          ? "tw:bg-[var(--p4-violet-100)] tw:text-foreground tw:dark:bg-[#2e1065]"
+                          : "tw:bg-transparent tw:text-foreground tw:hover:bg-[var(--p4-violet-100)] tw:dark:hover:bg-[#2e1065]",
                       )}
                     >
                       {option.kind === "tutor" ? (
@@ -379,8 +391,12 @@ export default function AskBar({ collapsed }: { collapsed: boolean }) {
             </ul>
           </div>
         )}
-        <div className="tw:flex tw:min-h-14 tw:items-center tw:gap-2 tw:rounded-full tw:border tw:border-[var(--border)] tw:bg-[var(--card)] tw:px-4 tw:shadow-lg">
+        <div className="p4-glass tw:group tw:flex tw:min-h-14 tw:items-center tw:gap-2 tw:rounded-full tw:px-4 tw:transition-shadow tw:duration-200 tw:focus-within:shadow-[var(--p4-glow)] tw:motion-reduce:transition-none">
           <Search className="tw:size-5 tw:shrink-0 tw:text-muted-foreground" aria-hidden="true" />
+          <Sparkles
+            className="tw:size-5 tw:shrink-0 tw:text-[var(--p4-accent-text)] tw:transition-transform tw:duration-200 tw:group-focus-within:rotate-12 tw:motion-reduce:transition-none"
+            aria-hidden="true"
+          />
           <input
             ref={inputRef}
             type="text"
@@ -420,7 +436,7 @@ export default function AskBar({ collapsed }: { collapsed: boolean }) {
             aria-label={t("askSubmitLabel")}
             disabled={trimmed === ""}
             onClick={activateDefault}
-            className="tw:flex tw:size-11 tw:shrink-0 tw:items-center tw:justify-center tw:rounded-full tw:bg-[var(--ink)] tw:text-[var(--paper)] tw:disabled:opacity-40"
+            className="tw:flex tw:size-11 tw:shrink-0 tw:items-center tw:justify-center tw:rounded-full tw:bg-[image:var(--p4-gradient-cta)] tw:text-white tw:shadow-[var(--p4-shadow-card)] tw:transition-transform tw:active:scale-[.98] tw:motion-reduce:transition-none tw:disabled:opacity-40"
           >
             <ArrowUp className="tw:size-5" aria-hidden="true" />
           </button>

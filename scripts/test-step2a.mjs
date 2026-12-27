@@ -194,7 +194,11 @@ check("sidebar Escape + focus return preserved", sidebar.includes('e.key === "Es
 check("sidebar links have 44px minimum touch targets", sidebar.includes("tw:min-h-11"));
 check("sidebar close button is 44px", sidebar.includes("tw:size-11 tw:md:hidden"));
 check("sidebar drawer is instant under reduced motion", sidebar.includes("tw:motion-reduce:transition-none"));
-check("sidebar active link uses the semantic selected class", sidebar.includes('"shell-nav-active"'));
+// UI/UX4 §3.1 — DELIBERATE: teal selected class kept + violet
+// inline-start bar (box-shadow inset, RTL mirrored).
+check("sidebar active link uses the semantic selected class (+ violet bar)",
+  sidebar.includes('"shell-nav-active tw:shadow-[inset_3px_0_0_0_var(--p4-violet-600)]') &&
+  sidebar.includes("tw:rtl:shadow-[inset_-3px_0_0_0_var(--p4-violet-600)]"));
 check("sidebar keeps aria-current on the active route", sidebar.includes('aria-current={active ? "page" : undefined}'));
 
 const topbar = read("src/components/ShellTopbar.tsx");
@@ -224,7 +228,10 @@ check("home empty state has an immediate action", home.includes('t("noAttempts")
 check("home correction ack is versioned", home.includes("CORRECTIONS_ACK_KEY") && home.includes("CORRECTIONS_VERSION") && home.includes("safeRead(CORRECTIONS_ACK_KEY) === String(CORRECTIONS_VERSION)"));
 check("home correction acknowledge writes the version", home.includes("safeWrite(CORRECTIONS_ACK_KEY, String(CORRECTIONS_VERSION))"));
 check("home compact notice keeps the banner + reopen control", home.includes('t("correctionsShowFull")') && home.includes("PATTERN_BANNER"));
-check("home full notice is never removed (both forms render the alert)", (home.match(/className="alert red"/g) ?? []).length === 2);
+// UI/UX4 — DELIBERATE: alert gained radius/shadow classes; both
+// forms still render the red alert.
+check("home full notice is never removed (both forms render the alert)",
+  (home.match(/className="alert red tw:rounded-\[20px\] tw:shadow-\[var\(--p4-shadow-card\)\]"/g) ?? []).length === 2);
 check("home plan bar has progressbar semantics", home.includes('role="progressbar"') && home.includes("aria-valuenow={planDone}") && home.includes("aria-valuemax={63}"));
 check("home 0/63 fraction stays isolated", home.includes("{planDone} / 63") && home.includes("<span dir=\"ltr\">"));
 check("home pattern badge is the semantic confidence badge", home.includes("<TrackConfidenceBadge conf={p.confidence} />"));
@@ -241,7 +248,9 @@ check("tutor input rows keep min-width:0 (B01, verified not rebuilt)", (tutor.ma
 check("library save row wraps", library.includes("flexWrap: \"wrap\""));
 check("vacancies caption says the table scrolls", vacancies.includes('t("tableScrollHint")') && vacancies.indexOf('t("tableScrollHint")') < vacancies.indexOf("table-scroll"));
 function scrollRegions(src) {
-  return (src.match(/className="table-scroll" role="region"/g) ?? []).length;
+  // UI/UX4 — QuizRunner region gained radius/border/shadow classes
+  // after table-scroll; count the region role, not exact adjacency.
+  return (src.match(/className="table-scroll[^"]*" role="region"/g) ?? []).length;
 }
 check("issues has 2 scroll regions", scrollRegions(issues) === 2, `found ${scrollRegions(issues)}`);
 check("analysis has 5 scroll regions (Phase 3: + topic-accuracy table)", scrollRegions(analysis) === 5, `found ${scrollRegions(analysis)}`);
@@ -249,7 +258,7 @@ check("analysis 5th scroll region is the topic-accuracy table", analysis.include
 check("QuizRunner results table has 1 scroll region", scrollRegions(qr) === 1, `found ${scrollRegions(qr)}`);
 check("vacancies keeps its scroll region", scrollRegions(vacancies) === 1);
 for (const [name, src] of [["issues", issues], ["analysis", analysis], ["QuizRunner", qr], ["vacancies", vacancies]]) {
-  const regions = src.match(/<div className="table-scroll"[^>]*>/g) ?? [];
+  const regions = src.match(/<div className="table-scroll[^"]*"[^>]*>/g) ?? [];
   check(`${name}: every scroll region is keyboard-focusable + labelled`, regions.length > 0 && regions.every((r) => r.includes("tabIndex={0}") && r.includes("aria-label=")));
 }
 check("every scroll region has the visible scroll caption nearby", issues.includes('t("tableScrollHint")') && analysis.includes('t("tableScrollHint")') && qr.includes('t("tableScrollHint")'));
@@ -268,7 +277,11 @@ check("charts carry role=img + aria-label", (charts.match(/role="img"/g) ?? []).
 check("charts have data-table disclosures with the same data", (charts.match(/<details>/g) ?? []).length === 2 && charts.includes('t("chartViewData")') && charts.includes("{d.due}") && charts.includes("{p.accuracy}%") && charts.includes("{p.questions}"));
 check("analysis daily bars are decorative with a text alternative", analysis.includes('aria-hidden="true"') && analysis.includes("{d.correct}/{d.total}"));
 const flashcards = read("src/app/flashcards/page.tsx");
-check("flashcard surface: native button in both branches", flashcards.includes('<button type="button" className="card flashcard"') && flashcards.includes("<motion.button"));
+// UI/UX4 — DELIBERATE: both branches gained p4-card-static.
+check("flashcard surface: native button in both branches",
+  flashcards.includes('<button type="button" className="card flashcard p4-card-static"') &&
+  flashcards.includes('className="card flashcard flip-inner p4-card-static"') &&
+  flashcards.includes("<motion.button"));
 check("flashcard surface: aria-pressed on both branches", (flashcards.match(/aria-pressed/g) ?? []).length >= 2);
 check("flashcard native Flip fallback kept", flashcards.includes('t("flipCard")') || flashcards.includes("flipCard"));
 check("flashcard surface: no role=button/tabIndex hack", !flashcards.includes("role=\"button\"") && !flashcards.includes("tabIndex={0}"));

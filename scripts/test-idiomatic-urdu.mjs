@@ -1,7 +1,7 @@
 // U1 idiomatic Urdu + UI/UX: glossary consistency, digit preservation,
 // placeholder preservation, no-literal-marker audit, and the C2 flag-8
 // punctuation pins. Scoped to the REWRITTEN surfaces only: chrome
-// (760 STRINGS keys: 700 + 12 ZamungKor section keys + 48 UI/UX3 keys), notes/flashcards/plan/mocks (content.json _ur),
+// (770 STRINGS keys: 700 + 12 ZamungKor + 48 UI/UX3 + 8 UI/UX4 + 2 W6b), notes/flashcards/plan/mocks (content.json _ur),
 // the Islamiyat pilot bank (500 items, U1), the Tajweed bank
 // (500 items, U2 subject 1), the Arabic bank (500 items, U2
 // subject 2), the Urdu bank (500 items, U2 subject 3), the
@@ -124,14 +124,14 @@ function placeholders(s) {
 }
 
 // ---------- §1 chrome ----------
-// U1 rewrote all 700 ur values (+ 12 ZamungKor section keys and 48
-// UI/UX3 keys added later, not U1-rewritten); key count is pinned by
-// test-i18n/test-phase2. UI/UX3 (§F) — DELIBERATE count update
-// 712 -> 760; the placeholder/banned checks below now cover the 48
+// U1 rewrote all 700 ur values (+ 12 ZamungKor, 48 UI/UX3, 8 UI/UX4
+// and 2 W6b keys added later, not U1-rewritten); key count is pinned
+// by test-i18n/test-phase2. UI/UX4 — DELIBERATE count update
+// 760 -> 770; the placeholder/banned checks below now cover the 10
 // new keys too (stronger, not weaker).
-check("U1 chrome: 760 STRINGS keys (700 + 12 ZamungKor + 48 UI/UX3)", keys.length === 760, `got ${keys.length}`);
+check("U1 chrome: 770 STRINGS keys (700 + 12 ZamungKor + 48 UI/UX3 + 8 UI/UX4 + 2 W6b)", keys.length === 770, `got ${keys.length}`);
 const phBad = keys.filter((k) => JSON.stringify(placeholders(STRINGS[k].en)) !== JSON.stringify(placeholders(STRINGS[k].ur)));
-check("U1 chrome: placeholder multisets identical en vs ur (all 760 keys)", phBad.length === 0, phBad.slice(0, 5).join(", "));
+check("U1 chrome: placeholder multisets identical en vs ur (all 770 keys)", phBad.length === 0, phBad.slice(0, 5).join(", "));
 const chromePairs = keys.map((k) => [`chrome:${k}`, STRINGS[k].ur]);
 // Word-boundary-aware: tokens, never substrings — معاشیات must NOT trip
 // the اشیا ban (guard pinned below with live معاشیات occurrences).
@@ -155,6 +155,13 @@ check("U1 chrome: ڈیفالٹ kept only in scoringDefaultOption + overrideSuffi
 // Glossary positive pins: FSRS review = دہرائی (never جائزہ/واجب for due).
 check("U1 chrome: stateReview ur is دہرائی", STRINGS.stateReview?.ur === "دہرائی");
 check("U1 chrome: flashDueReviewsLabel ur is دہرائی کے لیے تیار", STRINGS.flashDueReviewsLabel?.ur === "دہرائی کے لیے تیار");
+// UI/UX4 Roman glossary fix: "due" roman is Dohraai ke liye tayyar
+// (chartDueWord + flashDueReviewsLabel), never Waajib/Wajib.
+check("UI/UX4 chrome: chartDueWord + flashDueReviewsLabel roman is Dohraai ke liye tayyar",
+  STRINGS.chartDueWord?.roman === "Dohraai ke liye tayyar" && STRINGS.flashDueReviewsLabel?.roman === "Dohraai ke liye tayyar");
+check("UI/UX4 chrome: no waajib/wajib in any roman value",
+  keys.every((k) => !/waajib|wajib/i.test(STRINGS[k].roman ?? "")),
+  keys.filter((k) => /waajib|wajib/i.test(STRINGS[k].roman ?? "")).join(", "));
 check("U1 chrome: flashGradedNextReview ur uses اگلی دہرائی", (STRINGS.flashGradedNextReview?.ur ?? "").includes("اگلی دہرائی"));
 check("U1 chrome: explainButton ur is وضاحت کریں", STRINGS.explainButton?.ur === "وضاحت کریں");
 check("U1 chrome: homeIntro ur names تدریسی عہدوں کے ٹریک", (STRINGS.homeIntro?.ur ?? "").includes("تدریسی عہدوں کے ٹریک"));

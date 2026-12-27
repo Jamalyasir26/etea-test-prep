@@ -3,7 +3,15 @@
 // 590 MCQs (banks_norm), 95 notes, 70 flashcards, 19 tracks, 20 mocks,
 // pattern selector, 21-day plan, vacancies, official links.
 // Nothing here is invented: patterns, BPS and dates are exactly as in v2.
-import content from "../data/content.json";
+// UI/UX4 §7 — content.json stays the source of truth, but it is no
+// longer imported whole: scripts/generate-content-split.mjs (prebuild)
+// splits it into generated/content-core.json (every section except
+// notes + the dead bySubject index — imported synchronously below),
+// generated/notes.json (notes verbatim — lazy via loadNotes()), and
+// content-meta.ts (note subjects/counts/titles — shell bundle). Note
+// content is byte-identical; only the loading changed.
+import content from "../data/generated/content-core.json";
+import { NOTE_SUBJECTS } from "./content-meta";
 import type { ScoringConfig } from "./scoring";
 import { BANK_COUNTS, findQuestionsByIds, loadAllQuestions, loadBank } from "./banks";
 
@@ -200,7 +208,8 @@ export type Vacancy = {
 // chunk per bank). The old sync QUESTIONS / BY_ID / BY_SUBJECT exports
 // are gone; use loadBank / loadBanks / loadAllQuestions /
 // findQuestionById / findQuestionsByIds. Everything derived from
-// content.json below stays synchronous and unchanged. The resolver
+// content-core.json below stays synchronous and unchanged; notes load
+// lazily via loadNotes() (same pattern). The resolver
 // API (resolveQuestionView / resolveNoteView / localizeQuestion /
 // localizeNote / displayExplanation / badge helpers) is unchanged:
 // resolvers take an already-loaded Question/Note object.
@@ -215,8 +224,41 @@ export {
   loadBanks,
 } from "./banks";
 
-// content.json (notes, flashcards, tracks, mocks, patterns, plan, vacancies, links)
-export const NOTES: Record<string, Note[]> = content.notes as Record<string, Note[]>;
+// content-core.json (flashcards, tracks, mocks, patterns, plan,
+// vacancies, links, counts — every content.json section except notes
+// and the dead bySubject index, which nothing read; bySubject stays in
+// content.json only and no longer ships in the bundle).
+
+/** All library notes grouped by subject (the old sync NOTES shape). */
+export type Notes = Record<string, Note[]>;
+
+let notesPromise: Promise<Notes> | null = null;
+
+/** Load the notes section on demand (dynamic import, one hashed
+ *  chunk — the banks.ts pattern): concurrent + repeat calls share one
+ *  cached promise, and a failed load EVICTS its cache entry so a retry
+ *  re-attempts instead of replaying the rejection. Callers MUST show a
+ *  loading state, then a failure/retry state. Offline contract: the
+ *  chunk is service-worker cache-first after the first fetch (library
+ *  visit or tutor retrieve) — opened once online ⇒ offline OK, same
+ *  as the MCQ banks. Subject/note order is content.json order. */
+export function loadNotes(): Promise<Notes> {
+  if (notesPromise) return notesPromise;
+  const p = (async () =>
+    (await import("../data/generated/notes.json")).default as unknown as Notes)().catch(
+    (err: unknown) => {
+      if (notesPromise === p) notesPromise = null;
+      throw err;
+    },
+  );
+  notesPromise = p;
+  return p;
+}
+
+// Generated note metadata (subjects, per-subject counts, trilingual
+// titles) — in the shell bundle so AskBar search, the home subject
+// count and ledger note counts never wait for the notes chunk.
+export { NOTE_COUNTS, NOTE_SUBJECTS, NOTE_TITLES, type NoteTitleMeta } from "./content-meta";
 export const FLASHCARDS: Flashcard[] = content.flashcards as Flashcard[];
 export const TRACKS: Track[] = content.tracks as Track[];
 export const MOCKS: MockDef[] = content.mocks as MockDef[];
@@ -1177,7 +1219,7 @@ export function mockLabelsSync(mock: MockDef): MockLabels {
 
 // ---------- Step 2b — cross-section subject mappings ----------
 
-/** NOTES subject key -> bank key, for Library "related
+/** Note subject key -> bank key, for Library "related
  *  practice drill" links. "Drawing/PE" has NO bank key (its items live
  *  in the split drawing/pe banks) and is deliberately absent: the
  *  caller omits the drill link rather than pointing at half the
@@ -1211,7 +1253,7 @@ export function noteBankKey(subject: string): string | null {
  *  "all" so the topic query searches every subject instead of landing
  *  on an unrelated one. Never returns an invalid scope. */
 export function libraryScopeForSubjectLabel(label: string): string {
-  if (NOTES[label]) return label;
+  if (NOTE_SUBJECTS.includes(label)) return label;
   if (label === "Drawing" || label === "Physical Education") return "Drawing/PE";
   if (label === "IT") return "IT/Computer";
   return "all";
@@ -1273,7 +1315,7 @@ function score(text: string, terms: string[]): number {
 }
 
 // Step 2b — retrieve() attaches the Library subject to each returned
-// note (it knows which NOTES bucket the note came from). The return
+// note (it knows which subject bucket the note came from). The return
 // type says so explicitly: callers building citation deep links read
 // `subject` off the returned notes.
 export type RetrievedNote = Note & { subject: string };
@@ -1285,8 +1327,11 @@ export async function retrieve(
 ): Promise<{ notes: RetrievedNote[]; questions: Question[] }> {
   const terms = [...new Set(tokenize(query))];
   if (terms.length === 0) return { notes: [] as RetrievedNote[], questions: [] as Question[] };
+  // UI/UX4 §7 — notes are a lazy chunk now; retrieve() was already
+  // async, and scoring/order/results are identical to the sync NOTES.
+  const notesBySubject = await loadNotes();
   const noteScores: { note: Note; subject: string; s: number }[] = [];
-  for (const [subject, list] of Object.entries(NOTES)) {
+  for (const [subject, list] of Object.entries(notesBySubject)) {
     for (const note of list) {
       const s = score(`${note.title} ${note.body}`, terms);
       if (s > 0) noteScores.push({ note, subject, s });

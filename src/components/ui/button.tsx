@@ -17,8 +17,11 @@ import { cva, type VariantProps } from "class-variance-authority";
 
 import { cn } from "@/lib/utils";
 
+// UI/UX Program 4 (DESIGN.md §3.2): 14px control radius, structural
+// 44px minimum height on every size, press scale with a reduced-motion
+// guard. Focus-ring utilities are unchanged.
 const buttonVariants = cva(
-  "tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:whitespace-nowrap tw:rounded-md tw:border tw:border-transparent tw:text-sm tw:font-medium tw:transition-colors tw:disabled:pointer-events-none tw:disabled:opacity-50 tw:[&_svg]:pointer-events-none tw:[&_svg:not([class*='size-'])]:tw:size-4 tw:shrink-0 tw:outline-none tw:focus-visible:border-ring tw:focus-visible:ring-ring/50 tw:focus-visible:ring-[3px] tw:aria-invalid:ring-destructive/20 tw:aria-invalid:border-destructive",
+  "tw:inline-flex tw:items-center tw:justify-center tw:gap-2 tw:whitespace-nowrap tw:rounded-[14px] tw:border tw:border-transparent tw:text-sm tw:font-medium tw:transition-[transform,background-color,box-shadow] tw:active:scale-[.98] tw:motion-reduce:transition-none tw:motion-reduce:active:scale-100 tw:disabled:pointer-events-none tw:disabled:opacity-50 tw:[&_svg]:pointer-events-none tw:[&_svg:not([class*='size-'])]:tw:size-4 tw:shrink-0 tw:outline-none tw:focus-visible:border-ring tw:focus-visible:ring-ring/50 tw:focus-visible:ring-[3px] tw:aria-invalid:ring-destructive/20 tw:aria-invalid:border-destructive",
   {
     variants: {
       variant: {
@@ -32,10 +35,10 @@ const buttonVariants = cva(
         link: "tw:text-primary tw:underline-offset-4 tw:hover:underline",
       },
       size: {
-        default: "tw:h-9 tw:px-4 tw:py-2 tw:has-[>svg]:tw:px-3",
-        sm: "tw:h-8 tw:rounded-md tw:gap-1.5 tw:px-3 tw:has-[>svg]:tw:px-2.5",
-        lg: "tw:h-10 tw:rounded-md tw:px-6 tw:has-[>svg]:tw:px-4",
-        icon: "tw:size-9",
+        default: "tw:min-h-11 tw:px-4 tw:py-2 tw:has-[>svg]:tw:px-3",
+        sm: "tw:min-h-11 tw:rounded-[14px] tw:gap-1.5 tw:px-3 tw:has-[>svg]:tw:px-2.5",
+        lg: "tw:min-h-11 tw:rounded-[14px] tw:px-6 tw:has-[>svg]:tw:px-4",
+        icon: "tw:size-11",
       },
     },
     defaultVariants: {

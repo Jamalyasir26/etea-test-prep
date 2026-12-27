@@ -56,7 +56,9 @@ const tscErrors = tscDiag.split("\n").filter((l) => l.includes("error TS"));
 check("5G tsc harness: no unexpected type errors", tscErrors.every((l) => l.includes("TS5097")), tscDiag.slice(0, 300));
 const require = createRequire(import.meta.url);
 const data = require(join(OUT, "lib/data.js"));
-const { NOTES, VISIBLE_COUNTS, resolveQuestionView, resolveNoteView, topicBadge } = data;
+const { VISIBLE_COUNTS, resolveQuestionView, resolveNoteView, topicBadge } = data;
+// UI/UX4 §7: NOTES export removed (lazy notes chunk) — load via loadNotes().
+const NOTES = await data.loadNotes();
 // Lazy loading (Nov 2026): QUESTIONS/BY_SUBJECT are no longer
 // exported from data.ts (banks load dynamically). Rebuild them from
 // the bank files in canonical bank order — identical to the old

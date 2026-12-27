@@ -98,8 +98,13 @@ export default function IssuesPage() {
     <div>
       <h1>{t("issuesTitle")}</h1>
       <p className="muted">{t("issuesIntro")}</p>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+      {/* UI/UX4 3.9 — filter/export bar card (opaque, no blur). */}
+      <div
+        className="card p4-card-static"
+        style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}
+      >
         <select
+          className="tw:min-h-11 tw:rounded-[14px]"
           aria-label={t("filterReasonAria")}
           value={reasonFilter}
           onChange={(e) => setReasonFilter(e.target.value as IssueReason | "all" | "__none")}
@@ -114,6 +119,7 @@ export default function IssuesPage() {
         </select>
         <input
           type="text"
+          className="tw:min-h-11 tw:rounded-[14px]"
           aria-label={t("filterPlaceholder")}
           placeholder={t("filterPlaceholder")}
           value={subjectFilter}
@@ -143,18 +149,21 @@ export default function IssuesPage() {
         </button>
       </div>
       {msg && (
-        <p dir="auto" className="muted">
+        <p dir="auto" className="muted" role="status">
           {msg}
         </p>
       )}
       {filtered.length === 0 ? (
-        <p className="muted">{issues.length === 0 ? t("noReports") : t("noReportsMatch")}</p>
+        <div className="p4-empty">
+          <p>{issues.length === 0 ? t("noReports") : t("noReportsMatch")}</p>
+        </div>
       ) : (
         <>
           {/* Step 2a (P1.1) — labelled, keyboard-accessible scoped
               horizontal scroll region; the caption tells narrow-screen
               readers the table scrolls. */}
           <p className="muted">{t("tableScrollHint")}</p>
+          <div className="p4-table-wrap">
           <div className="table-scroll" role="region" aria-label={t("issuesTableAria")} tabIndex={0}>
           <table>
           <thead>
@@ -170,7 +179,7 @@ export default function IssuesPage() {
           </thead>
           <tbody>
             {filtered.map((i) => (
-              <tr key={i.id}>
+              <tr key={i.id} className="tw:transition-colors tw:hover:bg-[color-mix(in_srgb,var(--p4-violet-600)_8%,var(--card))]">
                 <td dir="auto">{formatStoredDate(i.date, lang)}</td>
                 <td>
                   <code dir="ltr">{i.qid}</code>
@@ -203,6 +212,7 @@ export default function IssuesPage() {
           </tbody>
           </table>
           </div>
+          </div>
         </>
       )}
 
@@ -210,7 +220,8 @@ export default function IssuesPage() {
           device only, never sent anywhere. Hydration failures (#418 /
           #425) can only be observed in a real browser, so this list is
           where they surface, with the route attached. */}
-      <h2>{t("telemetryHeading")}</h2>
+      <div className="card p4-card-static">
+      <h2 className="p4-h2" style={{ marginTop: 0 }}>{t("telemetryHeading")}</h2>
       <p className="muted">{t("telemetryIntro")}</p>
       <button
         className="secondary"
@@ -226,11 +237,14 @@ export default function IssuesPage() {
         {t("clearTelemetry")}
       </button>
       {telemetry.length === 0 ? (
-        <p className="muted">{t("noTelemetry")}</p>
+        <div className="p4-empty">
+          <p>{t("noTelemetry")}</p>
+        </div>
       ) : (
         <>
           {/* Step 2a (P1.1) — same scroll-region pattern as the issues table. */}
           <p className="muted">{t("tableScrollHint")}</p>
+          <div className="p4-table-wrap">
           <div className="table-scroll" role="region" aria-label={t("telemetryTableAria")} tabIndex={0}>
           <table>
           <thead>
@@ -243,7 +257,7 @@ export default function IssuesPage() {
           </thead>
           <tbody>
             {telemetry.map((t, i) => (
-              <tr key={`${t.at}-${i}`}>
+              <tr key={`${t.at}-${i}`} className="tw:transition-colors tw:hover:bg-[color-mix(in_srgb,var(--p4-violet-600)_8%,var(--card))]">
                 <td dir="ltr">{t.at.replace("T", " ").slice(0, 19)}</td>
                 <td>
                   <code dir="ltr">{t.route}</code>
@@ -257,8 +271,10 @@ export default function IssuesPage() {
           </tbody>
         </table>
           </div>
+          </div>
         </>
       )}
+      </div>
     </div>
   );
 }

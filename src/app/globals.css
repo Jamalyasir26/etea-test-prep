@@ -32,6 +32,11 @@
   --color-brand-ink: #1b272b;
   --color-brand-muted: #5a6b70;
   --color-brand-line: #dfe7e5;
+  /* UI/UX Program 4 — additive navy/violet accents (DESIGN.md §2.2).
+     Brand tokens above are unchanged; these only add tw:text-p4-navy /
+     tw:bg-p4-violet etc. for non-status emphasis. */
+  --color-p4-navy: #0f1b3d;
+  --color-p4-violet: #5b21b6;
   --font-sans: var(--font-sans-arabic), "Noto Sans Arabic", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
@@ -403,6 +408,35 @@ footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line);
     --status-reviewed-text: #1f4a52;
     --disabled-text: #667477;
     --disabled-bg: #f1f0e8;
+    /* UI/UX Program 4 (DESIGN.md §2.2) — additive navy/indigo/violet
+       premium layer. Every existing token above keeps its exact value;
+       violet is never a status/verdict colour. Contrast pairs are
+       computed in DESIGN.md §2.3 (white on hero worst stop 8.98:1,
+       muted on page wash 4.90:1). Tokens live INSIDE this Step-2a
+       block so it stays the last :root block (test-contrast pin). */
+    --p4-navy-900: #0f1b3d;
+    --p4-navy-800: #16265c;
+    --p4-indigo-800: #3730a3;
+    --p4-indigo-700: #4338ca;
+    --p4-violet-700: #5b21b6;
+    --p4-violet-600: #7c3aed;
+    --p4-violet-100: #ede9fe;
+    --p4-indigo-100: #e0e7ff;
+    --p4-accent-text: #5b21b6;
+    --p4-on-gradient: #ffffff;
+    --p4-on-gradient-2: #ddd6fe;
+    --p4-gradient-hero: linear-gradient(135deg, #0f1b3d 0%, #312e81 52%, #5b21b6 100%);
+    --p4-gradient-cta: linear-gradient(135deg, #3730a3 0%, #6d28d9 100%);
+    --p4-gradient-page: linear-gradient(180deg, #fdfbf1 0%, #eef0fb 55%, #e9f2f1 100%);
+    --p4-glass-bg: color-mix(in srgb, #ffffff 78%, transparent);
+    --p4-glass-border: color-mix(in srgb, #5b21b6 16%, #dfe7e5);
+    --p4-shadow-card: 0 1px 2px rgb(15 27 61 / 0.06), 0 10px 28px -14px rgb(49 46 129 / 0.22);
+    --p4-shadow-lift: 0 2px 4px rgb(15 27 61 / 0.08), 0 18px 38px -16px rgb(49 46 129 / 0.30);
+    --p4-shadow-pop: 0 24px 56px -20px rgb(15 27 61 / 0.38);
+    --p4-glow: 0 0 0 1px rgb(124 58 237 / 0.18), 0 8px 32px -8px rgb(124 58 237 / 0.35);
+    --p4-radius-card: 20px;
+    --p4-radius-hero: 28px;
+    --p4-radius-control: 14px;
   }
   [data-theme="dark"] {
     --surface-page: var(--paper);
@@ -434,6 +468,20 @@ footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line);
     --status-reviewed-text: #c9e8e6;
     --disabled-text: #718084;
     --disabled-bg: #202a2d;
+    /* UI/UX Program 4 dark overrides (DESIGN.md §2.2). The navy/violet
+       scale, on-gradient colours and radii inherit from the light
+       Step-2a block above; only theme-dependent values change here.
+       White on the dark CTA gradient is 7.90 to 5.70 (DESIGN.md §2.3). */
+    --p4-accent-text: #c4b5fd;
+    --p4-gradient-hero: linear-gradient(135deg, #0b1020 0%, #1e1b4b 52%, #4c1d95 100%);
+    --p4-gradient-cta: linear-gradient(135deg, #4338ca 0%, #7c3aed 100%);
+    --p4-gradient-page: linear-gradient(180deg, #0b1020 0%, #10191c 55%, #1a1033 100%);
+    --p4-glass-bg: color-mix(in srgb, #16213a 72%, transparent);
+    --p4-glass-border: color-mix(in srgb, #a78bfa 22%, #2c3f42);
+    --p4-shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 12px 30px -16px rgb(0 0 0 / 0.65);
+    --p4-shadow-lift: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 20px 42px -18px rgb(0 0 0 / 0.75);
+    --p4-shadow-pop: 0 28px 60px -20px rgb(0 0 0 / 0.80);
+    --p4-glow: 0 0 0 1px rgb(167 139 250 / 0.28), 0 8px 36px -8px rgb(139 92 246 / 0.45);
   }
 
   /* Step 2a — semantic status badges. Text + icon + explanation (title
@@ -584,3 +632,416 @@ footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line);
     margin: 8px 0;
   }
 } /* end @layer base */
+
+/* =====================================================================
+   UI/UX Program 4 — component classes (DESIGN.md §2.5/§2.6).
+   Additive only: these beat the legacy base rules above, lose to tw:
+   utilities, and never restyle verdict/status/focus semantics.
+   Transitions animate transform/opacity/box-shadow/background-color
+   only (160-240ms, cubic-bezier(.22,.61,.36,1)); the single
+   prefers-reduced-motion block at the end kills every .p4-* motion.
+   Blur budget: at most 2 backdrop-blur layers per viewport — .p4-glass
+   is for shell surfaces (topbar, AskBar, account menu, drawer) only,
+   never list cards, tables, options or chat bubbles.
+   ===================================================================== */
+@layer components {
+  /* Page wash: static pale/deep gradient behind everything (exam
+     routes included — it does not animate). Fixed + z-index -1 +
+     pointer-events none, so it can never cause overflow or block
+     input. Text on the wash extremes is AA (DESIGN.md §2.3). */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background: var(--p4-gradient-page);
+  }
+
+  /* Cards. .p4-card = interactive (hover lift, desktop pointers only);
+     .p4-card-static = exam/results/long-text surfaces (no lift, no
+     padding of its own so it can layer over .card/.alert geometry). */
+  .p4-card,
+  .p4-card-static {
+    background: var(--card);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-radius: var(--p4-radius-card);
+    box-shadow: var(--p4-shadow-card);
+    overflow-wrap: break-word;
+    min-width: 0;
+  }
+  .p4-card {
+    padding: 20px;
+    transition: transform 180ms cubic-bezier(.22,.61,.36,1),
+      box-shadow 180ms cubic-bezier(.22,.61,.36,1);
+  }
+  @media (min-width: 768px) {
+    .p4-card { padding: 24px; }
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .p4-card:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--p4-shadow-lift);
+    }
+  }
+  a.p4-card { text-decoration: none; }
+
+  /* Hero band: navy to indigo to violet gradient, white text (worst
+     stop 8.98:1 light / 10.95:1 dark), slow background-position drift.
+     Decorative orbs are desktop-only blurred divs (.p4-hero-orb). */
+  .p4-hero {
+    position: relative;
+    overflow: hidden;
+    isolation: isolate;
+    border-radius: var(--p4-radius-hero);
+    background: var(--p4-gradient-hero);
+    background-size: 160% 160%;
+    color: var(--p4-on-gradient);
+    box-shadow: var(--p4-shadow-lift);
+    padding: 24px 20px;
+    animation: p4-hero-drift 14s ease-in-out infinite alternate;
+  }
+  @media (min-width: 768px) {
+    .p4-hero { padding: 32px; }
+  }
+  .p4-hero > :not(.p4-hero-orb) { position: relative; z-index: 1; }
+  .p4-hero a { color: var(--p4-on-gradient); }
+  /* Ghost buttons keep ink text on their light glass surface even
+     inside the hero (white on that composite would fail AA). */
+  .p4-hero .p4-btn-ghost { color: var(--ink); }
+  .p4-hero-orb {
+    display: none;
+    position: absolute;
+    width: 220px;
+    height: 220px;
+    border-radius: 999px;
+    pointer-events: none;
+    filter: blur(48px);
+    animation: p4-orb-float 7s ease-in-out infinite alternate;
+  }
+  @media (min-width: 768px) {
+    .p4-hero-orb { display: block; }
+  }
+  .p4-hero-orb-violet { background: rgb(124 58 237 / 0.55); top: -80px; inset-inline-end: -40px; }
+  .p4-hero-orb-teal { background: rgb(45 212 191 / 0.32); bottom: -100px; inset-inline-start: -30px; animation-delay: -3s; }
+  @keyframes p4-hero-drift {
+    from { background-position: 0% 50%; }
+    to { background-position: 100% 50%; }
+  }
+  @keyframes p4-orb-float {
+    from { transform: translateY(-6px); }
+    to { transform: translateY(6px); }
+  }
+
+  /* Buttons. Primary = CTA gradient pill (white text 7.10:1 worst
+     stop light, 5.70:1 dark). Ghost = glass/outline; ink text passes
+     on glass over both the page wash and the hero gradient (10.27:1
+     light / 12.78:1 dark over the worst hero stop). The interactive
+     boundary uses --border (3:1), not the decorative glass border. */
+  .p4-btn-primary,
+  .p4-btn-ghost {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 10px 20px;
+    border-radius: 999px;
+    font: inherit;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+    transition: transform 160ms cubic-bezier(.22,.61,.36,1),
+      box-shadow 160ms cubic-bezier(.22,.61,.36,1),
+      background-color 160ms cubic-bezier(.22,.61,.36,1);
+  }
+  .p4-btn-primary {
+    background: var(--p4-gradient-cta);
+    color: var(--p4-on-gradient);
+    border: 1px solid transparent;
+    box-shadow: var(--p4-shadow-card);
+  }
+  .p4-btn-ghost {
+    background: var(--p4-glass-bg);
+    color: var(--ink);
+    border: 1px solid var(--border);
+  }
+  @media (hover: hover) and (pointer: fine) {
+    .p4-btn-primary:hover { transform: translateY(-1px); box-shadow: var(--p4-shadow-lift); }
+    .p4-btn-ghost:hover { background: var(--p4-violet-100); }
+    [data-theme="dark"] .p4-btn-ghost:hover { background: #2e1065; }
+  }
+  .p4-btn-primary:active,
+  .p4-btn-ghost:active { transform: scale(0.98); }
+  .p4-btn-primary:disabled,
+  .p4-btn-ghost:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+
+  /* Chips. Base chip sits on the hero gradient (white text on a 12%
+     white composite is 6.83:1 worst case); .p4-chip-selected is the
+     light-surface selected state and keeps the TEAL selection
+     semantics (never violet). Interactive chips are 44px tall. */
+  .p4-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 36px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: rgb(255 255 255 / 0.12);
+    color: var(--p4-on-gradient);
+    border: 1px solid rgb(255 255 255 / 0.28);
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-decoration: none;
+    transition: transform 160ms cubic-bezier(.22,.61,.36,1),
+      background-color 160ms cubic-bezier(.22,.61,.36,1);
+  }
+  button.p4-chip,
+  a.p4-chip { min-height: 44px; cursor: pointer; font: inherit; font-size: 0.875rem; font-weight: 600; }
+  button.p4-chip:active,
+  a.p4-chip:active { transform: scale(0.98); }
+  .p4-chip-selected {
+    background: var(--selected-bg);
+    color: var(--selected-text);
+    border-color: var(--teal);
+  }
+  [data-theme="dark"] .p4-chip-selected { border-color: #7fd4d8; }
+
+  /* Icon tiles: violet accent (7.57:1 light / 8.25:1 dark); teal
+     variant keeps the selected surface (7.14:1 / 7.42:1). */
+  .p4-icon-tile,
+  .p4-icon-tile-teal {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    flex-shrink: 0;
+    border-radius: var(--p4-radius-control);
+    background: var(--p4-violet-100);
+    color: var(--p4-accent-text);
+  }
+  [data-theme="dark"] .p4-icon-tile { background: #2e1065; }
+  .p4-icon-tile-teal { background: var(--selected-bg); color: var(--teal); }
+  [data-theme="dark"] .p4-icon-tile-teal { color: #7fd4d8; }
+
+  /* Glass shell surface (DESIGN.md §2.5): 12px blur desktop, 8px
+     mobile, opaque card fallback where backdrop-filter is missing.
+     Glass opacity must not drop below the token values (contrast). */
+  .p4-glass {
+    background: var(--p4-glass-bg);
+    border: 1px solid var(--p4-glass-border);
+    box-shadow: var(--p4-shadow-card);
+    backdrop-filter: blur(12px) saturate(1.4);
+    -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  }
+  @media (max-width: 767px) {
+    .p4-glass {
+      backdrop-filter: blur(8px) saturate(1.4);
+      -webkit-backdrop-filter: blur(8px) saturate(1.4);
+    }
+  }
+  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+    .p4-glass { background: var(--card); }
+  }
+
+  /* Empty state: dashed boundary, centred, muted text on card
+     (5.57:1 light / 7.12:1 dark). */
+  .p4-empty {
+    border: 1px dashed var(--border);
+    border-radius: var(--p4-radius-card);
+    background: var(--card);
+    color: var(--muted);
+    text-align: center;
+    padding: 32px 20px;
+    overflow-wrap: break-word;
+  }
+  .p4-empty > svg { display: block; margin-inline: auto; margin-bottom: 8px; }
+
+  /* Skeleton shimmer (replaces animate-pulse; static under reduced
+     motion via the block at the end). */
+  .p4-skeleton {
+    position: relative;
+    overflow: hidden;
+    border-radius: 12px;
+    background: var(--muted-surface);
+  }
+  .p4-skeleton::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(90deg, transparent,
+      color-mix(in srgb, var(--card) 65%, transparent), transparent);
+    transform: translateX(-100%);
+    animation: p4-shimmer 1.4s linear infinite;
+  }
+  [dir="rtl"] .p4-skeleton::after { animation-direction: reverse; }
+  @keyframes p4-shimmer {
+    to { transform: translateX(100%); }
+  }
+
+  /* Progress: fill scales on X (GPU), origin at the inline-start
+     edge. Call sites set the fraction inline, e.g.
+     style={{ "--p4-progress-value": 0.4 }} on the fill element.
+     Fill keeps the teal / dark light-teal pair of the legacy .bar. */
+  .p4-progress {
+    display: block;
+    height: 10px;
+    border-radius: 999px;
+    background: var(--line);
+    overflow: hidden;
+  }
+  .p4-progress > i,
+  .p4-progress-fill {
+    display: block;
+    height: 100%;
+    width: 100%;
+    border-radius: inherit;
+    background: var(--teal);
+    transform: scaleX(var(--p4-progress-value, 0));
+    transform-origin: 0 50%;
+    transition: transform 240ms cubic-bezier(.22,.61,.36,1);
+  }
+  [data-theme="dark"] .p4-progress > i,
+  [data-theme="dark"] .p4-progress-fill { background: #7fd4d8; }
+  [dir="rtl"] .p4-progress > i,
+  [dir="rtl"] .p4-progress-fill { transform-origin: 100% 50%; }
+
+  /* Tabular numerals for stats, counters, timers (no layout shift
+     while a counter runs). */
+  .p4-num { font-variant-numeric: tabular-nums; }
+
+  /* Type scale (DESIGN.md §2.4). No letter-spacing anywhere: it would
+     break Arabic-script joining. RTL line-heights stay generous. */
+  .p4-display { font-size: clamp(1.75rem, 4.5vw, 2.375rem); line-height: 1.18; font-weight: 700; }
+  .p4-h1 { font-size: 1.75rem; line-height: 1.25; font-weight: 700; }
+  .p4-h2 { font-size: 1.375rem; line-height: 1.3; font-weight: 600; }
+  .p4-h3 { font-size: 1.125rem; line-height: 1.35; font-weight: 600; }
+  [dir="rtl"] .p4-display { line-height: 1.4; }
+  [dir="rtl"] .p4-h1 { line-height: 1.45; }
+  [dir="rtl"] .p4-h2,
+  [dir="rtl"] .p4-h3 { line-height: 1.5; }
+
+  /* Table wrapper: radius + border around the existing .table-scroll
+     region; table markup and semantics are untouched. */
+  .p4-table-wrap {
+    border: 1px solid var(--line);
+    border-radius: var(--p4-radius-card);
+    background: var(--card);
+    box-shadow: var(--p4-shadow-card);
+    overflow: hidden;
+  }
+
+  /* Dropdown/panel entrance (account menu, AskBar results). Origin
+     is the inline-end top corner, flipped for RTL. */
+  .p4-panel {
+    transform-origin: top right;
+    animation: p4-panel-in 160ms cubic-bezier(.22,.61,.36,1) both;
+  }
+  [dir="rtl"] .p4-panel { transform-origin: top left; }
+  @keyframes p4-panel-in {
+    from { opacity: 0; transform: translateY(4px) scale(0.98); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+
+  /* Tutor typing indicator: three dots; the accessible status text
+     is rendered by the component (role=status), dots are decorative. */
+  .p4-typing { display: inline-flex; align-items: center; gap: 4px; }
+  .p4-typing > i {
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    background: var(--muted);
+    animation: p4-typing-dot 1.2s ease-in-out infinite;
+  }
+  .p4-typing > i:nth-child(2) { animation-delay: 0.15s; }
+  .p4-typing > i:nth-child(3) { animation-delay: 0.3s; }
+  @keyframes p4-typing-dot {
+    0%, 100% { opacity: 0.35; transform: translateY(0); }
+    50% { opacity: 1; transform: translateY(-2px); }
+  }
+
+  /* Toast (src/components/Toast.tsx). Solid card surface (no blur —
+     budget), ink text, violet inline-start accent (non-status). */
+  .p4-toast-host {
+    position: fixed;
+    inset-inline: 0;
+    bottom: calc(88px + env(safe-area-inset-bottom));
+    z-index: 60;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    padding-inline: 16px;
+    pointer-events: none;
+  }
+  .p4-toast {
+    pointer-events: auto;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    max-width: min(480px, 100%);
+    min-height: 44px;
+    padding: 8px 8px 8px 16px;
+    padding-inline-start: 16px;
+    padding-inline-end: 8px;
+    background: var(--card);
+    color: var(--ink);
+    border: 1px solid var(--line);
+    border-inline-start: 3px solid var(--p4-violet-600);
+    border-radius: var(--p4-radius-control);
+    box-shadow: var(--p4-shadow-pop);
+    overflow-wrap: break-word;
+    animation: p4-toast-in 200ms cubic-bezier(.22,.61,.36,1) both;
+  }
+  .p4-toast-close {
+    flex-shrink: 0;
+    min-width: 44px;
+    min-height: 44px;
+    padding: 0;
+    border: none;
+    background: transparent;
+    color: var(--muted);
+    font-size: 1.1rem;
+    line-height: 1;
+    cursor: pointer;
+  }
+  @keyframes p4-toast-in {
+    from { opacity: 0; transform: translateY(8px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  @keyframes p4-fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+
+  /* Reduced motion: ONE block kills every .p4-* transition/animation
+     (hero drift, orbs, shimmer, typing, panel, lift, press). The
+     toast keeps an opacity-only fade; the skeleton becomes a static
+     muted-surface block; progress jumps instantly. */
+  @media (prefers-reduced-motion: reduce) {
+    .p4-card,
+    .p4-hero,
+    .p4-hero-orb,
+    .p4-btn-primary,
+    .p4-btn-ghost,
+    .p4-chip,
+    .p4-progress > i,
+    .p4-progress-fill,
+    .p4-panel,
+    .p4-typing > i {
+      animation: none !important;
+      transition: none !important;
+    }
+    .p4-card:hover,
+    .p4-btn-primary:hover,
+    .p4-btn-primary:active,
+    .p4-btn-ghost:active,
+    button.p4-chip:active,
+    a.p4-chip:active { transform: none; }
+    .p4-skeleton::after { display: none; }
+    .p4-typing > i { opacity: 0.6; }
+    .p4-toast { animation: p4-fade-in 150ms ease both; }
+  }
+} /* end @layer components */

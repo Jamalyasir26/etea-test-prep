@@ -124,10 +124,13 @@ const STRINGS: Record<string, StrEntry> = {
     ur: "آئی فون / آئی پیڈ پر: Share دبائیں، پھر “Add to Home Screen” منتخب کریں۔",
   },
   pwaOfflineBadge: { en: "Offline", roman: "Offline", ur: "آف لائن" },
+  // UI/UX4 §7 honesty: notes/practice are lazy chunks — they work
+  // offline only after being opened once online (SW-cached chunk).
+  // Flashcards are in the shell bundle (content-core) and always work.
   pwaOfflineTutor: {
-    en: "You are offline. The live AI tutor needs an internet connection, so new questions cannot be sent right now. Notes, flashcards and practice questions keep working offline, and you can still search the library below.",
-    roman: "Aap offline hain. Live AI tutor ko internet chahiye, is liye abhi naye sawal nahi bheje ja sakte. Notes, flashcards aur practice sawal offline chalte rahenge, aur aap neeche library search kar sakte hain.",
-    ur: "آپ آف لائن ہیں۔ براہ راست اے آئی استاد کو انٹرنیٹ درکار ہے، اس لیے ابھی نئے سوالات نہیں بھیجے جا سکتے۔ نوٹس، فلیش کارڈز اور مشقی سوالات آف لائن چلتے رہیں گے، اور آپ نیچے لائبریری میں تلاش کر سکتے ہیں۔",
+    en: "You are offline. The live AI tutor needs an internet connection, so new questions cannot be sent right now. Flashcards keep working offline, and so do notes and practice questions you have already opened once while online.",
+    roman: "Aap offline hain. Live AI tutor ko internet chahiye, is liye abhi naye sawal nahi bheje ja sakte. Flashcards offline chalte rahenge; notes aur practice sawal bhi, agar woh pehle aik dafa online khul chuke hon.",
+    ur: "آپ آف لائن ہیں۔ براہ راست اے آئی استاد کو انٹرنیٹ درکار ہے، اس لیے ابھی نئے سوالات نہیں بھیجے جا سکتے۔ فلیش کارڈز آف لائن چلتے رہیں گے، اور وہ نوٹس اور مشقی سوالات بھی جو پہلے ایک دفعہ آن لائن کھل چکے ہوں۔",
   },
   pwaUpdateAvailable: {
     en: "A new version is available.",
@@ -237,7 +240,7 @@ const STRINGS: Record<string, StrEntry> = {
   chartDueForecast: { en: "Cards due — next 7 days", roman: "Cards due — agle 7 din", ur: "اگلے 7 دن میں دہرائے جانے والے کارڈ" },
   chartAccuracyTrend: { en: "Accuracy trend — last 14 days", roman: "Accuracy trend — aakhri 14 din", ur: "درستگی کا رجحان — پچھلے 14 دن" },
   chartNoData: { en: "No data for this chart yet.", roman: "Is chart ke liye abhi koi data nahi.", ur: "اس چارٹ کے لیے ابھی کوئی ڈیٹا نہیں۔" },
-  chartDueWord: { en: "Due", roman: "Waajib", ur: "دہرائی کے لیے تیار" },
+  chartDueWord: { en: "Due", roman: "Dohraai ke liye tayyar", ur: "دہرائی کے لیے تیار" },
   chartAccuracyWord: { en: "Accuracy", roman: "Durustgi", ur: "درستگی" },
   chartQuestionsWord: { en: "Questions", roman: "Sawalaat", ur: "سوالات" },
   fullAnalysis: { en: "Full analysis →", roman: "Mukammal tajziya →", ur: "← مکمل تجزیہ" },
@@ -1592,7 +1595,7 @@ const STRINGS: Record<string, StrEntry> = {
 
   // ---- Step 2b — flashcards counters + save failure ----
   flashNewLabel: { en: "New", roman: "Naye", ur: "نئے" },
-  flashDueReviewsLabel: { en: "Due reviews", roman: "Wajib dohrai", ur: "دہرائی کے لیے تیار" },
+  flashDueReviewsLabel: { en: "Due reviews", roman: "Dohraai ke liye tayyar", ur: "دہرائی کے لیے تیار" },
   flashSessionReviewed: { en: "reviewed this session", roman: "is session mein reviewed", ur: "اس سیشن میں دہرائے گئے" },
   flashSaveFailed: {
     en: "Could not save this grade — the card's progress is not stored yet. Retry, or export your progress first.",
@@ -1921,6 +1924,39 @@ const STRINGS: Record<string, StrEntry> = {
     ur: "{n} فلیش کارڈ دہرائی کے لیے تیار",
   },
   restartConfirmAction: { en: "Yes, restart", roman: "Ji haan, dobara shuru karein", ur: "جی ہاں، دوبارہ شروع کریں" },
+
+  // ---- UI/UX4 (dashboard progress/revision, flashcard keys, notes load) ----
+  // Reused, not duplicated: library empty state = noNotesMatch;
+  // annotation toast = annotationSaved; due-now count = cardsDueLabel /
+  // cardFlashDue / navDueBadge; plan % label = planProgressLabel.
+  // Placeholders: tf() with {n} where shown; headings take no vars
+  // (callers render the number/% beside them).
+  dailyProgress: { en: "Today's progress", roman: "Aaj ki pesh raft", ur: "آج کی پیش رفت" },
+  questionsToday: { en: "{n} questions today", roman: "Aaj {n} sawalat", ur: "آج {n} سوالات" },
+  overallProgress: { en: "Overall preparation", roman: "Majmooi tayyari", ur: "مجموعی تیاری" },
+  upcomingRevision: { en: "Upcoming revision", roman: "Aane wali dohraai", ur: "آنے والی دہرائی" },
+  dueTomorrow: { en: "{n} due tomorrow", roman: "Kal {n} card dohrane hain", ur: "کل {n} کارڈ دہرانے ہیں" },
+  dueThisWeek: { en: "{n} due in the next 7 days", roman: "Agle 7 din mein {n} card", ur: "اگلے 7 دن میں {n} کارڈ" },
+  flashcardKeysHint: {
+    en: "Press 1–4 to grade: Again · Hard · Good · Easy",
+    roman: "Darja dene ke liye 1–4 dabayein: Dobara · Mushkil · Achha · Aasan",
+    ur: "درجہ دینے کے لیے 1–4 دبائیں: دوبارہ · مشکل · اچھا · آسان",
+  },
+  loadingNotes: { en: "Loading notes…", roman: "Notes load ho rahe hain…", ur: "نوٹس لوڈ ہو رہے ہیں…" },
+  // Library notes chunk (loadNotes) failure states. NOTE for
+  // W4/coordinator: library/page.tsx should switch its loadError
+  // message from bankLoadFailed/bankLoadFailedOffline (question-bank
+  // wording) to these two keys — not wired here (i18n-only change).
+  notesLoadFailed: {
+    en: "Notes could not be loaded. Please check your connection and try again.",
+    roman: "Notes load nahi ho sake. Connection check kar ke dobara koshish karein.",
+    ur: "نوٹس لوڈ نہیں ہو سکے۔ کنکشن چیک کر کے دوبارہ کوشش کریں۔",
+  },
+  notesLoadFailedOffline: {
+    en: "You are offline and the notes are not saved on this device yet. Connect to the internet once to load them.",
+    roman: "Aap offline hain aur notes abhi is device par save nahi hain. Inhein load karne ke liye aik dafa internet connect karein.",
+    ur: "آپ آف لائن ہیں اور نوٹس ابھی اس ڈیوائس پر محفوظ نہیں ہیں۔ انہیں لوڈ کرنے کے لیے ایک دفعہ انٹرنیٹ سے جڑیں۔",
+  },
 };
 
 type Ctx = {

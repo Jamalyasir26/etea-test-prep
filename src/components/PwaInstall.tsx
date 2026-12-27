@@ -18,7 +18,9 @@ export default function PwaInstall() {
   if (!mounted || (!canInstall && !showIosHint)) return null;
 
   return (
-    <div className="tw:mx-3 tw:mb-3 tw:rounded-md tw:border tw:border-border tw:p-3">
+    // UI/UX Program 4 (DESIGN.md §3.1): .p4-card surface (20px radius,
+    // layered shadow); tw:p-3 keeps the compact sidebar padding.
+    <div className="p4-card tw:mx-3 tw:mb-3 tw:p-3">
       <div className="tw:flex tw:items-start tw:justify-between tw:gap-2">
         <p className="tw:m-0 tw:text-sm tw:font-semibold">{t("pwaInstallTitle")}</p>
         <Button

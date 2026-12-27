@@ -1,7 +1,7 @@
 // Home — preparation dashboard (live numbers from real attempts only).
 "use client";
 
-import { Fragment, useEffect, useState, type ReactNode } from "react";
+import { Fragment, useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import Link from "next/link";
 import {
   BarChart3,
@@ -22,7 +22,7 @@ import {
   CORRECTIONS_VERSION,
   COUNTS,
   FLASHCARDS,
-  NOTES,
+  NOTE_SUBJECTS,
   PATTERN_BANNER,
   PATTERNS,
   PLAN21,
@@ -34,10 +34,13 @@ import {
 } from "@/lib/data";
 import {
   computeStats,
+  convertFlashStateToFsrs,
   countDueFlashcards,
   countFlashcardBuckets,
+  forecastDue,
   liveSessions,
   loadAttempts,
+  loadFlashState,
   localDayKey,
   safeRead,
   safeWrite,
@@ -53,7 +56,7 @@ import TutorHealth from "@/components/TutorHealth";
 import { TrackConfidenceBadge } from "@/components/StatusBadges";
 import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
-import { FadeIn } from "@/components/motion";
+import { Counter, FadeIn, Magnetic, Reveal, Tilt } from "@/components/motion";
 
 // Step 2a — the acknowledged correction-notice version. The stored
 // value is compared against CORRECTIONS_VERSION; a version bump
@@ -122,6 +125,9 @@ export default function Home() {
   const [planDone, setPlanDone] = useState(0);
   const [planState, setPlanState] = useState<Record<string, boolean>>({});
   const [dueCards, setDueCards] = useState(0);
+  // UI/UX Program 4 (§6.1) — upcoming revision counts (due tomorrow /
+  // next 7 days) from stored FSRS dueAt values; see the effect below.
+  const [upcoming, setUpcoming] = useState({ tomorrow: 0, week: 0 });
   const [buckets, setBuckets] = useState({ fresh: 0, due: 0 });
   const [resumeSession, setResumeSession] = useState<QuizSession | null>(null);
   const [pattern, setPattern] = useState("B");
@@ -146,6 +152,21 @@ export default function Home() {
     const now = new Date();
     setDueCards(countDueFlashcards(FLASHCARDS, now));
     setBuckets(countFlashcardBuckets(FLASHCARDS, now));
+    // UI/UX Program 4 (§6.1) — upcoming revision, real counts only:
+    // the same read-only in-memory FSRS conversion the buckets use
+    // (never writes/migrates storage), then the existing forecastDue
+    // helper over stored dueAt values. forecast[0] is today (new +
+    // already due), [1] is tomorrow, [1..7] the next 7 calendar days.
+    const flashState = convertFlashStateToFsrs(
+      loadFlashState() as unknown as Record<string, unknown>,
+      FLASHCARDS,
+      now,
+    ).state;
+    const forecast = forecastDue(FLASHCARDS, flashState, now, 8);
+    setUpcoming({
+      tomorrow: forecast[1]?.due ?? 0,
+      week: forecast.slice(1).reduce((sum, d) => sum + d.due, 0),
+    });
     // Step 2a — the most recently started live session, if any, for
     // the genuine Resume action (never a fabricated one).
     setResumeSession(liveSessions()[0] ?? null);
@@ -286,6 +307,34 @@ export default function Home() {
         .slice(0, 2)
     : [];
 
+  // UI/UX Program 4 (§6.1) — dashboard additions, every number sourced
+  // from data already loaded above (no new storage reads/writes):
+  // questionsToday = MCQ questions (quiz+mock, the totalQuestions
+  // definition; flashcard self-ratings excluded) in attempts whose
+  // LOCAL day is today; mocksAttempted = distinct VISIBLE mocks with
+  // a stored mock attempt; planPct = the existing planDone/63 stat.
+  // Plan-tasks-today is NOT shown: plan state stores no completion
+  // timestamps and the 3/6/12-week pacing is not persisted, so a
+  // "today's plan" figure cannot be derived honestly.
+  const questionsToday =
+    nowTs === null
+      ? 0
+      : attempts.reduce((sum, a) => {
+          if (a.kind === "flash") return sum;
+          const d = new Date(a.date);
+          return !Number.isNaN(d.getTime()) &&
+            localDayKey(d) === localDayKey(new Date(nowTs))
+            ? sum + a.total
+            : sum;
+        }, 0);
+  const visibleMockIds = new Set(VISIBLE_MOCKS.map((m) => m.id));
+  const mocksAttempted = new Set(
+    attempts
+      .filter((a) => a.kind === "mock" && a.mockId && visibleMockIds.has(a.mockId))
+      .map((a) => a.mockId),
+  ).size;
+  const planPct = Math.round((planDone / 63) * 100);
+
   // UI/UX3 (§A.3) — check lines per dashboard card: the check means
   // "included/available", never "answer correct", and the text
   // carries the meaning without the icon. Values derive at render
@@ -337,7 +386,7 @@ export default function Home() {
       case "/library":
         return [
           tf("cardLibrarySubjects", {
-            subjects: Object.keys(NOTES).length,
+            subjects: NOTE_SUBJECTS.length,
             notes: COUNTS.notes,
           }),
           t("cardLibraryRecall"),
@@ -372,31 +421,42 @@ export default function Home() {
   const p = PATTERNS[pattern];
   return (
     <div>
+      {/* UI/UX Program 4 (DESIGN.md §3.3) — hero band: greeting, the
+          pinned h1, the exact derived counts line, streak glass chip,
+          and the next-action recommendation (primary CTA gradient +
+          Magnetic on desktop pointers, secondary glass links). Two
+          decorative orbs (desktop only, CSS float) + gradient drift
+          live in .p4-hero; reduced motion stills both. The corrections
+          alert stays BELOW the hero with unchanged semantics. */}
+      <section className="p4-hero">
+        <div className="p4-hero-orb p4-hero-orb-violet" aria-hidden="true" />
+        <div className="p4-hero-orb p4-hero-orb-teal" aria-hidden="true" />
       {/* Localization Pass 1 (RTL) — the site name is a proper name kept
           in English; isolated LTR so it cannot reorder in RTL mode.
           UI/UX3 (§A.1) — demoted to an eyebrow line (span byte-identical,
           only the wrapper tag changed) above the greeting + question. */}
-      <p className="muted">
+      <p className="tw:m-0 tw:text-sm tw:font-medium tw:text-[var(--p4-on-gradient-2)]">
         <span dir="ltr">ETEA Prep Library — KP Government Jobs</span>
       </p>
       {/* UI/UX3 (§A.1) — mount-gated greeting (device-local hour, no
           name: there is no account/profile name to show) with reserved
           height so the line appearing causes no shift. The streak chip
           sits beside it once stats load, only at streakDays >= 1 —
-          never a fake "0-day streak" boast. */}
-      <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
-        <p className="tw:m-0 tw:min-h-6 tw:text-base tw:font-medium tw:text-muted-foreground">
+          never a fake "0-day streak" boast. Program 4: glass chip with
+          an amber flame (aria-hidden icon: amber on light hero worst stop is 4.27:1, non-text AA; never amber text there). */}
+      <div className="tw:mt-2 tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+        <p className="tw:m-0 tw:min-h-6 tw:text-base tw:font-medium tw:text-[var(--p4-on-gradient)]">
           {hour !== null ? t(greetingKeyForHour(hour)) : null}
         </p>
         {stats && stats.streakDays >= 1 && (
-          <span className="tw:inline-flex tw:min-h-6 tw:items-center tw:gap-1 tw:rounded-full tw:bg-[#d9f0ef] tw:px-2.5 tw:py-0.5 tw:text-sm tw:font-medium tw:dark:bg-[#12383d]">
-            <Flame className="tw:size-4 tw:shrink-0" aria-hidden="true" />
+          <span className="p4-chip">
+            <Flame className="tw:size-4 tw:shrink-0 tw:text-[var(--amber)]" aria-hidden="true" />
             {tf("homeStreakLine", { n: stats.streakDays })}
           </span>
         )}
       </div>
       <h1 className="tw:text-3xl tw:font-bold">{t("homeLaunchQuestion")}</h1>
-      <p className="muted">
+      <p className="tw:text-[var(--p4-on-gradient)]">
         {tf("homeIntro", {
           total: COUNTS.total,
           notes: COUNTS.notes,
@@ -407,23 +467,25 @@ export default function Home() {
       </p>
       {/* Step 3a — the counts above are the VISIBLE teaching scope;
           the note states it plainly. */}
-      <p className="muted">{t("teachingOnlyNote")}</p>
+      <p className="tw:m-0 tw:text-sm tw:text-[var(--p4-on-gradient-2)]">{t("teachingOnlyNote")}</p>
 
       {/* Step 2a — "Start here": the dominant first card. UI/UX3
           (§A.2/§E.1) — transformed into the next-step card: ONE
-          primary recommendation (dark pill CTA) with its reason line,
-          plus two secondaries from the existing three-action pool.
-          Rendered only once stats load, so the card never flashes the
-          wrong variant. */}
-      {stats && nextAction && (
-        <div className="card">
-          <h2>{t("startHereHeading")}</h2>
-          <p className="muted">{returning ? t("startHereReturning") : t("startHereFresh")}</p>
+          primary recommendation with its reason line, plus two
+          secondaries from the existing three-action pool. Rendered
+          only once stats load, so it never flashes the wrong variant;
+          before mount a same-geometry skeleton reserves the space.
+          Program 4 moves it inside the hero (next-action logic in
+          next-action.ts is untouched). */}
+      {stats && nextAction ? (
+        <div className="tw:mt-5 tw:border-t tw:border-[rgb(255_255_255/0.2)] tw:pt-5">
+          <h2 className="p4-h2 tw:m-0">{t("startHereHeading")}</h2>
+          <p className="tw:m-0 tw:mt-1 tw:text-[var(--p4-on-gradient-2)]">{returning ? t("startHereReturning") : t("startHereFresh")}</p>
           {/* UI/UX3 (§E.1) — why this action, under the sub-line. The
               resume title is the existing label verbatim; other titles
               and the reason render via t/tf keys from next-action.ts. */}
           <p className="tw:flex tw:items-start tw:gap-2">
-            <Target className="tw:mt-0.5 tw:size-5 tw:shrink-0" aria-hidden="true" />
+            <Target className="tw:mt-0.5 tw:size-5 tw:shrink-0 tw:text-[var(--amber)]" aria-hidden="true" />
             <span className="tw:min-w-0">
               {tf(nextAction.reasonKey, nextAction.reasonParams ?? {})}
               {nextAction.reasonText && (
@@ -436,25 +498,25 @@ export default function Home() {
           </p>
           {/* UI/UX2 M15 — the actions share one flex row (gap + wrap)
               instead of one paragraph, so no action strands alone on
-              a line at 360px. Primary first as the dark pill
-              (--ink bg / --paper text, inverts via tokens in dark). */}
+              a line at 360px. Primary first: Program 4 CTA gradient
+              pill inside Magnetic (desktop pointer:fine only; the
+              wrapper is transform-only, focus/Enter unaffected). */}
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <Link
-              className="tw:inline-flex tw:min-h-11 tw:items-center tw:justify-center tw:rounded-full tw:bg-[var(--ink)] tw:px-5 tw:font-medium tw:text-[var(--paper)] tw:no-underline"
-              href={nextAction.href}
-            >
-              <span dir="auto">
-                {nextAction.title ??
-                  tf(nextAction.titleKey ?? "", nextAction.titleParams ?? {})}
-              </span>
-            </Link>
+            <Magnetic>
+              <Link className="p4-btn-primary" href={nextAction.href}>
+                <span dir="auto">
+                  {nextAction.title ??
+                    tf(nextAction.titleKey ?? "", nextAction.titleParams ?? {})}
+                </span>
+              </Link>
+            </Magnetic>
             {secondaryActions.map((a) => (
-              <Link key={a.href} className="btn secondary" href={a.href}>
+              <Link key={a.href} className="p4-btn-ghost" href={a.href}>
                 <span dir="auto">{a.label}</span>
               </Link>
             ))}
           </div>
-          <p className="muted">
+          <p className="tw:mb-0 tw:text-[var(--p4-on-gradient-2)]">
             <span dir="auto">
               {tf("cardsDueNew", { due: buckets.due, fresh: buckets.fresh })}
             </span>
@@ -472,7 +534,17 @@ export default function Home() {
             )}
           </p>
         </div>
+      ) : (
+        <div
+          aria-hidden="true"
+          className="tw:mt-5 tw:min-h-48 tw:border-t tw:border-[rgb(255_255_255/0.2)] tw:pt-5"
+        >
+          <div className="tw:h-6 tw:w-40 tw:max-w-full tw:rounded-lg tw:bg-white/15" />
+          <div className="tw:mt-3 tw:h-4 tw:w-64 tw:max-w-full tw:rounded-lg tw:bg-white/15" />
+          <div className="tw:mt-4 tw:h-11 tw:w-48 tw:max-w-full tw:rounded-full tw:bg-white/15" />
+        </div>
       )}
+      </section>
 
       {/* Step 2a — correction notice, versioned acknowledgement. Full
           on first visit (or after a version bump); compact + reopen
@@ -480,7 +552,7 @@ export default function Home() {
           compact form keeps the heading, the pattern banner, and a
           control that reopens the full text. */}
       {!correctionsAcked || correctionsExpanded ? (
-        <div className="alert red">
+        <div className="alert red tw:rounded-[20px] tw:shadow-[var(--p4-shadow-card)]">
           <b>{t("correctionsHeading")}</b>
           <ul>
             {CORRECTIONS.map((c) => (
@@ -509,7 +581,7 @@ export default function Home() {
           )}
         </div>
       ) : (
-        <div className="alert red">
+        <div className="alert red tw:rounded-[20px] tw:shadow-[var(--p4-shadow-card)]">
           {/* UI/UX2 M14 — compact form: the button sits in its own
               paragraph (as the full form does), so it never wraps
               mid-paragraph flush against the banner text at 360px. */}
@@ -528,15 +600,31 @@ export default function Home() {
           to the card bottom). The whole card is not a link — text
           stays selectable and the CTA is the one clear 44px target,
           uniquely labelled per card. 1 column at 360/390/430px. */}
-      <h2>{t("dashboard")}</h2>
+      <h2 className="p4-h2">{t("dashboard")}</h2>
       <div className="tw:grid tw:grid-cols-1 tw:gap-4 tw:sm:grid-cols-2 tw:xl:grid-cols-3">
         {QUICK.map((q, i) => {
           const lines = checkLinesFor(q.href);
           return (
             <FadeIn key={q.href} delay={i * 0.04} className="tw:h-full tw:min-w-0">
-              <Card className="tw:h-full tw:min-w-0 tw:gap-3 tw:rounded-2xl tw:border-border tw:p-5 tw:shadow-sm tw:break-words">
-                <div className="tw:flex tw:size-11 tw:items-center tw:justify-center tw:rounded-xl tw:bg-[#d9f0ef] tw:dark:bg-[#12383d]">
-                  <q.Icon className="tw:size-6 tw:text-brand-teal tw:dark:text-[#7fd4d8]" aria-hidden="true" />
+              {/* UI/UX Program 4 (A9): desktop pointer:fine tilt (max
+                  4deg, spring return); touch/reduced-motion render the
+                  plain card. ZamungKor is the featured card: gradient
+                  border (the page's only one) + the kept 891 pill. */}
+              <Tilt className="tw:h-full tw:min-w-0">
+              <Card
+                className="p4-card tw:h-full tw:min-w-0 tw:gap-3 tw:p-5 tw:break-words"
+                style={
+                  q.href === "/zamungkor"
+                    ? {
+                        border: "1px solid transparent",
+                        background:
+                          "linear-gradient(var(--card), var(--card)) padding-box, var(--p4-gradient-cta) border-box",
+                      }
+                    : undefined
+                }
+              >
+                <div className="p4-icon-tile">
+                  <q.Icon className="tw:size-6" aria-hidden="true" />
                 </div>
                 <p className="tw:m-0 tw:flex tw:flex-wrap tw:items-center tw:gap-2">
                   <span dir="auto" className="tw:min-w-0 tw:text-lg tw:font-semibold">
@@ -564,17 +652,105 @@ export default function Home() {
                     ))}
                   </ul>
                 )}
-                <Link
-                  href={q.href}
-                  className="tw:mt-auto tw:inline-flex tw:min-h-11 tw:w-full tw:items-center tw:justify-center tw:rounded-full tw:bg-[var(--ink)] tw:px-4 tw:font-medium tw:text-[var(--paper)] tw:no-underline"
-                >
+                <Link href={q.href} className="p4-btn-primary tw:mt-auto tw:w-full">
                   {tf("homeCardOpen", { title: t(q.key) })}
                 </Link>
               </Card>
+              </Tilt>
             </FadeIn>
           );
         })}
       </div>
+
+      {/* UI/UX Program 4 (§6.1) — dashboard additions, REAL data only:
+          daily progress (MCQ questions attempted today, local day),
+          overall preparation (plan % + distinct visible mocks
+          attempted), upcoming revision (due now + due tomorrow /
+          next 7 days from stored FSRS dueAt). No composite score, no
+          invented daily goal (none is stored), so the daily card has
+          no progress bar — the bar lives on overall, whose 63-task
+          denominator is real. Reveal below the fold; skeletons match
+          the card geometry before stats load. */}
+      {stats ? (
+        <Reveal className="tw:mt-6">
+          <div className="tw:grid tw:grid-cols-1 tw:gap-4 tw:md:grid-cols-3">
+            <Card className="p4-card-static tw:h-full tw:min-w-0 tw:gap-2 tw:p-5">
+              <h3 className="p4-h3 tw:m-0">{t("dailyProgress")}</h3>
+              <p className="tw:m-0 tw:text-3xl tw:font-bold">
+                <Counter value={questionsToday} />
+              </p>
+              <p className="tw:m-0 tw:text-sm tw:text-muted-foreground">
+                {tf("questionsToday", { n: questionsToday })}
+              </p>
+              <p className="tw:m-0 tw:text-xs tw:text-muted-foreground">
+                {tf("navDueBadge", { n: dueCards })}
+              </p>
+            </Card>
+            <Card className="p4-card-static tw:h-full tw:min-w-0 tw:gap-2 tw:p-5">
+              <h3 className="p4-h3 tw:m-0">{t("overallProgress")}</h3>
+              <p className="tw:m-0 tw:text-3xl tw:font-bold">
+                <Counter value={planPct} format={(n) => `${Math.round(n)}%`} />
+              </p>
+              <div
+                className="p4-progress tw:mt-1"
+                role="progressbar"
+                aria-valuenow={planDone}
+                aria-valuemin={0}
+                aria-valuemax={63}
+                aria-label={`${t("planProgressLabel")}: ${planDone} / 63`}
+              >
+                <i
+                  style={{ "--p4-progress-value": planDone / 63 } as CSSProperties}
+                />
+              </div>
+              <p className="tw:m-0 tw:text-sm tw:text-muted-foreground">
+                <span dir="ltr">{planDone} / 63</span> {t("planTasksDone")}
+              </p>
+              <p className="tw:m-0 tw:text-xs tw:text-muted-foreground">
+                {t("mocks")}{" "}
+                <span dir="ltr">
+                  {mocksAttempted} / {VISIBLE_COUNTS.mocks}
+                </span>
+              </p>
+            </Card>
+            <Link
+              href="/flashcards"
+              className="tw:block tw:h-full tw:min-w-0"
+              style={{ textDecoration: "none", color: "inherit" }}
+            >
+              <Card className="p4-card tw:h-full tw:min-w-0 tw:gap-2 tw:p-5">
+                <h3 className="p4-h3 tw:m-0">{t("upcomingRevision")}</h3>
+                <p className="tw:m-0 tw:text-3xl tw:font-bold">
+                  <Counter value={dueCards} />
+                </p>
+                <p className="tw:m-0 tw:text-sm tw:text-muted-foreground">
+                  {t("cardsDueLabel")}
+                </p>
+                <p className="tw:m-0 tw:text-xs tw:text-muted-foreground">
+                  {tf("dueTomorrow", { n: upcoming.tomorrow })}
+                </p>
+                <p className="tw:m-0 tw:text-xs tw:text-muted-foreground">
+                  {tf("dueThisWeek", { n: upcoming.week })}
+                </p>
+              </Card>
+            </Link>
+          </div>
+        </Reveal>
+      ) : (
+        <div
+          aria-hidden="true"
+          className="tw:mt-6 tw:grid tw:grid-cols-1 tw:gap-4 tw:md:grid-cols-3"
+        >
+          {[0, 1, 2].map((i) => (
+            <Card key={i} className="p4-card-static tw:h-full tw:min-w-0 tw:gap-2 tw:p-5">
+              <Skeleton className="tw:h-6 tw:w-36 tw:max-w-full" />
+              <Skeleton className="tw:h-9 tw:w-20" />
+              <Skeleton className="tw:h-4 tw:w-40 tw:max-w-full" />
+              <Skeleton className="tw:h-3 tw:w-32 tw:max-w-full" />
+            </Card>
+          ))}
+        </div>
+      )}
 
       {/* Stage 3 part 2 — Command Center: the same 6 live stats as
           before (same data, same values), now shadcn Cards with a
@@ -586,8 +762,8 @@ export default function Home() {
       {stats ? (
         <div className="grid">
           <FadeIn delay={0}>
-            <Card className="tw:h-full tw:gap-1 tw:p-4">
-              <p className="tw:m-0 tw:text-3xl tw:font-bold">{stats.totalAttempts}</p>
+            <Card className="p4-card-static tw:h-full tw:gap-1 tw:p-4">
+              <p className="tw:m-0 tw:text-3xl tw:font-bold"><Counter value={stats.totalAttempts} /></p>
               <p className="tw:m-0 tw:text-sm tw:text-muted-foreground">{t("attempts")}</p>
               <p className="tw:m-0 tw:text-xs tw:text-muted-foreground">
                 <span dir="ltr">
@@ -597,8 +773,8 @@ export default function Home() {
             </Card>
           </FadeIn>
           <FadeIn delay={0.05}>
-            <Card className="tw:h-full tw:gap-1 tw:p-4">
-              <p className="tw:m-0 tw:text-3xl tw:font-bold">{stats.hasData ? `${Math.round(stats.accuracy)}%` : "—"}</p>
+            <Card className="p4-card-static tw:h-full tw:gap-1 tw:p-4">
+              <p className="tw:m-0 tw:text-3xl tw:font-bold">{stats.hasData ? <Counter value={Math.round(stats.accuracy)} format={(n) => `${Math.round(n)}%`} /> : "—"}</p>
               <p className="tw:m-0 tw:text-sm tw:text-muted-foreground">{t("accuracy")}</p>
               <p className="tw:m-0 tw:text-xs tw:text-muted-foreground">
                 {stats.hasData ? (
@@ -612,21 +788,21 @@ export default function Home() {
             </Card>
           </FadeIn>
           <FadeIn delay={0.1}>
-            <Card className="tw:h-full tw:gap-1 tw:p-4">
-              <p className="tw:m-0 tw:text-3xl tw:font-bold">{stats.streakDays}</p>
+            <Card className="p4-card-static tw:h-full tw:gap-1 tw:p-4">
+              <p className="tw:m-0 tw:text-3xl tw:font-bold"><Counter value={stats.streakDays} /></p>
               <p className="tw:m-0 tw:text-sm tw:text-muted-foreground">{t("streak")}</p>
               <p className="tw:m-0 tw:text-xs tw:text-muted-foreground">{t("streakRule")}</p>
             </Card>
           </FadeIn>
           <FadeIn delay={0.15}>
-            <Card className="tw:h-full tw:gap-1 tw:p-4">
+            <Card className="p4-card-static tw:h-full tw:gap-1 tw:p-4">
               <p className="tw:m-0 tw:text-3xl tw:font-bold">
                 {/* Stage 3 part 2 — LIVE DEFECT (a): this fraction was NOT
                     isolated, so in Urdu (RTL) mode the bidi algorithm
                     displayed "63 / 0" instead of "0 / 63". Same B03
                     pattern as the other fractions on this page. */}
                 <span dir="ltr">
-                  {planDone} / 63
+                  <Counter value={planDone} /> / 63
                 </span>
               </p>
               <p className="tw:m-0 tw:text-sm tw:text-muted-foreground">{t("planTasksDone")}</p>
@@ -641,23 +817,25 @@ export default function Home() {
               </p>
               {/* Step 2a — numeric progressbar semantics (was role="img"). */}
               <div
-                className="tw:mt-2 tw:h-2 tw:w-full tw:overflow-hidden tw:rounded-full tw:bg-muted"
+                className="p4-progress tw:mt-2"
                 role="progressbar"
                 aria-valuenow={planDone}
                 aria-valuemin={0}
                 aria-valuemax={63}
                 aria-label={`${t("planProgressLabel")}: ${planDone} / 63`}
               >
-                <div className="tw:h-full tw:rounded-full tw:bg-primary tw:dark:bg-[#7fd4d8]" style={{ width: `${(planDone / 63) * 100}%` }} />
+                <i
+                  style={{ "--p4-progress-value": planDone / 63 } as CSSProperties}
+                />
               </div>
             </Card>
           </FadeIn>
           <FadeIn delay={0.2}>
-            <Card className="tw:h-full tw:gap-1 tw:p-4">
+            <Card className="p4-card-static tw:h-full tw:gap-1 tw:p-4">
               <p className="tw:m-0 tw:text-3xl tw:font-bold">
                 {/* Step 2a (RTL) — duration isolated, like every other
                     number-bearing label on this page. */}
-                <span dir="ltr">{tf("minsLabel", { mins: stats.totalMinutes })}</span>
+                <span dir="ltr" className="p4-num">{tf("minsLabel", { mins: stats.totalMinutes })}</span>
               </p>
               <p className="tw:m-0 tw:text-sm tw:text-muted-foreground">{t("timeSpent")}</p>
               <p className="tw:m-0 tw:text-xs tw:text-muted-foreground">{t("timeScope")}</p>
@@ -665,10 +843,10 @@ export default function Home() {
           </FadeIn>
           <FadeIn delay={0.25}>
             <Link href="/flashcards" className="tw:block tw:h-full" style={{ textDecoration: "none", color: "inherit" }}>
-              <Card className="tw:h-full tw:gap-1 tw:p-4">
+              <Card className="p4-card tw:h-full tw:gap-1 tw:p-4">
                 <p className="tw:m-0 tw:text-3xl tw:font-bold">
                   {/* Stage 2 (B03 pattern) — the count is isolated LTR. */}
-                  <span dir="ltr">{dueCards}</span>
+                  <span dir="ltr"><Counter value={dueCards} /></span>
                 </p>
                 <p className="tw:m-0 tw:text-sm tw:text-muted-foreground">{t("cardsDueLabel")}</p>
                 <p className="tw:m-0 tw:text-xs tw:text-muted-foreground">
@@ -690,7 +868,7 @@ export default function Home() {
           <p role="status" className="muted">{t("statsLoading")}</p>
           <div className="grid" aria-hidden="true">
             {[0, 1, 2, 3, 4, 5].map((i) => (
-              <Card key={i} className="tw:h-full tw:gap-1 tw:p-4">
+              <Card key={i} className="p4-card-static tw:h-full tw:gap-1 tw:p-4">
                 <Skeleton className="tw:h-9 tw:w-24" />
                 <Skeleton className="tw:h-4 tw:w-32" />
                 <Skeleton className="tw:h-3 tw:w-40" />
@@ -709,7 +887,7 @@ export default function Home() {
         </p>
       )}
       {stats && stats.weakest.length > 0 && (
-        <div className="card">
+        <div className="card p4-card-static">
           <h3>{t("weakAreas")}</h3>
           {stats.weakest.map((w) => (
             <p key={w.subject}>
@@ -728,7 +906,7 @@ export default function Home() {
       )}
 
       <h2>{t("patternSelectorHeading")}</h2>
-      <div className="card">
+      <div className="card p4-card-static">
         <select aria-label={t("patternHeading")} value={pattern} onChange={(e) => setPattern(e.target.value)}>
           {Object.entries(PATTERNS).map(([k, v]) => (
             <option key={k} value={k}>
@@ -756,7 +934,7 @@ export default function Home() {
       {/* Stage 1 P2 (B06) — the stale Stage 0 wording ("answered via
           fallback … key status is unverified") is replaced by accurate
           wording plus the LIVE health status below. No historical claims. */}
-      <div className="alert">
+      <div className="alert tw:rounded-[20px] tw:shadow-[var(--p4-shadow-card)]">
         <b>{t("tutorLiveHeading")}</b> {t("tutorLiveBody")}
         <TutorHealth variant="summary" />
       </div>

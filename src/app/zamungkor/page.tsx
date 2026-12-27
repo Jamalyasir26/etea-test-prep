@@ -62,8 +62,8 @@ export default function ZamungkorSection() {
     const trusted = labels.trusted;
     const view = resolveMockView(m, lang);
     return (
-      <div className="card" key={m.id}>
-        <h3>
+      <div className="card p4-card" key={m.id}>
+        <h3 className="p4-h3">
           <span dir="auto">{view.title}</span>{" "}
           {view.translated && (
             <span
@@ -75,10 +75,10 @@ export default function ZamungkorSection() {
               [Auto-Translated]
             </span>
           )}{" "}
-          <span dir="ltr" className="badge teal">
+          <span dir="ltr" className="badge teal p4-num">
             {tf("questionsShort", { n: m.total })}
           </span>{" "}
-          <span dir="ltr" className="badge grey">
+          <span dir="ltr" className="badge grey p4-num">
             {tf("minsLabel", { mins: m.minutes })}
           </span>
         </h3>
@@ -109,7 +109,7 @@ export default function ZamungkorSection() {
         <p className="muted">
           <span dir="auto">{view.note}</span>
         </p>
-        <p className="muted">
+        <p className="muted p4-num">
           {trusted > 0 ? (
             <>
               {tf("ofCount", { a: lri(String(trusted)), b: lri(String(m.total)) })}{" "}
@@ -119,7 +119,7 @@ export default function ZamungkorSection() {
             t("noReviewedYet")
           )}
         </p>
-        <Link className="btn" href={`/mock/${m.id}`}>
+        <Link className="p4-btn-primary tw:active:scale-[.99]" href={`/mock/${m.id}`}>
           {t("startMock")}
         </Link>
       </div>
@@ -128,11 +128,23 @@ export default function ZamungkorSection() {
 
   return (
     <div>
-      <h1>{t("zamSectionTitle")}</h1>
-      <p className="muted">{t("zamSectionIntro")}</p>
+      {/* UI/UX Program 4 hero-lite (DESIGN.md §3.5): existing keys
+          only, no new claims; the 891 pill is the Project 891
+          identifier already carried by zamSectionCurrentBadge. */}
+      <div className="p4-hero tw:mb-6">
+        <div aria-hidden="true" className="p4-hero-orb p4-hero-orb-violet" />
+        <div aria-hidden="true" className="p4-hero-orb p4-hero-orb-teal" />
+        <p className="tw:m-0 tw:mb-3">
+          <span dir="ltr" className="p4-chip p4-num">
+            891
+          </span>
+        </p>
+        <h1 className="p4-h1 tw:m-0">{t("zamSectionTitle")}</h1>
+        <p className="tw:mb-0 tw:text-[var(--p4-on-gradient-2)]">{t("zamSectionIntro")}</p>
+      </div>
 
       <section>
-        <h2>
+        <h2 className="p4-h2">
           {t("zamSectionCurrentHeading")}{" "}
           <span dir="ltr" className="badge teal">
             {t("zamSectionCurrentBadge")}
@@ -143,7 +155,7 @@ export default function ZamungkorSection() {
       </section>
 
       <section>
-        <h2>
+        <h2 className="p4-h2">
           {t("zamSectionPreviousHeading")}{" "}
           <span dir="ltr" className="badge grey">
             {t("zamSectionPreviousBadge")}
@@ -153,16 +165,27 @@ export default function ZamungkorSection() {
         {previous.map((m) => mockCard(m))}
       </section>
 
-      <p>
-        <a href={ZAMUNGKOR_SYLLABUS_URL} target="_blank" rel="noreferrer">
+      <p className="tw:flex tw:flex-wrap tw:items-center tw:gap-x-2">
+        <a
+          className="tw:inline-flex tw:min-h-11 tw:items-center tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none"
+          href={ZAMUNGKOR_SYLLABUS_URL}
+          target="_blank"
+          rel="noreferrer"
+        >
           {t("zamSectionSyllabusLink")}
         </a>
         {" · "}
-        <Link href="/vacancies#ledger">{t("zamSectionViewLedger")}</Link>
+        <Link className="tw:inline-flex tw:min-h-11 tw:items-center tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" href="/vacancies#ledger">
+          {t("zamSectionViewLedger")}
+        </Link>
         {" · "}
-        <Link href="/tracks/zamungkor">{t("tracks")}</Link>
+        <Link className="tw:inline-flex tw:min-h-11 tw:items-center tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" href="/tracks/zamungkor">
+          {t("tracks")}
+        </Link>
         {" · "}
-        <Link href="/mock">{t("mocks")}</Link>
+        <Link className="tw:inline-flex tw:min-h-11 tw:items-center tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" href="/mock">
+          {t("mocks")}
+        </Link>
       </p>
     </div>
   );

@@ -29,7 +29,7 @@
   },
   "scripts": {
     "build": "next build",
-    "prebuild": "node scripts/generate-bank-manifest.mjs",
+    "prebuild": "node scripts/generate-bank-manifest.mjs && node scripts/generate-content-split.mjs",
     "dev": "next dev",
     "start": "next start",
     "qa": "node scripts/qa-540.mjs",
@@ -102,6 +102,7 @@
     "test:uiux": "node scripts/test-uiux.mjs",
     "test:uiux2": "node scripts/test-uiux2.mjs",
     "test:uiux3": "node scripts/test-uiux3.mjs",
+    "test:uiux4": "node scripts/test-uiux4.mjs",
     "test:idiomaticurdu": "node scripts/test-idiomatic-urdu.mjs"
   },
   "version": "3.0.0"

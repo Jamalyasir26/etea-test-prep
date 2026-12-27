@@ -236,7 +236,12 @@ check("motion helpers exist", exists("src/components/motion.tsx"));
 check("motion helpers gate on useReducedMotion", motionSrc.includes("useReducedMotion"));
 check("motion helpers render a plain div when reduced motion is preferred", motionSrc.includes("if (reduce) return <div") || motionSrc.includes("if (reduce) return <>"));
 check("PageFade is an entrance-only fade (no AnimatePresence exit)", motionSrc.includes("PageFade") && !motionSrc.includes("<AnimatePresence"));
-check("AppShell wraps pages in PageFade keyed by pathname", read("src/components/AppShell.tsx").includes("<PageFade key={pathname}>"));
+// UI/UX4 A1 — DELIBERATE: PageFade gained the calm prop (exam routes
+// /practice + /mock/* opacity-only); still keyed by pathname.
+check("AppShell wraps pages in PageFade keyed by pathname, calm on exam routes",
+  (() => { const shell = read("src/components/AppShell.tsx");
+    return shell.includes("<PageFade") && shell.includes("key={pathname}") &&
+      shell.includes('pathname === "/practice" || pathname.startsWith("/mock/")'); })());
 
 // ---- 12b. 3D flashcard flip ----
 const flashSrc = read("src/app/flashcards/page.tsx");
@@ -269,8 +274,13 @@ check("analysis page loads stored flash state for the forecast (read-only)", ana
 // ---- 12d. Command Center (home) ----
 const homeSrc = read("src/app/page.tsx");
 check("home stats use shadcn Cards with staggered entrance", homeSrc.includes("FadeIn") && homeSrc.includes("<Card"));
-check("home quick actions use lucide icons in Cards", homeSrc.includes("q.Icon") && homeSrc.includes("tw:text-brand-teal"));
-check("home plan card has a progress bar (planDone / 63)", homeSrc.includes("planDone / 63") && homeSrc.includes("tw:bg-primary"));
+// UI/UX4 — DELIBERATE: icon tile is violet .p4-icon-tile (was
+// tw:text-brand-teal on a hardcoded tile).
+check("home quick actions use lucide icons in Cards (.p4-icon-tile)",
+  homeSrc.includes("q.Icon") && homeSrc.includes('className="p4-icon-tile"') && !homeSrc.includes("tw:text-brand-teal"));
+// UI/UX4 — DELIBERATE: plan progress is .p4-progress (was tw:bg-primary fill).
+check("home plan card has a progress bar (planDone / 63, .p4-progress)",
+  homeSrc.includes("planDone / 63") && homeSrc.includes('className="p4-progress'));
 check("home counts still come from COUNTS via homeIntro", homeSrc.includes('tf("homeIntro"') && homeSrc.includes("COUNTS.total") && homeSrc.includes("COUNTS.notes") && homeSrc.includes("COUNTS.cards"));
 
 // ---- 13. Built CSS (requires npm run build) ----

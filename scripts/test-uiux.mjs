@@ -115,7 +115,13 @@ check("SW5: no tracking-wide or uppercase left in Sidebar", !sidebar.includes("t
 // ---- SW6: dark-mode teal contrast fixes ----
 check("SW6: dark .bar fill is #7fd4d8", css.includes('[data-theme="dark"] .bar > i { background: #7fd4d8; }'));
 check("SW6: light .bar fill still uses --teal", css.includes(".bar > i { display: block; height: 100%; background: var(--teal); }"));
-check("SW6: home progress fill gains a dark override", home.includes('tw:bg-primary tw:dark:bg-[#7fd4d8]'));
+// UI/UX4 — DELIBERATE: home plan progress is .p4-progress (teal fill,
+// dark #7fd4d8 in globals.css); the tw:bg-primary utility is gone.
+check("SW6: home progress uses .p4-progress with dark #7fd4d8 fill override",
+  home.includes('className="p4-progress') &&
+  css.includes('[data-theme="dark"] .p4-progress > i,') &&
+  css.includes('.p4-progress-fill { background: #7fd4d8; }') &&
+  css.includes("background: var(--teal);"));
 // UI/UX3 (§A.3/§D.1) — DELIBERATE assertion update: the same
 // brand-teal/dark-override pair now also styles the home card icons
 // (one q.Icon render site) and the account-menu icons, so the total
@@ -123,13 +129,21 @@ check("SW6: home progress fill gains a dark override", home.includes('tw:bg-prim
 // render site, sidebar 1 brand icon, topbar 5 = brand + menu
 // header/languages/plan/analysis) — every brand icon still carries
 // the dark override, and any silent add/remove still fails.
+// UI/UX4 — DELIBERATE: home/sidebar/topbar brand icons moved into
+// .p4-icon-tile (violet-100/#2e1065 bg, --p4-accent-text icon —
+// §2.3 contrast pair); the remaining topbar menu icons keep the
+// brand-teal + dark #7fd4d8 pair (exact count 3).
 check(
-  "SW6: brand icons gain the dark override (exact per-file counts)",
-  count(home, /tw:dark:text-\[#7fd4d8\]/g) === 1 &&
-    count(sidebar, /tw:dark:text-\[#7fd4d8\]/g) === 1 &&
-    count(topbar, /tw:dark:text-\[#7fd4d8\]/g) === 5,
+  "SW6: brand icons in .p4-icon-tile; topbar menu icons keep dark override (exact counts)",
+  count(home, /p4-icon-tile/g) === 1 &&
+    count(sidebar, /p4-icon-tile/g) === 1 &&
+    count(topbar, /p4-icon-tile/g) === 2 &&
+    count(topbar, /tw:dark:text-\[#7fd4d8\]/g) === 3 &&
+    css.includes("[data-theme=\"dark\"] .p4-icon-tile { background: #2e1065; }") &&
+    css.includes("color: var(--p4-accent-text);"),
 );
-check("SW6: light brand-teal icon colour kept", home.includes("tw:text-brand-teal") && sidebar.includes("tw:text-brand-teal") && topbar.includes("tw:text-brand-teal"));
+check("SW6: light brand-teal icon colour kept where teal remains (topbar menu icons)",
+  count(topbar, /tw:text-brand-teal/g) === 3 && !home.includes("tw:text-brand-teal") && !sidebar.includes("tw:text-brand-teal"));
 check("SW6: --teal token itself is NOT redefined in dark mode", !/\[data-theme="dark"\]\s*\{[^}]*--teal:/.test(css));
 
 // ---- SW7: chart ticks/line theme-aware ----
@@ -150,7 +164,11 @@ check("SW8: segmented language/theme controls are min-h-11", topbar.includes('"t
 check("SW8: no h-9 control remains in the topbar", !topbar.includes("tw:h-9"));
 check("SW8: hamburger + account-menu button are both size-11", count(topbar, /tw:size-11/g) === 2);
 check("SW8: menu button keeps size=icon (override is class-only)", topbar.includes('size="icon"'));
-check("SW8: Review-now link gains min-h-11", sidebar.includes('cn(buttonVariants({ size: "sm" }), "tw:w-full tw:min-h-11")'));
+// UI/UX4 — DELIBERATE: Review-now is .p4-btn-primary (min-height
+// 44px in globals.css), full width.
+check("SW8: Review-now link is full-width .p4-btn-primary (44px)",
+  sidebar.includes('className="p4-btn-primary tw:w-full"') &&
+  /\.p4-btn-primary,\s*\.p4-btn-ghost \{[\s\S]*?min-height: 44px/.test(css));
 check("SW8: collapse toggle gains min-h-11", sidebar.includes('cn("tw:w-full tw:min-h-11", collapsed ? "tw:justify-center" : "tw:justify-start")'));
 check("SW8: PWA dismiss is size-11", pwa.includes('className="tw:size-11 tw:shrink-0"') && !pwa.includes("tw:size-8"));
 check("SW8: PWA install button gains min-h-11", pwa.includes('<Button size="sm" className="tw:w-full tw:min-h-11"'));
@@ -169,17 +187,37 @@ for (const key of ["issueValidationError", "issueSaveFailed"]) {
 check("SW10: no muted role=alert paragraph remains in QuizRunner", !qr.includes('<p role="alert" className="muted">'));
 
 // ---- SW11: role="status" on loading paragraphs (+ analysis feedback) ----
-check("SW11: practice has both loading paragraphs as status", count(practice, /role="status">\{t\("loading"\)\}<\/p>/g) === 2);
+// UI/UX4 — DELIBERATE: practice renders ONE shared loadingCard
+// (status text + aria-hidden skeletons) in both branches;
+// topics/review/analysis wrap status text + skeletons in a
+// <div role="status">. Intent unchanged: loading is announced.
+check("SW11: practice shared loadingCard (status text) rendered in both branches",
+  count(practice, /role="status">\{t\("loading"\)\}<\/p>/g) === 1 &&
+  count(practice, /^\s*loadingCard$/gm) === 2 &&
+  practice.includes("const loadingCard = ("));
 for (const [label, src] of [
   ["mock runner", mockRun],
   ["flashcards", flashcards],
+]) {
+  check(`SW11: ${label} loading paragraph has role=status`, count(src, /role="status">\{t\("loading"\)\}<\/p>/g) === 1);
+}
+for (const [label, src] of [
   ["topics", topics],
   ["review", review],
   ["analysis", analysis],
 ]) {
-  check(`SW11: ${label} loading paragraph has role=status`, count(src, /role="status">\{t\("loading"\)\}<\/p>/g) === 1);
+  check(`SW11: ${label} loading status wraps text + aria-hidden skeletons`,
+    /<div role="status">\s*<p className="muted">\{t\("loading"\)\}<\/p>/.test(src) &&
+    src.includes('aria-hidden="true"'));
 }
-check("SW11: no bare loading paragraph remains on those pages", [practice, mockRun, flashcards, topics, review, analysis].every((s) => !s.includes('<p className="muted">{t("loading")}</p>') && !s.includes("<p>{t(\"loading\")}</p>")));
+check("SW11: no bare (unannounced) loading paragraph remains on those pages",
+  [practice, mockRun, flashcards, topics, review, analysis].every((s) => {
+    if (s.includes("<p>{t(\"loading\")}</p>")) return false;
+    // every muted loading <p> must carry role=status itself or sit
+    // directly inside a role=status wrapper
+    return [...s.matchAll(/<p className="muted"( role="status")?>\{t\("loading"\)\}<\/p>/g)]
+      .every((m) => m[1] !== undefined || s.slice(Math.max(0, m.index - 60), m.index).includes('<div role="status">'));
+  }));
 check("SW11: analysis export/import feedback line has role=status", analysis.includes('<p dir="auto" className="muted" role="status">'));
 
 // ---- SW12: overflow/truncation hardening bundle ----

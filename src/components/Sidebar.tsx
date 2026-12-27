@@ -45,12 +45,13 @@ import { useLang } from "@/lib/i18n";
 import { FLASHCARDS } from "@/lib/data";
 import { countDueFlashcards } from "@/lib/tracking";
 import { cn } from "@/lib/utils";
-import { Button, buttonVariants } from "./ui/button";
+import { Button } from "./ui/button";
 import { Card, CardAction, CardContent, CardFooter, CardHeader, CardTitle } from "./ui/card";
 import { Badge } from "./ui/badge";
 import { Input } from "./ui/input";
 import { Skeleton } from "./ui/skeleton";
 import PwaInstall from "./PwaInstall";
+import { Counter } from "./motion";
 
 // Same 14 links as src/components/Nav.tsx (same hrefs, same keys).
 // Step 2a — navigation GROUPS (report §7): Home stays top-level;
@@ -186,17 +187,22 @@ export default function Sidebar({
           className={cn(
             // Step 2a — 44px minimum touch target (was ~36px).
             // UI/UX3 §C.2 — radius rounded-md → rounded-xl.
-            "tw:flex tw:min-h-11 tw:items-center tw:gap-3 tw:rounded-xl tw:px-3 tw:py-2 tw:text-sm tw:font-medium tw:no-underline tw:transition-colors",
+            // UI/UX Program 4 (DESIGN.md §3.1/A11/A15): press scale +
+            // icon micro-scale on hover (group), reduced-motion off.
+            "tw:group tw:flex tw:min-h-11 tw:items-center tw:gap-3 tw:rounded-xl tw:px-3 tw:py-2 tw:text-sm tw:font-medium tw:no-underline tw:transition-[color,background-color,transform,box-shadow] tw:active:scale-[.98] tw:motion-reduce:transition-none",
             collapsed && "tw:relative tw:justify-center",
             // Step 2a — active route uses the semantic selected state
             // (.shell-nav-active: selected surface + 2px logical
             // border + aria-current). Hue alone never marks it.
             active
-              ? "shell-nav-active"
-              : "tw:text-muted-foreground tw:hover:bg-accent tw:hover:text-accent-foreground",
+              ? // Teal selected state (.shell-nav-active + aria-current)
+                // is kept; Program 4 adds a 3px violet inline-start bar
+                // (inset shadow, flipped for RTL) as non-status emphasis.
+                "shell-nav-active tw:shadow-[inset_3px_0_0_0_var(--p4-violet-600)] tw:rtl:shadow-[inset_-3px_0_0_0_var(--p4-violet-600)]"
+              : "tw:text-muted-foreground tw:hover:bg-[var(--p4-violet-100)] tw:hover:text-foreground tw:dark:hover:bg-[#2e1065]",
           )}
         >
-          <Icon className="tw:size-5 tw:shrink-0" aria-hidden="true" />
+          <Icon className="tw:size-5 tw:shrink-0 tw:transition-transform tw:group-hover:scale-110 tw:motion-reduce:transition-none" aria-hidden="true" />
           {!collapsed && <span className="tw:min-w-0 tw:flex-1 tw:truncate" title={t(key)}>{t(key)}</span>}
           {!collapsed && dueBadge && (
             <span className="badge teal tw:ms-auto" aria-label={tf("navDueBadge", { n: due })}>
@@ -224,7 +230,12 @@ export default function Sidebar({
       id="app-sidebar"
       ref={asideRef}
       className={cn(
-        "tw:flex tw:flex-col tw:border-e tw:border-border tw:bg-background",
+        // UI/UX Program 4 (DESIGN.md §3.1): mobile drawer is .p4-glass
+        // with 24px inline-end radius; desktop is opaque with a subtle
+        // vertical gradient (no backdrop blur — blur budget), navy in
+        // dark mode. Logical border-e/start-0 are unchanged (RTL).
+        "p4-glass tw:flex tw:flex-col tw:rounded-e-[24px] tw:border-e tw:border-border",
+        "tw:md:rounded-none tw:md:[backdrop-filter:none] tw:md:bg-[linear-gradient(180deg,var(--card),color-mix(in_srgb,var(--p4-violet-100)_35%,var(--card)))] tw:md:dark:bg-[linear-gradient(180deg,#0b1020,#131a2e)]",
         // Step 2a — reduced-motion: the drawer opens instantly
         // (motion-reduce:transition-none on both mobile + desktop
         // transition utilities).
@@ -241,7 +252,9 @@ export default function Sidebar({
           aria-label={collapsed ? "ETEA Prep Library" : undefined}
           onClick={onCloseMobile}
         >
-          <BookOpen className="tw:size-6 tw:shrink-0 tw:text-brand-teal tw:dark:text-[#7fd4d8]" aria-hidden="true" />
+          <span className={cn("p4-icon-tile", collapsed && "tw:size-9")} aria-hidden="true">
+            <BookOpen className="tw:size-5" aria-hidden="true" />
+          </span>
           {!collapsed && (
             <span className="tw:min-w-0 tw:flex-1">
               {/* Proper name kept in English, isolated LTR (same rule
@@ -354,7 +367,7 @@ export default function Sidebar({
       </nav>
 
       {!collapsed && (
-        <Card className="tw:mx-3 tw:mb-3 tw:gap-3 tw:py-4">          <CardHeader className="tw:px-4">
+        <Card className="p4-card tw:mx-3 tw:mb-3 tw:gap-3 tw:px-0 tw:py-4">          <CardHeader className="tw:px-4">
             <CardTitle className="tw:text-sm">{t("cardsDueLabel")}</CardTitle>
             <CardAction>
               {/* FSRS-7 is a version literal (ID/code), not UI text. */}
@@ -366,7 +379,9 @@ export default function Sidebar({
               <Skeleton className="tw:h-8 tw:w-16" aria-hidden="true" />
             ) : (
               <p dir="ltr" className="tw:m-0 tw:text-2xl tw:font-bold">
-                {due}
+                {/* UI/UX Program 4 (A6): count-up to the real due count;
+                    Counter exposes the final value to assistive tech. */}
+                <Counter value={due} />
               </p>
             )}
           </CardContent>
@@ -374,7 +389,7 @@ export default function Sidebar({
             <Link
               href="/flashcards"
               onClick={onCloseMobile}
-              className={cn(buttonVariants({ size: "sm" }), "tw:w-full tw:min-h-11")}
+              className="p4-btn-primary tw:w-full"
             >
               {t("reviewNow")}
             </Link>

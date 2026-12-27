@@ -3,8 +3,12 @@
 // A subject's data downloads only when the subject is opened or
 // practised; the existing service-worker cache-first rule for
 // /_next/static/* caches each chunk (no SW change needed) and serves
-// it offline afterwards. content.json (notes, tracks, mocks, plan,
-// flashcards) stays statically imported in data.ts.
+// it offline afterwards. content.json is no longer statically
+// imported whole (UI/UX4 §7): data.ts synchronously imports the
+// generated content-core.json (tracks, mocks, plan, flashcards, …)
+// plus content-meta (note subjects/counts/titles) in the shell
+// bundle, and notes load lazily via loadNotes() in data.ts — the
+// same hashed-chunk + SW cache-first contract as the banks here.
 //
 // Counts and the id->bank map come from the GENERATED manifest
 // (src/lib/bank-manifest.ts, regenerated on every build) — never

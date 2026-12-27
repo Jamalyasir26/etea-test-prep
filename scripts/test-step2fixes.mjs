@@ -140,6 +140,8 @@ if (fs.existsSync(trackingJs)) {
 execSync(`ln -sfn ${join(ROOT, "node_modules")} ${join(OUT, "node_modules")}`, { stdio: "ignore" });
 const require = createRequire(import.meta.url);
 const data = require(join(OUT, "lib/data.js"));
+// UI/UX4 §7: NOTES export removed (lazy notes chunk) — load via loadNotes().
+const NOTES = await data.loadNotes();
 const tracking = await import("../src/lib/tracking.ts");
 // Lazy loading (Nov 2026): QUESTIONS/BY_SUBJECT are no longer
 // exported from data.ts (banks load dynamically). Rebuild them from
@@ -150,7 +152,7 @@ const BY_SUBJECT = Object.fromEntries(BANK_KEYS.map((k) => [k, JSON.parse(fs.rea
 const QUESTIONS = BANK_KEYS.flatMap((k) => BY_SUBJECT[k]);
 
 check("counts: 8000 MCQs", QUESTIONS.length === 8000, `got ${QUESTIONS.length}`);
-check("counts: 301 notes", Object.values(data.NOTES).reduce((s, l) => s + l.length, 0) === 301);
+check("counts: 301 notes", Object.values(NOTES).reduce((s, l) => s + l.length, 0) === 301);
 check("counts: 70 flashcards", data.FLASHCARDS.length === 70, `got ${data.FLASHCARDS.length}`);
 check("counts: 19 tracks", data.TRACKS.length === 19, `got ${data.TRACKS.length}`);
 check("counts: 30 mocks", data.MOCKS.length === 30, `got ${data.MOCKS.length}`);

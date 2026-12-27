@@ -82,7 +82,20 @@ check(
   BANK_KEYS.every((k) => banksSrc.includes(`import("../data/banks/${k}.json")`)),
   "LOADERS map must list all 16 banks as dynamic imports",
 );
-check("content.json stays statically imported (notes are not lazy)", fs.readFileSync(join(ROOT, "src/lib/data.ts"), "utf8").includes('from "../data/content.json"'));
+// UI/UX4 §7 — DELIBERATE: content.json is no longer statically
+// imported; data.ts imports generated/content-core.json (all sections
+// except notes + dead bySubject) and loadNotes() dynamic-imports
+// generated/notes.json. Pin the new split, and that the old whole-file
+// import is gone.
+{
+  const dataSrc = fs.readFileSync(join(ROOT, "src/lib/data.ts"), "utf8");
+  check("UI/UX4 data.ts imports generated/content-core.json (not content.json)",
+    dataSrc.includes('from "../data/generated/content-core.json"') &&
+    !dataSrc.includes('from "../data/content.json"'));
+  check("UI/UX4 loadNotes dynamic-imports generated/notes.json",
+    dataSrc.includes('import("../data/generated/notes.json")') &&
+    dataSrc.includes("export function loadNotes()"));
+}
 
 // ---------- (c) manifest equals regeneration ----------
 const tmpManifest = "/tmp/lazybanks-manifest-regen.ts";
@@ -103,20 +116,20 @@ check(
   "SW cache-first rule matches any /_next/static/ URL (lazy chunks included)",
   swSrc.includes('url.pathname.startsWith("/_next/static/")') && swSrc.includes("caches.match(request)"),
 );
-if (fs.existsSync(join(BACKUP, "public/sw.js"))) {
-  // SW caching logic unchanged: the ONLY allowed difference vs the backup is
-  // the CACHE_VERSION bump (v1 -> v2 at lazy-load, v2 -> v3 in Phase 4 to
-  // evict the stale v2 caches behind the /mock list observation).
-  // Compare with the version line normalized.
-  const norm = (s) => s.replace(/const CACHE_VERSION = "etea-prep-v\d+";/, 'const CACHE_VERSION = "X";');
-  check(
-    "public/sw.js identical to the pre-lazyload backup except the CACHE_VERSION bump (SW logic unchanged)",
-    norm(fs.readFileSync(join(ROOT, "public/sw.js"), "utf8")) === norm(fs.readFileSync(join(BACKUP, "public/sw.js"), "utf8")),
-  );
-  check('SW CACHE_VERSION bumped to "etea-prep-v3" (Phase 4)', swSrc.includes('const CACHE_VERSION = "etea-prep-v3";'));
-} else {
-  info("pre-lazyload backup not found — SW byte-compare skipped");
-}
+// UI/UX4 §7 — DELIBERATE: the "sw.js identical to backup" pin is
+// replaced (the header comment now honestly documents the lazy notes
+// chunk, so byte-identity no longer holds by design). Pin instead:
+// CACHE_VERSION v4, the honest lazy-notes comment, and that the SW
+// caching logic markers are unchanged.
+check('SW CACHE_VERSION bumped to "etea-prep-v4" (UI/UX4 content split)', swSrc.includes('const CACHE_VERSION = "etea-prep-v4";'));
+check("SW header honestly documents lazy notes chunk + offline contract",
+  swSrc.includes("generated/notes.json via") &&
+  swSrc.includes("loadNotes() in src/lib/data.ts") &&
+  swSrc.includes("works offline after the"));
+check("SW caching logic markers unchanged (cache-first static, network-first nav, SKIP_WAITING)",
+  swSrc.includes('url.pathname.startsWith("/_next/static/")') &&
+  swSrc.includes('request.mode === "navigate"') &&
+  swSrc.includes('event.data.type === "SKIP_WAITING"'));
 
 // ---------- Content + storage schema unchanged vs backup ----------
 // Phase 1 exception (documented, narrow): islamiyat.json, tajweed.json,

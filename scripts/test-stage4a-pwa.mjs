@@ -130,8 +130,10 @@ check("4A SW only caches successful same-origin responses", sw.includes("respons
 check("4A SW has no audio code (PWA-only batch)", !sw.toLowerCase().includes("audio"));
 
 // --------------------------------- §4 data bundling (why chunk caching = data caching)
-// Lazy loading (Nov 2026): notes (content.json) stay statically
-// imported; question banks load via dynamic import() in banks.ts —
+// Lazy loading (Nov 2026) + UI/UX4 §7 content split: notes load via
+// loadNotes() dynamic import (generated/notes.json), the rest of
+// content.json ships as generated/content-core.json; question banks
+// load via dynamic import() in banks.ts —
 // one lazy chunk per bank under /_next/static/chunks/, covered by
 // the SW cache-first rule, so a bank opened once online works
 // offline. A bank never opened online fails gracefully offline
@@ -140,7 +142,11 @@ check("4A SW has no audio code (PWA-only batch)", !sw.toLowerCase().includes("au
 // etea-bundle-decision.md.
 const dataTs = read("src/lib/data.ts");
 const banksTs = read("src/lib/banks.ts");
-check("4A data.ts statically imports content.json", dataTs.includes('import content from "../data/content.json"'));
+check("4A/UIUX4 data.ts imports generated/content-core.json, not content.json",
+  dataTs.includes('import content from "../data/generated/content-core.json"') &&
+  !dataTs.includes('from "../data/content.json"'));
+check("4A/UIUX4 loadNotes dynamic-imports generated/notes.json (lazy chunk, SW cache-first)",
+  dataTs.includes('import("../data/generated/notes.json")'));
 const BANKS = [
   "arabic", "drawing", "english", "gk", "islamiyat", "it", "maths", "pakstudies",
   "pastpapers", "pastpapers_reworded", "pe", "pedagogy", "science", "socialstudies",

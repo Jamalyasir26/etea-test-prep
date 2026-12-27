@@ -26,6 +26,7 @@ import {
   type Flashcard,
 } from "@/lib/data";
 import { lri, useLang } from "@/lib/i18n";
+import { Reveal } from "@/components/motion";
 import {
   advanceReviewQueue,
   buildReviewQueue,
@@ -218,12 +219,54 @@ function FlashcardsInner() {
     }
   }
 
+  // UI/UX Program 4 (DESIGN.md §3.6/§6.2): keys 1-4 grade the
+  // flipped card (Again/Hard/Good/Easy, same order as the buttons).
+  // Ignored while typing in any input/textarea/select or editable
+  // element, with modifier keys, on key repeat, and whenever the
+  // grade buttons are not on screen (not flipped, no card, session
+  // done, previews not ready). No deps array: the listener is
+  // re-registered each render so it always closes over fresh state.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (!flipped || !card || done || !previews) return;
+      if (e.repeat || e.metaKey || e.ctrlKey || e.altKey) return;
+      const target = e.target as HTMLElement | null;
+      if (
+        target &&
+        (target.tagName === "INPUT" ||
+          target.tagName === "TEXTAREA" ||
+          target.tagName === "SELECT" ||
+          target.isContentEditable)
+      ) {
+        return;
+      }
+      const grades: FlashGrade[] = ["again", "hard", "good", "easy"];
+      const g = grades[Number(e.key) - 1];
+      if (g) grade(g);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+
+  // UI/UX4: subtle gradient border when flipped (state cue beyond
+  // rotation; DESIGN.md §2.4 gradient-border recipe). The legacy
+  // .flashcard min-height (180px) + shared grid cell keep the card
+  // height stable across the flip — no layout shift.
+  const cardStyle = flipped
+    ? {
+        textAlign: "start" as const,
+        border: "1px solid transparent",
+        background:
+          "linear-gradient(var(--card), var(--card)) padding-box, var(--p4-gradient-cta) border-box",
+      }
+    : { textAlign: "start" as const };
+
   return (
     <div>
-      <h1>{t("flashTitle")}</h1>
+      <h1 className="p4-h1">{t("flashTitle")}</h1>
       <p className="muted">{t("flashIntro")}</p>
       {migration && !migrationDismissed && (
-        <div className="alert">
+        <div className="alert tw:rounded-[20px] tw:shadow-[var(--p4-shadow-card)]">
           <p>
             {tf("flashMigratedNotice", {
               migrated: migration.migrated,
@@ -231,13 +274,14 @@ function FlashcardsInner() {
             })}
           </p>
           {migration.backupFailed && <p>{t("flashMigrationBackupFailed")}</p>}
-          <button className="secondary" onClick={() => setMigrationDismissed(true)}>
+          <button className="secondary tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" onClick={() => setMigrationDismissed(true)}>
             {t("closeWord")}
           </button>
         </div>
       )}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
         <select
+          className="tw:min-h-11 tw:min-w-0 tw:max-w-full tw:rounded-[14px]"
           aria-label={t("categoryLabel")}
           value={category}
           onChange={(e) => {
@@ -254,7 +298,7 @@ function FlashcardsInner() {
             </option>
           ))}
         </select>
-        <label style={{ display: "flex", gap: 6, alignItems: "center" }}>
+        <label style={{ display: "flex", gap: 6, alignItems: "center", minHeight: 44 }}>
           <input
             type="checkbox"
             checked={cram}
@@ -265,7 +309,7 @@ function FlashcardsInner() {
           />
           {t("cramLabel")}
         </label>
-        <span className="muted">
+        <span className="muted p4-num">
           {/* Step 2b — New / Due reviews / Session total as SEPARATE
               numbers: the composition snapshot (this session's queue)
               plus the session's own reviewed/recalled counts. */}
@@ -288,7 +332,7 @@ function FlashcardsInner() {
           card/done conditional so it stays visible on the finished
           screen too; startSession clears it. */}
       {lastGraded && (
-        <p className="muted">
+        <p className="muted p4-num">
           {tf("flashGradedNextReview", {
             date: lri(formatLocalDueDate(lastGraded.dueAt, lang)),
             interval: lri(formatFsrsInterval(lastGraded.intervalMs, lang)),
@@ -296,10 +340,11 @@ function FlashcardsInner() {
         </p>
       )}
       {saveFailed && (
-        <div className="alert red">
+        <div className="alert red tw:rounded-[20px] tw:shadow-[var(--p4-shadow-card)]">
           <p>{t("flashSaveFailed")}</p>
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             <button
+              className="tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none"
               onClick={() => {
                 const ok = saveFlashState(state);
                 setSaveFailed(!ok);
@@ -309,7 +354,7 @@ function FlashcardsInner() {
               {t("flashRetrySave")}
             </button>
             <button
-              className="secondary"
+              className="secondary tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none"
               onClick={() =>
                 download(`etea-prep-progress-${new Date().toISOString().slice(0, 10)}.json`, exportProgress())
               }
@@ -321,26 +366,32 @@ function FlashcardsInner() {
       )}
       {saveRecovered && !saveFailed && <p className="muted">{t("flashSaveRecovered")}</p>}
       {!loaded ? (
-        <p role="status">{t("loading")}</p>
-      ) : done ? (
-        <div className="card">
-          <h2>{t("sessionFinished")}</h2>
-          <p>
-            {tf("sessionFinishedBody", {
-              fraction: tf("ofCount", { a: String(session.correct), b: String(session.total) }),
-            })}
-          </p>
-          <button
-            onClick={() => {
-              startSession(category, cram, state);
-            }}
-          >
-            {t("reviewAgain")}
-          </button>
+        <div className="card p4-card-static">
+          <p className="muted" role="status">{t("loading")}</p>
+          <div aria-hidden="true" className="p4-skeleton tw:h-[180px]" />
         </div>
+      ) : done ? (
+        <Reveal>
+          <div className="card p4-card">
+            <h2 className="p4-h2">{t("sessionFinished")}</h2>
+            <p className="p4-num">
+              {tf("sessionFinishedBody", {
+                fraction: tf("ofCount", { a: String(session.correct), b: String(session.total) }),
+              })}
+            </p>
+            <button
+              className="tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none"
+              onClick={() => {
+                startSession(category, cram, state);
+              }}
+            >
+              {t("reviewAgain")}
+            </button>
+          </div>
+        </Reveal>
       ) : card ? (
         <div>
-          <p className="muted">
+          <p className="muted p4-num">
             {t("cardLabel")}{" "}
             {tf("ofCount", { a: lri(String(pos + 1)), b: lri(String(queue.length)) })}{" "}
             · <span dir="auto">{cardView?.category ?? card.category}</span>
@@ -387,14 +438,15 @@ function FlashcardsInner() {
             // UI/UX2 M33 — long backs align start, not center: a median
             // back wraps to ~5 lines at 360px, and centered ragged
             // edges on both sides hurt readability.
-            <button type="button" className="card flashcard" style={{ textAlign: "start" }} onClick={() => setFlipped(!flipped)} aria-pressed={flipped}>
+            <button type="button" className="card flashcard p4-card-static" style={cardStyle} onClick={() => setFlipped(!flipped)} aria-pressed={flipped}>
               <span dir="auto">{flipped ? (cardView?.back ?? card.back) : (cardView?.front ?? card.front)}</span>
             </button>
           ) : (
             <div className="flip-scene">
               <motion.button
                 type="button"
-                className="card flashcard flip-inner"
+                className="card flashcard flip-inner p4-card-static"
+                style={cardStyle}
                 onClick={() => setFlipped(!flipped)}
                 aria-pressed={flipped}
                 // UI/UX2 M34 — the flip mirrors in RTL: Urdu mode
@@ -414,19 +466,29 @@ function FlashcardsInner() {
             </div>
           )}
           {!flipped ? (
-            <button onClick={() => setFlipped(true)}>{t("flipCard")}</button>
+            <button className="tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" onClick={() => setFlipped(true)}>
+              {t("flipCard")}
+            </button>
           ) : previews ? (
+            // UI/UX4 grade semantics: Again/Hard secondary, Good/Easy
+            // primary TEAL (legacy button) — grading is not a verdict,
+            // so never green/red. 44px via the legacy button rule.
             <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <button className="secondary" onClick={() => grade("again")}>
+              <button className="secondary tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" onClick={() => grade("again")}>
                 {gradeButtonLabel("again", intervalLabel("again"), lang)}
               </button>
-              <button className="secondary" onClick={() => grade("hard")}>
+              <button className="secondary tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" onClick={() => grade("hard")}>
                 {gradeButtonLabel("hard", intervalLabel("hard"), lang)}
               </button>
-              <button onClick={() => grade("good")}>{gradeButtonLabel("good", intervalLabel("good"), lang)}</button>
-              <button onClick={() => grade("easy")}>{gradeButtonLabel("easy", intervalLabel("easy"), lang)}</button>
+              <button className="tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" onClick={() => grade("good")}>
+                {gradeButtonLabel("good", intervalLabel("good"), lang)}
+              </button>
+              <button className="tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" onClick={() => grade("easy")}>
+                {gradeButtonLabel("easy", intervalLabel("easy"), lang)}
+              </button>
             </div>
           ) : null}
+          <p className="muted tw:text-sm">{t("flashcardKeysHint")}</p>
         </div>
       ) : (
         // UI/UX2 M37 — the none-due empty state gets an action: when
@@ -434,13 +496,14 @@ function FlashcardsInner() {
         // with future-due cards (existing cramLabel string, no new
         // wording). When cram is already on and still nothing is due,
         // there is genuinely nothing to review, so no button shows.
-        <div>
+        <div className="p4-empty">
           <p>
             {t("noCardsDue")}
             {cram ? "" : ` ${t("noCardsDueHint")}`}
           </p>
           {!cram && (
             <button
+              className="tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none"
               onClick={() => {
                 setCram(true);
                 startSession(category, true, state);

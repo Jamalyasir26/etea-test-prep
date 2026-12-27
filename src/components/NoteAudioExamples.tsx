@@ -33,7 +33,8 @@ export default function NoteAudioExamples({ title }: { title: string }) {
 
   return (
     <section aria-label={t("quranListenHeading")} className="quran-examples">
-      <h4>{t("quranListenHeading")}</h4>
+      {/* UI/UX4 8 — h3 under the h2 note title (was h4). */}
+      <h3 className="p4-h3">{t("quranListenHeading")}</h3>
       <p className="muted">{t("quranListenIntro")}</p>
       {offline && (
         <p className="muted" role="status">
@@ -69,7 +70,7 @@ export default function NoteAudioExamples({ title }: { title: string }) {
             </p>
             <button
               type="button"
-              className="secondary"
+              className="secondary tw:rounded-[14px] tw:transition-transform tw:active:scale-[.98] tw:motion-reduce:transition-none"
               disabled={offline}
               onClick={() => playExample(example)}
               aria-label={

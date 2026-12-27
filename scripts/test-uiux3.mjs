@@ -472,17 +472,17 @@ check(
   "home QUICK: Tracks card removed from the grid (sidebar/counts//tracks keep it)",
   !quickBlock.includes('"/tracks"') && !quickBlock.includes('key: "tracks"'),
 );
+// UI/UX4 — DELIBERATE: dark ink pill -> .p4-btn-primary gradient
+// pill (44px min-height in globals.css, §2.3 CTA contrast pair).
 check(
-  "home card CTA: dark pill, full width, 44px (min-h-11), uniquely labelled",
-  home.includes(
-    'className="tw:mt-auto tw:inline-flex tw:min-h-11 tw:w-full tw:items-center tw:justify-center tw:rounded-full tw:bg-[var(--ink)] tw:px-4 tw:font-medium tw:text-[var(--paper)] tw:no-underline"',
-  ) && home.includes('tf("homeCardOpen", { title: t(q.key) })'),
+  "home card CTA: .p4-btn-primary gradient pill, full width, uniquely labelled",
+  home.includes('className="p4-btn-primary tw:mt-auto tw:w-full"') &&
+    home.includes('tf("homeCardOpen", { title: t(q.key) })') &&
+    !home.includes("tw:bg-[var(--ink)]"),
 );
 check(
-  "home next-step primary CTA: dark pill 44px linking the recommendation",
-  home.includes(
-    'className="tw:inline-flex tw:min-h-11 tw:items-center tw:justify-center tw:rounded-full tw:bg-[var(--ink)] tw:px-5 tw:font-medium tw:text-[var(--paper)] tw:no-underline"',
-  ) && home.includes("href={nextAction.href}"),
+  "home next-step primary CTA: .p4-btn-primary gradient pill linking the recommendation",
+  home.includes('<Link className="p4-btn-primary" href={nextAction.href}>'),
 );
 check(
   "home secondaries: existing pool minus the primary href",
@@ -753,8 +753,8 @@ for (const key of NEW_KEYS) {
   );
 }
 check(
-  "i18n: STRINGS key count is 760 (712 + 48)",
-  Object.keys(STRINGS).length === 760,
+  "i18n: STRINGS key count is 770 (700 + 12 ZamungKor + 48 UI/UX3 + 8 UI/UX4 + 2 W6b)",
+  Object.keys(STRINGS).length === 770,
   `got ${Object.keys(STRINGS).length}`,
 );
 

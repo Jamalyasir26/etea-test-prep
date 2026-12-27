@@ -33,7 +33,11 @@ function read(rel) {
 // ---- Tutor: bubbles + explain output + fallback content ----
 const tutor = read("src/app/tutor/page.tsx");
 check("tutor: chat bubbles are dir=auto", /<div key=\{i\} dir="auto" className=\{`msg/.test(tutor));
-check("tutor: thinking bubble is dir=auto", /<div dir="auto" className="msg ai">/.test(tutor));
+// UI/UX4 §3.9 — DELIBERATE: thinking bubble gained glass style prop
+// (multi-line attrs); dir=auto + msg ai + typing dots retained.
+check("tutor: thinking bubble is dir=auto (glass style + typing dots)",
+  /<div\s+dir="auto"\s+className="msg ai"\s+style=\{\{[\s\S]*?borderRadius: 20/.test(tutor) &&
+  tutor.includes('className="p4-typing"'));
 check("tutor: explain output is dir=auto", /<p dir="auto" style=\{\{ whiteSpace: "pre-wrap"/.test(tutor));
 check("tutor: drill-button subject isolated LTR", tutor.includes('<span dir="ltr">({weakest})</span>'));
 check("tutor: offline fallback wraps content in lri()", (tutor.match(/lri\(/g) ?? []).length >= 4);
@@ -42,7 +46,8 @@ check("tutor: via-line provider wrapped in lri()", tutor.includes("provider: lri
 // ---- QuizRunner: question/options/explanation/policy ----
 const qr = read("src/components/QuizRunner.tsx");
 check("quiz: question text in dir=auto span", qr.includes('<span dir="auto">{q.question.question}</span>'));
-check("quiz: Q prefix isolated LTR", /<span dir="ltr">\s*<b>Q\{idx \+ 1\}\.<\/b>/.test(qr));
+// UI/UX4 — DELIBERATE: Q prefix span gained p4-num (tabular numerals).
+check("quiz: Q prefix isolated LTR", /<span dir="ltr" className="p4-num">\s*<b>Q\{idx \+ 1\}\.<\/b>/.test(qr));
 check("quiz: subject badge isolated LTR", qr.includes('<span dir="ltr" className="badge grey">'));
 check("quiz: option letter LTR + option text auto", qr.includes('<span dir="ltr">{String.fromCharCode(65 + i)}.</span>') && qr.includes('<span dir="auto">{o}</span>'));
 // Step 3b-audit2 (F02) — the explanation renders go through
@@ -55,7 +60,8 @@ check("quiz: changed-answer options isolated", (qr.match(/<span dir="auto">\{p\.
 
 // ---- Library: note title/body/source ----
 const library = read("src/app/library/page.tsx");
-check("library: note title dir=auto", library.includes("<h3 dir=\"auto\">{shown.title}</h3>"));
+// UI/UX4 §8 — DELIBERATE heading fix: note title h3 -> h2 (.p4-h2).
+check("library: note title dir=auto (h2)", library.includes('<h2 dir="auto" className="p4-h2">{shown.title}</h2>'));
 check("library: note body dir=auto", library.includes('<p dir="auto" id={bodyId} hidden={isHidden}>') && library.includes("{shown.body}"));
 check("library: reveal control has aria-expanded + aria-controls", library.includes("aria-expanded={!isHidden}") && library.includes("aria-controls={bodyId}"));
 check("library: source line dir=auto", library.includes('<span dir="auto">{n.source}</span>'));
@@ -148,7 +154,8 @@ check("tracks: name/pattern dir=auto, bps/conf LTR", tracks.includes('<span dir=
 const trackDetail = read("src/app/tracks/[id]/page.tsx");
 check("track detail: content isolated", trackDetail.includes('<p dir="auto">{tr.elig}</p>') && trackDetail.includes('<p dir="auto">{tr.pattern}</p>') && trackDetail.includes('<span dir="auto">{view.note}</span>'));
 const topics = read("src/app/topics/page.tsx");
-check("topics: label list items dir=auto", (topics.match(/<li dir="auto">/g) ?? []).length === 2);
+// UI/UX4 §3.7 — DELIBERATE: topics li gained hover/rounded classes.
+check("topics: label list items dir=auto", (topics.match(/<li dir="auto" className="tw:rounded-\[14px\]/g) ?? []).length === 2);
 const links = read("src/app/links/page.tsx");
 check("links: name link LTR, note dir=auto", links.includes('<a dir="ltr" href={url}') && links.includes('<span dir="auto">{note}</span>'));
 
@@ -195,7 +202,12 @@ const analysisPage = read("src/app/analysis/page.tsx");
 check("rtl: home time card duration isolated", isolatedBefore(home, 'tf("minsLabel", { mins: stats.totalMinutes })'));
 check("rtl: plan task duration isolated", isolatedBefore(planPage, 'tf("minsLabel", { mins })'));
 check("rtl: quiz results duration isolated", isolatedBefore(qr, 'tf("minsLabel", { mins: Math.round((Date.now() - startTs) / 60000) })'));
-check("rtl: analysis time stat duration isolated", isolatedBefore(analysisPage, 'tf("minsLabel", { mins: stats.totalMinutes })'));
+// UI/UX4 — DELIBERATE: minsLabel now inside Counter format, still
+// wrapped in the dir=ltr span.
+check("rtl: analysis time stat duration isolated (Counter format in dir=ltr)",
+  analysisPage.includes('<span dir="ltr">') &&
+  analysisPage.includes('format={(n) => tf("minsLabel", { mins: Math.round(n) })}') &&
+  analysisPage.includes("value={stats.totalMinutes}"));
 check("rtl: analysis mock-history duration isolated", isolatedBefore(analysisPage, 'tf("minsLabel", { mins: Math.round(m.seconds / 60) })'));
 check("rtl: analysis detail duration isolated", isolatedBefore(analysisPage, 'tf("minsLabel", { mins: Math.round(selected.seconds / 60) })'));
 const mockListPage = read("src/app/mock/page.tsx");

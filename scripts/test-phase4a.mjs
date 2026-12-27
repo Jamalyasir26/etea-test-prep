@@ -62,10 +62,12 @@ check("4A skeleton branch carries no computed values", (() => {
   return !branch.includes("stats.") && !branch.includes("planDone") && !branch.includes("dueCards") && !branch.includes("buckets");
 })());
 check("4A statsLoading key present (en + ur)", i18n.includes("statsLoading:") && i18n.includes('en: "Loading..."') && i18n.includes('ur: "لوڈ ہو رہا ہے…"')); // U1: ellipsis char for "..."
-// UI/UX3: the next-step card gate gained the recommendation
-// (`{stats && nextAction && (`); intent unchanged — the card still
-// renders only once stats load, so no wrong-variant flash.
-check("4A Start Here card still gated (no wrong-variant flash)", home.includes("Rendered only once stats load") && home.includes("{stats && nextAction && ("));
+// UI/UX3: the next-step card gate gained the recommendation.
+// UI/UX4 — DELIBERATE: gate is a ternary inside the hero
+// (`{stats && nextAction ? (`) with a same-geometry skeleton else
+// branch; intent unchanged — no wrong-variant flash.
+check("4A Start Here card still gated (no wrong-variant flash)",
+  home.includes("only once stats load") && home.includes("{stats && nextAction ? ("));
 
 // --------------------------------- §4 bank data: Phase 4A added none;
 // Phase 4B1 added 56 MCQs (30 IT + 26 PE) and Phase 4B2 added 62

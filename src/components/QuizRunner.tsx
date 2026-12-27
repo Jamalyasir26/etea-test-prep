@@ -43,11 +43,17 @@
 // - Mock mode: the picked option gets a neutral "picked" style (teal
 //   outline). Green is only for actually-correct options after reveal in
 //   practice mode — never for a mere pick in mock mode.
+// UI/UX Program 4 (calm polish only, DESIGN.md §3.4/§4.3): static
+// .p4-card-static surfaces, 14px option radius with padding-compensated
+// picked border (no layout shift), .p4-progress scaleX fill, press
+// scale(.99) on non-option buttons. No logic/scoring/timing change;
+// verdict colours keep byte-identical semantics (green correct /
+// red wrong / teal picked — wrong is never green or violet).
 // - "Report an issue" saves privately on this device only (Issues inbox);
 //   the copy never implies anything was sent anywhere.
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import React, { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
   displayExplanation,
@@ -156,13 +162,13 @@ function IssueForm({ qid, subject }: { qid: string; subject?: string }) {
   }
   if (!open) {
     return (
-      <button className="secondary" onClick={() => setOpen(true)}>
+      <button className="secondary tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" onClick={() => setOpen(true)}>
         {t("reportIssue")}
       </button>
     );
   }
   return (
-    <div className="card">
+    <div className="card p4-card-static">
       <p>
         <b>{t("reportIssue")}</b>
       </p>
@@ -173,7 +179,7 @@ function IssueForm({ qid, subject }: { qid: string; subject?: string }) {
           aria-label={t("reasonWord")}
           value={reason}
           onChange={(e) => setReason(e.target.value as IssueReason | "")}
-          style={{ display: "block", width: "100%", margin: "4px 0 8px" }}
+          style={{ display: "block", width: "100%", margin: "4px 0 8px", minHeight: 44, borderRadius: 14 }}
         >
           <option value="">{t("chooseReason")}</option>
           {ISSUE_REASONS.map((r) => (
@@ -191,7 +197,7 @@ function IssueForm({ qid, subject }: { qid: string; subject?: string }) {
           onChange={(e) => setCorrection(e.target.value)}
           rows={3}
           disabled={noCorrection}
-          style={{ display: "block", width: "100%", margin: "4px 0 8px" }}
+          style={{ display: "block", width: "100%", margin: "4px 0 8px", borderRadius: 14 }}
           placeholder={t("correctionPlaceholder")}
         />
       </label>
@@ -210,7 +216,7 @@ function IssueForm({ qid, subject }: { qid: string; subject?: string }) {
           aria-label={t("sourceWord")}
           value={source}
           onChange={(e) => setSource(e.target.value)}
-          style={{ display: "block", width: "100%", margin: "4px 0 8px" }}
+          style={{ display: "block", width: "100%", margin: "4px 0 8px", minHeight: 44, borderRadius: 14 }}
           placeholder={t("sourcePlaceholder")}
         />
       </label>
@@ -226,6 +232,7 @@ function IssueForm({ qid, subject }: { qid: string; subject?: string }) {
       )}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <button
+          className="tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none"
           onClick={() => {
             if (reason === "" || (!noCorrection && correction.trim() === "")) {
               setError(true);
@@ -250,7 +257,7 @@ function IssueForm({ qid, subject }: { qid: string; subject?: string }) {
         >
           {t("savePrivately")}
         </button>
-        <button className="secondary" onClick={() => setOpen(false)}>
+        <button className="secondary tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" onClick={() => setOpen(false)}>
           {t("cancel")}
         </button>
       </div>
@@ -675,7 +682,7 @@ export default function QuizRunner({
     setStarted(false);
   }
 
-  if (total === 0) return <p>{t("noQuestions")}</p>;
+  if (total === 0) return <p className="p4-empty">{t("noQuestions")}</p>;
 
   // Step 2b — pre-start disclosure screen. Shown until the user
   // starts: subject, pattern, item count, content status, scoring
@@ -695,12 +702,12 @@ export default function QuizRunner({
     };
     return (
       <div>
-        <h2>
+        <h2 className="p4-h2">
           <span dir="auto">{title}</span>
         </h2>
-        {note && <div className="alert">{note}</div>}
-        <div className="card">
-          <h3>{t("prestartHeading")}</h3>
+        {note && <div className="alert tw:rounded-[20px] tw:shadow-[var(--p4-shadow-card)]">{note}</div>}
+        <div className="card p4-card-static">
+          <h3 className="p4-h3">{t("prestartHeading")}</h3>
           {subject && (
             <p>
               <b>{t("prestartSubjectLabel")}:</b> <span dir="auto">{subject}</span>
@@ -715,12 +722,12 @@ export default function QuizRunner({
             )}
           </p>
           <p>
-            <span dir="ltr">{tf("prestartQuestions", { n: total })}</span>
+            <span dir="ltr" className="p4-num">{tf("prestartQuestions", { n: total })}</span>
           </p>
           <p>
-            <span dir="auto">{tf("prestartReviewed", { n: reviewedCount, total })}</span>
+            <span dir="auto" className="p4-num">{tf("prestartReviewed", { n: reviewedCount, total })}</span>
             {" · "}
-            <span dir="auto">{tf("prestartProvisional", { n: provisionalCount })}</span>
+            <span dir="auto" className="p4-num">{tf("prestartProvisional", { n: provisionalCount })}</span>
           </p>
           <p>
             <b>{t("scoringWord")}</b> {localizedScoringLabel(scoring, lang)}
@@ -737,7 +744,7 @@ export default function QuizRunner({
           <p>
             <b>{t("prestartDurationLabel")}:</b>{" "}
             {minutes > 0 ? (
-              <span dir="ltr">{tf("minsLabel", { mins: minutes })}</span>
+              <span dir="ltr" className="p4-num">{tf("minsLabel", { mins: minutes })}</span>
             ) : (
               t("prestartNoTimer")
             )}
@@ -758,15 +765,15 @@ export default function QuizRunner({
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
             {storedCheck.status === "compatible" ? (
               <>
-                <button onClick={beginResume}>{t("resumeButton")}</button>
-                <button className="secondary" onClick={beginFresh}>
+                <button className="p4-btn-primary tw:active:scale-[.99]" onClick={beginResume}>{t("resumeButton")}</button>
+                <button className="p4-btn-ghost tw:active:scale-[.99]" onClick={beginFresh}>
                   {t("startFreshButton")}
                 </button>
               </>
             ) : storedCheck.status === "incompatible" ? (
-              <button onClick={beginFresh}>{t("startFreshButton")}</button>
+              <button className="p4-btn-primary tw:active:scale-[.99]" onClick={beginFresh}>{t("startFreshButton")}</button>
             ) : (
-              <button onClick={beginFresh}>{t("start")}</button>
+              <button className="p4-btn-primary tw:active:scale-[.99]" onClick={beginFresh}>{t("start")}</button>
             )}
           </div>
           {trustedOnly && <p className="muted">{t("trustedOnlyLine")}</p>}
@@ -790,12 +797,12 @@ export default function QuizRunner({
       .filter((n): n is number => n !== null);
     return (
       <div>
-        <div className="card">
-          <h2>
+        <div className="card p4-card-static">
+          <h2 className="p4-h2">
             {/* Stage 1 P1 Tier 4 (B03) — score fractions isolated LTR so
                 they cannot reverse in RTL (Urdu) mode. */}
             {t("score")}:{" "}
-            <span dir="ltr">
+            <span dir="ltr" className="p4-num">
               {firstPassCount} / {total} ({pct}%)
             </span>
           </h2>
@@ -806,9 +813,9 @@ export default function QuizRunner({
             <div className="alert red" role="alert">
               <p>{t("attemptSaveFailed")}</p>
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                <button onClick={retryAttemptSave}>{t("attemptRetrySave")}</button>
+                <button className="tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" onClick={retryAttemptSave}>{t("attemptRetrySave")}</button>
                 <button
-                  className="secondary"
+                  className="secondary tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none"
                   onClick={() =>
                     download(
                       `etea-prep-result-${new Date().toISOString().slice(0, 10)}.json`,
@@ -852,15 +859,15 @@ export default function QuizRunner({
             <span dir="auto">{title}</span> ·{" "}
             {/* Step 2a (RTL) — duration isolated: "0 min" / "5 منٹ" must
                 not let its number jump to the wrong end in RTL mode. */}
-            <span dir="ltr">{tf("minsLabel", { mins: Math.round((Date.now() - startTs) / 60000) })}</span>
+            <span dir="ltr" className="p4-num">{tf("minsLabel", { mins: Math.round((Date.now() - startTs) / 60000) })}</span>
             {trustedOnly ? ` · ${t("trustedOnlyNote")}` : ""}
           </p>
           {/* Stage 1 P0.1 — raw accuracy and exam score are two separate numbers. */}
-          <h3>{t("rawVsExam")}</h3>
+          <h3 className="p4-h3">{t("rawVsExam")}</h3>
           <p>
             <b>
               {t("rawAccuracyWord")}{" "}
-              <span dir="ltr">
+              <span dir="ltr" className="p4-num">
                 {firstPassCount} / {total} ({pct}%)
               </span>
             </b>{" "}
@@ -869,7 +876,7 @@ export default function QuizRunner({
           <p>
             <b>
               {t("examScoreWord")}{" "}
-              <span dir="ltr">
+              <span dir="ltr" className="p4-num">
                 {examResult.examScore} / {examResult.examTotal}
               </span>{" "}
               {t("marksLabel")}
@@ -885,15 +892,15 @@ export default function QuizRunner({
           </p>
           <p className="muted">{t("qrFirstAnswerNote")}</p>
           {retries.length > 0 && (
-            <p className="muted">{tf("retriesLine", { n: retries.length })}</p>
+            <p className="muted p4-num">{tf("retriesLine", { n: retries.length })}</p>
           )}
           {unansweredCount > 0 && (
-            <p className="muted">
+            <p className="muted p4-num">
               {t("unansweredWord")}: <b>{unansweredCount}</b>
             </p>
           )}
           {answeredCount > 0 && (
-            <p className="muted">
+            <p className="muted p4-num">
               <span dir="auto">
                 {tf("firstPassAccuracyLine", {
                   correct: firstPassCount,
@@ -903,13 +910,13 @@ export default function QuizRunner({
               </span>
             </p>
           )}
-          <p className="muted">
+          <p className="muted p4-num">
             <span dir="auto">
               {tf("provisionalContentLine", { n: provisionalCount, total })}
             </span>
           </p>
           {flaggedList.length > 0 && (
-            <p className="muted">
+            <p className="muted p4-num">
               {tf("flaggedResultsLine", {
                 list: lri(flaggedList.map((n) => `Q${n}`).join(", ")),
               })}
@@ -917,22 +924,25 @@ export default function QuizRunner({
           )}
           {/* Step 2a — numeric progressbar semantics (was role="img"). */}
           <div
-            className="bar"
+            className="bar p4-progress"
             role="progressbar"
             aria-valuenow={pct}
             aria-valuemin={0}
             aria-valuemax={100}
             aria-label={`${pct}% ${t("correctCount")}`}
           >
-            <i style={{ width: `${pct}%` }} />
+            <i
+              className="tw:duration-200 tw:ease-linear"
+              style={{ "--p4-progress-value": pct / 100 } as React.CSSProperties}
+            />
           </div>
-          <h3>{t("perSubjectFirst")}</h3>
+          <h3 className="p4-h3">{t("perSubjectFirst")}</h3>
           {/* Step 2a (P1.1) — labelled, keyboard-accessible scoped
               horizontal scroll region; the caption tells narrow-screen
               readers the table scrolls. No global overflow-x hiding. */}
           <p className="muted">{t("tableScrollHint")}</p>
-          <div className="table-scroll" role="region" aria-label={t("perSubjectTableAria")} tabIndex={0}>
-          <table>
+          <div className="table-scroll tw:rounded-[20px] tw:border tw:border-[var(--line)] tw:bg-[var(--card)] tw:shadow-[var(--p4-shadow-card)] tw:px-3" role="region" aria-label={t("perSubjectTableAria")} tabIndex={0}>
+          <table className="p4-num">
             <thead>
               <tr>
                 <th>{t("subjectWord")}</th>
@@ -952,7 +962,7 @@ export default function QuizRunner({
           </table>
           </div>
         </div>
-        <h3>{t("review")}</h3>
+        <h3 className="p4-h3">{t("review")}</h3>
         {prepared.map((p, i) => {
           const fp = firstPass[p.question.id];
           const fin = answers[p.question.id];
@@ -962,7 +972,7 @@ export default function QuizRunner({
           // the honest pending label.
           const expl = displayExplanation(p.question, lang);
           return (
-            <div className="card" key={p.question.id}>
+            <div className="card p4-card-static" key={p.question.id}>
               <p>
                 <span dir="ltr">
                   <b>Q{i + 1}.</b>
@@ -1078,12 +1088,12 @@ export default function QuizRunner({
 
   return (
     <div>
-      <h2>
+      <h2 className="p4-h2">
         <span dir="auto">{title}</span>
       </h2>
-      {note && <div className="alert">{note}</div>}
+      {note && <div className="alert tw:rounded-[20px] tw:shadow-[var(--p4-shadow-card)]">{note}</div>}
       {trustedOnly && <p className="muted">{t("trustedOnlyLine")}</p>}
-      <p className="muted">
+      <p className="muted p4-num">
         {/* Stage 1 P1 Tier 4 (B03) — the timer stays isolated LTR so
             it cannot reverse in RTL (Urdu) mode. The question
             counter renders through the ofCount key (Phase 2) with
@@ -1108,14 +1118,17 @@ export default function QuizRunner({
       </p>
       {/* Step 2a — numeric progressbar semantics (was role="img"). */}
       <div
-        className="bar"
+        className="bar p4-progress"
         role="progressbar"
         aria-valuenow={idx + 1}
         aria-valuemin={0}
         aria-valuemax={total}
         aria-label={`${t("questionWord")} ${tf("ofCount", { a: String(idx + 1), b: String(total) })}`}
       >
-        <i style={{ width: `${((idx + 1) / total) * 100}%` }} />
+        <i
+          className="tw:duration-200 tw:ease-linear"
+          style={{ "--p4-progress-value": (idx + 1) / total } as React.CSSProperties}
+        />
       </div>
       {/* Step 2b — question map + flag-for-review. The map is a grid of
           real buttons (keyboard accessible); each button's label names
@@ -1125,7 +1138,7 @@ export default function QuizRunner({
           this component is unchanged). */}
       <p>
         <button
-          className="secondary"
+          className="secondary tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none"
           aria-expanded={mapOpen}
           onClick={() => setMapOpen(!mapOpen)}
         >
@@ -1153,11 +1166,13 @@ export default function QuizRunner({
             return (
               <button
                 key={id}
-                className="secondary"
+                className="secondary tw:rounded-[14px] tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none"
                 style={{
                   minWidth: 44,
                   minHeight: 44,
-                  padding: "6px 8px",
+                  // UI/UX4: padding compensates the 2px current border
+                  // (1+6=2+5, 1+8=2+7) so the grid never shifts.
+                  padding: isCurrent ? "5px 7px" : "6px 8px",
                   borderColor: isCurrent ? "var(--teal)" : undefined,
                   borderWidth: isCurrent ? 2 : undefined,
                   fontWeight: isCurrent ? "bold" : undefined,
@@ -1176,9 +1191,9 @@ export default function QuizRunner({
           })}
         </div>
       )}
-      <div className="card">
+      <div className="card p4-card-static">
         <p>
-          <span dir="ltr">
+          <span dir="ltr" className="p4-num">
             <b>Q{idx + 1}.</b>
           </span>{" "}
           <span dir="auto">{q.question.question}</span>{" "}
@@ -1214,7 +1229,11 @@ export default function QuizRunner({
           <ProvenanceBadge source={q.question.source} sourceKind={q.question.sourceKind} syllabusClause={q.question.syllabusClause} />
         </p>
         {q.options.map((o, i) => {
-          let cls = "opt";
+          // UI/UX4 calm polish: 14px radius; padding compensates the
+          // picked state's 2px border so picking never shifts layout
+          // (border-box: 1px+7px = 2px+6px vertically, 1px+15px =
+          // 2px+14px horizontally; content offset and height fixed).
+          let cls = "opt tw:rounded-[14px] tw:[padding:7px_15px]";
           if (mode === "practice" && revealed) {
             // Green only for the actually-correct option after reveal.
             if (i === q.correctIndex) cls += " picked-correct";
@@ -1223,6 +1242,7 @@ export default function QuizRunner({
             // Neutral "picked" style in both modes before reveal: a pick is
             // not a correct answer, so it must never look green.
             cls += " picked";
+            cls = cls.replace("tw:[padding:7px_15px]", "tw:[padding:6px_14px]");
           }
           const isPicked = picked === i;
           return (
@@ -1290,18 +1310,18 @@ export default function QuizRunner({
         )}
       </div>
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <button className="secondary" disabled={idx === 0} onClick={() => goTo(idx - 1)}>
+        <button className="secondary tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" disabled={idx === 0} onClick={() => goTo(idx - 1)}>
           {t("back")}
         </button>
         {mode === "practice" ? (
-          <button disabled={!canAdvance} onClick={next}>
+          <button className="tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" disabled={!canAdvance} onClick={next}>
             {idx + 1 >= total ? t("submit") : t("next")}
           </button>
         ) : (
-          <button onClick={next}>{idx + 1 >= total ? t("submit") : t("next")}</button>
+          <button className="tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" onClick={next}>{idx + 1 >= total ? t("submit") : t("next")}</button>
         )}
         <button
-          className="secondary"
+          className="secondary tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none"
           aria-pressed={!!flags[q.question.id]}
           onClick={() => toggleFlag(q.question.id)}
         >
@@ -1315,17 +1335,17 @@ export default function QuizRunner({
             <button className="secondary" onClick={restart}>
               {t("restartConfirmAction")}
             </button>
-            <button className="secondary" onClick={() => setRestartArmed(false)}>
+            <button className="secondary tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" onClick={() => setRestartArmed(false)}>
               {t("cancel")}
             </button>
           </>
         ) : (
-          <button className="secondary" onClick={() => setRestartArmed(true)}>
+          <button className="secondary tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" onClick={() => setRestartArmed(true)}>
             {t("restartButton")}
           </button>
         )}
       </div>
-      <p className="muted">
+      <p className="muted p4-num">
         {t("firstPassSoFar")} {firstPassCount} {t("correctCount")}
         {retries.length > 0
           ? ` · ${retries.length === 1 ? tf("retriesNotCountedOne", { n: retries.length }) : tf("retriesNotCounted", { n: retries.length })}`

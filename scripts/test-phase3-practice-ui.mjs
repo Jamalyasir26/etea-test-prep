@@ -40,7 +40,12 @@ check("imports findQuestionsByIds from @/lib/data", src.includes("findQuestionsB
 check("imports loadAttempts from @/lib/tracking", src.includes("loadAttempts") && src.includes('from "@/lib/tracking"'));
 
 // ---- §2 mode selector + ?mode= parsing ----
-check("mode selector select carries aria-label practiceModeLabel", src.includes('aria-label={t("practiceModeLabel")}'));
+// UI/UX4 §3.4 — DELIBERATE: mode <select> became segmented chips
+// (aria-pressed buttons in a labelled group, teal selected semantics).
+check("mode chip group carries aria-label practiceModeLabel", src.includes('role="group" aria-label={t("practiceModeLabel")}'));
+check("mode chips are aria-pressed buttons wired to setMode",
+  src.includes("aria-pressed={mode === value}") && src.includes("onClick={() => setMode(value)}") &&
+  src.includes("className={chipClass(mode === value)}"));
 check(
   "mode options use practiceModeStandard/Revise/Adaptive keys",
   src.includes('t("practiceModeStandard")') &&
@@ -48,8 +53,10 @@ check(
     src.includes('t("practiceModeAdaptive")'),
 );
 check(
-  "mode options carry standard/revise/adaptive values",
-  src.includes('value="standard"') && src.includes('value="revise"') && src.includes('value="adaptive"'),
+  "mode chips carry standard/revise/adaptive values (paired with their labels)",
+  src.includes('["standard", t("practiceModeStandard")]') &&
+    src.includes('["revise", t("practiceModeRevise")]') &&
+    src.includes('["adaptive", t("practiceModeAdaptive")]'),
 );
 check(
   "initial mode parses ?mode=: revise|adaptive, else standard",
