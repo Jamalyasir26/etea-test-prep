@@ -3,7 +3,7 @@
 // 12 new i18n keys, the zam4/zam5 defs + fixed lists (official 891
 // compositions), the owner's-decision wording in the new notes, the
 // untouched old zam1/2/3 defs + lists (sha-pinned against the W3 data
-// report), counts 30/8000, the unchanged /review inputs (zam1+zam2 =
+// report), counts 30/8212, the unchanged /review inputs (zam1+zam2 =
 // 200 IDs, 15 reviewed), and the ledger zamungkor row (confirmed, 891
 // PNG source). Plain node, no dependencies; the ledger row is exercised
 // through the REAL ledger.ts via the same tsc harness as test-step3a.
@@ -198,8 +198,8 @@ check(
 
 // ------------------------------------------------- §5 counts + /review inputs
 check(
-  "zamungkor counts: mocks 30, total 8000 (no bank edited)",
-  content.counts.mocks === 30 && content.counts.total === 8000,
+  "zamungkor counts: mocks 30, total 8212 (no bank edited)",
+  content.counts.mocks === 30 && content.counts.total === 8212,
   JSON.stringify({ mocks: content.counts.mocks, total: content.counts.total }),
 );
 const zam12 = [...(content.zamFixed.zam1 ?? []), ...(content.zamFixed.zam2 ?? [])];

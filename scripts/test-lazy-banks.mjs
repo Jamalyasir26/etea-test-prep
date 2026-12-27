@@ -530,7 +530,7 @@ if (fs.existsSync(BACKUP)) {
     curContent.counts.mocks === 30 && curContent.mocks.length === 30 && JSON.stringify(curOnlyMockIds) === JSON.stringify([...ZAM891_NEW_MOCK_IDS, ...PHASE3_NEW_MOCK_IDS]) &&
     curContent.counts.notes === 301 &&
     Object.entries(PHASE4_NEW_PER_SUBJECT).every(([s, a]) => curContent.notes[s].length === backupContent.notes[s].length + a) &&
-    curContent.counts.total === 8000 && curContent.bySubject.islamiyat.length === 500 && curContent.bySubject.tajweed.length === 500 && curContent.bySubject.arabic.length === 500 && curContent.bySubject.english.length === 500 && curContent.bySubject.urdu.length === 500 && curContent.bySubject.maths.length === 500 && curContent.bySubject.pakstudies.length === 500 && curContent.bySubject.pedagogy.length === 500 && curContent.bySubject.science.length === 500 && curContent.bySubject.socialstudies.length === 500 && curContent.bySubject.gk.length === 500 && curContent.bySubject.it.length === 500 && curContent.bySubject.pe.length === 500 && curContent.bySubject.drawing.length === 500 && curContent.bySubject.pastpapers.length === 500 && curContent.bySubject.pastpapers_reworded.length === 500);
+    curContent.counts.total === 8212 && curContent.bySubject.islamiyat.length === 500 && curContent.bySubject.tajweed.length === 500 && curContent.bySubject.arabic.length === 500 && curContent.bySubject.english.length === 500 && curContent.bySubject.urdu.length === 500 && curContent.bySubject.maths.length === 500 && curContent.bySubject.pakstudies.length === 500 && curContent.bySubject.pedagogy.length === 500 && curContent.bySubject.science.length === 500 && curContent.bySubject.socialstudies.length === 500 && curContent.bySubject.gk.length === 500 && curContent.bySubject.it.length === 500 && curContent.bySubject.pe.length === 500 && curContent.bySubject.drawing.length === 500 && curContent.bySubject.pastpapers.length === 606 && curContent.bySubject.pastpapers_reworded.length === 606);
 } else {
   info("pre-lazyload backup not found — content byte-compare skipped");
 }
@@ -604,7 +604,7 @@ check(
   "loadAllQuestions order == old static QUESTIONS order (bank order + file order)",
   JSON.stringify(allLoaded.map((q) => q.id)) === JSON.stringify(QUESTIONS.map((q) => q.id)),
 );
-check("loadAllQuestions total is 8000", allLoaded.length === 8000, `got ${allLoaded.length}`);
+check("loadAllQuestions total is 8212", allLoaded.length === 8212, `got ${allLoaded.length}`);
 check("loadBank of an unknown key returns [] (never throws)", JSON.stringify(await data.loadBank("no_such_bank")) === "[]");
 check(
   "BANK_COUNTS matches the bank files exactly",
@@ -616,7 +616,7 @@ check(
 );
 check(
   "ID_BANK maps every id to its bank",
-  QUESTIONS.every((q) => banks.ID_BANK[q.id] === q.subjectKey) && Object.keys(banks.ID_BANK).length === 8000,
+  QUESTIONS.every((q) => banks.ID_BANK[q.id] === q.subjectKey) && Object.keys(banks.ID_BANK).length === 8212,
 );
 
 // ---------- (e) availability: manifest == old computation == built ----------

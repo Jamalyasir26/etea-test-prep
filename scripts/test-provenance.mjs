@@ -57,7 +57,7 @@ const REVIEWED15 = [
 
 // 1. Backward compat: the bank loads at full size and items without the
 // new fields get no badge (null) instead of crashing.
-check("bank loads: 8000 MCQs", QUESTIONS.length === 8000, `got ${QUESTIONS.length}`);
+check("bank loads: 8212 MCQs", QUESTIONS.length === 8212, `got ${QUESTIONS.length}`);
 const legacy = QUESTIONS.find((q) => !q.sourceKind);
 check("legacy items exist without sourceKind", !!legacy);
 check("legacy item gets no badge", provenanceBadge(legacy) === null);
@@ -147,10 +147,10 @@ const twinShared = [...byConcept].filter(([, qs]) => {
   return keys.size === 2 && keys.has("pastpapers") && keys.has("pastpapers_reworded");
 });
 check(
-  "Phase B twin sharing: exactly the 451 new conceptIds span pastpapers + pastpapers_reworded (29 second-item concepts at 4 items each, 422 at 2)",
-  twinShared.length === 451 &&
+  "Phase B twin sharing: exactly the 557 new conceptIds (Phase C +106) span pastpapers + pastpapers_reworded (29 second-item concepts at 4 items each, 528 at 2)",
+  twinShared.length === 557 &&
     twinShared.filter(([, qs]) => qs.length === 4).length === 29 &&
-    twinShared.filter(([, qs]) => qs.length === 2).length === 422 &&
+    twinShared.filter(([, qs]) => qs.length === 2).length === 528 &&
     twinShared.every(([, qs]) => qs.filter((q) => q.subjectKey === "pastpapers").length === qs.filter((q) => q.subjectKey === "pastpapers_reworded").length),
   `shared=${twinShared.length}`,
 );

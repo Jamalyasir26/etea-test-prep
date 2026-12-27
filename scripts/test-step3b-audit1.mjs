@@ -341,7 +341,7 @@ const require = createRequire(import.meta.url);
 const data = require(join(OUT, "lib/data.js"));
 check("counts: VISIBLE_COUNTS.tracks is 12", data.VISIBLE_COUNTS.tracks === 12, String(data.VISIBLE_COUNTS.tracks));
 check("counts: VISIBLE_COUNTS.mocks is 24", data.VISIBLE_COUNTS.mocks === 26, String(data.VISIBLE_COUNTS.mocks));
-check("counts: bank counts (8000/301/70)", data.COUNTS.total === 8000 && data.COUNTS.notes === 301 && data.COUNTS.cards === 70);
+check("counts: bank counts (8212/301/70)", data.COUNTS.total === 8212 && data.COUNTS.notes === 301 && data.COUNTS.cards === 70);
 
 // ------------------------------------------------------------ summary
 if (failures > 0) {

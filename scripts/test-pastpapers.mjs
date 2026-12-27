@@ -43,7 +43,7 @@
 //    different order, provenance/conceptId/sourceKind/syllabusClause/
 //    source inherited verbatim); labels 349 paper-reworded + 151
 //    textbook-reworded; correctIndex balanced on the 480 new items;
-//  - manifest + content.json counts match both banks (500/500, total 8000).
+//  - manifest + content.json counts match both banks (500/500, total 8212).
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
@@ -70,9 +70,9 @@ const TB_LABEL = "Original practice question based on textbook topics — not fr
 const NEW_KEYS = ["id", "question_ur", "question_roman", "options_ur", "options_roman", "explanation_ur", "explanation_roman", "post", "subject", "subjectKey", "topic", "question", "options", "correctIndex", "explanation", "explanationEn", "explanationUrdu", "difficulty", "pastPaperRef", "verified", "source", "reviewStatus", "reviewedBy", "reviewedAt", "provenance", "conceptId", "sourceKind", "syllabusClause"];
 
 // ---------- §1 counts + order + legacy prefix ----------
-check("PPT bank 500 items", BANK.length === 500, `got ${BANK.length}`);
+check("PPT bank 606 items (Phase C +106)", BANK.length === 606, `got ${BANK.length}`);
 check(
-  "PPT ID sequence complete PPT-001..PPT-500 in file order",
+  "PPT ID sequence complete PPT-001..PPT-606 in file order",
   BANK.every((q, i) => q.id === `PPT-${String(i + 1).padStart(3, "0")}`),
 );
 check(
@@ -133,10 +133,10 @@ check(
 // ---------- §3 provenance split + labels ----------
 const paper = NEW.filter((q) => q.provenance === "past-paper-concept");
 const tb = NEW.filter((q) => q.provenance === "textbook-topic");
-check("PPT provenance split paper 329 / textbook 151", paper.length === 329 && tb.length === 151, `paper=${paper.length} tb=${tb.length}`);
+check("PPT provenance split paper 435 / textbook 151 (Phase C +106 paper)", paper.length === 435 && tb.length === 151, `paper=${paper.length} tb=${tb.length}`);
 check(
-  "PPT labels: 349 original-paper + 151 textbook, no other pastPaperRef",
-  BANK.filter((q) => q.pastPaperRef === ORIG_LABEL).length === 349 &&
+  "PPT labels: 455 original-paper + 151 textbook, no other pastPaperRef",
+  BANK.filter((q) => q.pastPaperRef === ORIG_LABEL).length === 455 &&
     BANK.filter((q) => q.pastPaperRef === TB_LABEL).length === 151 &&
     BANK.every((q) => q.pastPaperRef === ORIG_LABEL || q.pastPaperRef === TB_LABEL),
 );
@@ -177,7 +177,7 @@ check("PPT every paper conceptId exists in the ledger", unknownPaper.length === 
 // In-new distinct paper concepts: 300 = 297 true firsts (298 minus PP-GK-10, lost to the S9 swap)
 // + 3 legacy-paired seconds (ENG-13/14, ISL-16, whose first is legacy).
 const firstInNew = Object.entries(paperCounts).filter(([, n]) => n >= 1).map(([c]) => c);
-check("PPT paper concepts covered in new items: 300 distinct", firstInNew.length === 300, `got ${firstInNew.length}`);
+check("PPT paper concepts covered in new items: 406 distinct (Phase C +106)", firstInNew.length === 406, `got ${firstInNew.length}`);
 // S9 swap: PP-GK-10 is textbook fill, not a paper item.
 check(
   "PPT S9 swap: PP-GK-10 has no paper item; PPT-353 is textbook fill tb-gk-largest-hot-desert",
@@ -208,8 +208,8 @@ check("PPT no duplicate EN questions against the other 15 banks (normalized)", c
 // ---------- §6 correctIndex balance + one correct answer ----------
 const dist = [0, 1, 2, 3].map((i) => NEW.filter((q) => q.correctIndex === i).length);
 check(
-  "PPT correctIndex balanced on new items (each index 100..140)",
-  dist.every((n) => n >= 100 && n <= 140),
+  "PPT correctIndex balanced on new items (each index 120..170)",
+  dist.every((n) => n >= 120 && n <= 170),
   `dist=${dist.join("/")}`,
 );
 check(
@@ -221,23 +221,23 @@ check(
 const content = readJson("src/data/content.json");
 const bySubj = Object.fromEntries(content.counts.bySubject);
 check(
-  "PPT content.json counts: total 8000, Past-Paper Topics 500, Reworded 500",
-  content.counts.total === 8000 && bySubj["Past-Paper Topics"] === 500 && bySubj["Past-Paper Topics (Reworded)"] === 500,
+  "PPT content.json counts: total 8212, Past-Paper Topics 606, Reworded 606",
+  content.counts.total === 8212 && bySubj["Past-Paper Topics"] === 606 && bySubj["Past-Paper Topics (Reworded)"] === 606,
 );
 check(
-  "PPT content.json bySubject.pastpapers index holds PPT-001..PPT-500",
-  content.bySubject.pastpapers.length === 500 &&
+  "PPT content.json bySubject.pastpapers index holds PPT-001..PPT-606",
+  content.bySubject.pastpapers.length === 606 &&
     content.bySubject.pastpapers[0] === "PPT-001" &&
-    content.bySubject.pastpapers[499] === "PPT-500",
+    content.bySubject.pastpapers[605] === "PPT-606",
 );
 const man = read("src/lib/bank-manifest.ts");
 const countsBlock = man.slice(man.indexOf("BANK_COUNTS"), man.indexOf("};", man.indexOf("BANK_COUNTS")));
 const counts = {};
 for (const [, k, v] of countsBlock.matchAll(/"([a-z_]+)":\s*(\d+)/g)) counts[k] = Number(v);
 check(
-  "PPT manifest BANK_COUNTS: pastpapers 500, reworded 500, total 8000",
-  counts.pastpapers === 500 && counts.pastpapers_reworded === 500 &&
-    Object.values(counts).reduce((a, b) => a + b, 0) === 8000,
+  "PPT manifest BANK_COUNTS: pastpapers 606, reworded 606, total 8212",
+  counts.pastpapers === 606 && counts.pastpapers_reworded === 606 &&
+    Object.values(counts).reduce((a, b) => a + b, 0) === 8212,
   `pastpapers=${counts.pastpapers}`,
 );
 
@@ -293,9 +293,9 @@ const BANK_B = readJson("src/data/banks/pastpapers_reworded.json");
 const LEGACY_B = JSON.parse(readFileSync("/home/hatch/workspace/pastpapers/pre-merge-pastpapers-reworded.json", "utf8"));
 const NEW_B = BANK_B.slice(20);
 const TB_REWORDED_LABEL = "Same concept as a textbook-topic question, reworded in a different style — not from a past paper";
-check("PPR bank 500 items", BANK_B.length === 500, `got ${BANK_B.length}`);
+check("PPR bank 606 items (Phase C +106)", BANK_B.length === 606, `got ${BANK_B.length}`);
 check(
-  "PPR ID sequence complete PPR-001..PPR-500 in file order",
+  "PPR ID sequence complete PPR-001..PPR-606 in file order",
   BANK_B.every((q, i) => q.id === `PPR-${String(i + 1).padStart(3, "0")}`),
 );
 check(
@@ -349,10 +349,10 @@ for (const q of NEW_B) {
 check("PPR provenance inheritance: provenance/conceptId/sourceKind/syllabusClause/source == twin's", pairBad.length === 0, pairBad.slice(0, 5).join(" | "));
 const paperB = NEW_B.filter((q) => q.provenance === "past-paper-concept");
 const tbB = NEW_B.filter((q) => q.provenance === "textbook-topic");
-check("PPR provenance split paper 329 / textbook 151 (mirrors bank (a))", paperB.length === 329 && tbB.length === 151, `paper=${paperB.length} tb=${tbB.length}`);
+check("PPR provenance split paper 435 / textbook 151 (mirrors bank (a))", paperB.length === 435 && tbB.length === 151, `paper=${paperB.length} tb=${tbB.length}`);
 check(
-  "PPR labels: 349 paper-reworded + 151 textbook-reworded, no other pastPaperRef",
-  BANK_B.filter((q) => q.pastPaperRef === REWORDED_LABEL).length === 349 &&
+  "PPR labels: 455 paper-reworded + 151 textbook-reworded, no other pastPaperRef",
+  BANK_B.filter((q) => q.pastPaperRef === REWORDED_LABEL).length === 455 &&
     BANK_B.filter((q) => q.pastPaperRef === TB_REWORDED_LABEL).length === 151 &&
     BANK_B.every((q) => q.pastPaperRef === REWORDED_LABEL || q.pastPaperRef === TB_REWORDED_LABEL),
 );
@@ -400,16 +400,29 @@ const crossDupB = NEW_B.filter((q) => otherQsB.has(normQ(q.question))).map((q) =
 check("PPR no duplicate EN questions against the other 15 banks (normalized)", crossDupB.length === 0, crossDupB.slice(0, 5).join(" | "));
 const distB = [0, 1, 2, 3].map((i) => NEW_B.filter((q) => q.correctIndex === i).length);
 check(
-  "PPR correctIndex balanced on new items (each index 100..140)",
-  distB.every((n) => n >= 100 && n <= 140),
+  "PPR correctIndex balanced on new items (each index 120..170)",
+  distB.every((n) => n >= 120 && n <= 170),
   `dist=${distB.join("/")}`,
 );
 check(
-  "PPR content.json bySubject.pastpapers_reworded index holds PPR-001..PPR-500",
-  content.bySubject.pastpapers_reworded.length === 500 &&
+  "PPR content.json bySubject.pastpapers_reworded index holds PPR-001..PPR-606",
+  content.bySubject.pastpapers_reworded.length === 606 &&
     content.bySubject.pastpapers_reworded[0] === "PPR-001" &&
-    content.bySubject.pastpapers_reworded[499] === "PPR-500",
+    content.bySubject.pastpapers_reworded[605] === "PPR-606",
 );
+
+
+// ---------- §10 Phase C: 2025-paper concepts (pp25-*) ----------
+const phaseC = BANK.slice(500);
+const phaseCB = BANK_B.slice(500);
+check("Phase C: 106 new PPT items PPT-501..PPT-606, all pp25-* paper-concept",
+  phaseC.length === 106 && phaseC.every((q) => q.conceptId.startsWith("pp25-") && q.provenance === "past-paper-concept" && q.pastPaperRef === ORIG_LABEL));
+check("Phase C: 106 new PPR twins PPR-501..PPR-606, all pp25-* reworded label",
+  phaseCB.length === 106 && phaseCB.every((q) => q.conceptId.startsWith("pp25-") && q.pastPaperRef === REWORDED_LABEL));
+check("Phase C: pp25 conceptIds unique and present in ledger",
+  new Set(phaseC.map((q) => q.conceptId)).size === 106 && phaseC.every((q) => ledgerById[q.conceptId]));
+check("Phase C: twin conceptIds align positionally with PPT",
+  phaseC.every((q, i) => phaseCB[i].conceptId === q.conceptId));
 
 if (failures > 0) {
   console.log(`\n${failures} FAILURES`);

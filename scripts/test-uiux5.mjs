@@ -288,12 +288,12 @@ check("Arch primitives respect useReducedMotion", arch.includes("useReducedMotio
 
 // ---------- counts / deps / SW frozen ----------
 const content = JSON.parse(read("src/data/content.json"));
-check("counts frozen 8000/301/70 in content.json",
-  content.counts.total === 8000 && content.counts.notes === 301 && content.counts.cards === 70);
-check("home counts derive from VISIBLE_COUNTS (no hardcoded 8000)",
+check("counts frozen 8212/301/70 in content.json",
+  content.counts.total === 8212 && content.counts.notes === 301 && content.counts.cards === 70);
+check("home counts derive from VISIBLE_COUNTS (no hardcoded 8212)",
   home.includes("VISIBLE_COUNTS.total") && home.includes("VISIBLE_COUNTS.notes") &&
   home.includes("VISIBLE_COUNTS.cards") && home.includes("VISIBLE_COUNTS.tracks") &&
-  home.includes("VISIBLE_COUNTS.mocks") && !/\b8000\b/.test(home));
+  home.includes("VISIBLE_COUNTS.mocks") && !/\b8212\b/.test(home));
 const pkg = JSON.parse(read("package.json"));
 check("dependencies unchanged (baseline set)",
   JSON.stringify(Object.keys(pkg.dependencies).sort()) === JSON.stringify(

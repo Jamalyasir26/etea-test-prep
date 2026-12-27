@@ -68,12 +68,12 @@ const BY_SUBJECT = Object.fromEntries(BANK_KEYS.map((k) => [k, JSON.parse(fs.rea
 const QUESTIONS = BANK_KEYS.flatMap((k) => BY_SUBJECT[k]);
 
 // --------------------------------- §2 counts unchanged
-check("5G bank total 8000 MCQs", QUESTIONS.length === 8000, `got ${QUESTIONS.length}`);
+check("5G bank total 8212 MCQs", QUESTIONS.length === 8212, `got ${QUESTIONS.length}`);
 const notesTotal = Object.values(NOTES).flat().length;
 check("5G notes total 301", notesTotal === 301, `got ${notesTotal}`);
 check(
-  "5G VISIBLE_COUNTS 8000/301/70, 12 tracks / 26 mocks",
-  VISIBLE_COUNTS.total === 8000 &&
+  "5G VISIBLE_COUNTS 8212/301/70, 12 tracks / 26 mocks",
+  VISIBLE_COUNTS.total === 8212 &&
     VISIBLE_COUNTS.notes === 301 &&
     VISIBLE_COUNTS.cards === 70 &&
     VISIBLE_COUNTS.tracks === 12 &&
@@ -81,8 +81,8 @@ check(
   JSON.stringify(VISIBLE_COUNTS),
 );
 check("5G drawing bank 500 items (50 + 450 Phase 1)", BY_SUBJECT.drawing.length === 500, `got ${BY_SUBJECT.drawing.length}`);
-check("5G pastpapers bank 500 items (20 legacy + 480 Phase A)", BY_SUBJECT.pastpapers.length === 500, `got ${BY_SUBJECT.pastpapers.length}`);
-check("5G pastpapers_reworded bank 500 items (20 legacy + 480 Phase B)", BY_SUBJECT.pastpapers_reworded.length === 500, `got ${BY_SUBJECT.pastpapers_reworded.length}`);
+check("5G pastpapers bank 606 items (20 legacy + 480 Phase A + 106 Phase C)", BY_SUBJECT.pastpapers.length === 606, `got ${BY_SUBJECT.pastpapers.length}`);
+check("5G pastpapers_reworded bank 606 items (20 legacy + 480 Phase B + 106 Phase C)", BY_SUBJECT.pastpapers_reworded.length === 606, `got ${BY_SUBJECT.pastpapers_reworded.length}`);
 check("5G Drawing/PE notes still 29 (24 + 5 Phase 4)", NOTES["Drawing/PE"].length === 29, `got ${NOTES["Drawing/PE"].length}`);
 
 // --------------------------------- §3 MCQ field completeness (all-or-none per language)
@@ -115,7 +115,7 @@ function tripleComplete(q, lang) {
     te.trim().length > 0;
   return { allPresent, nonePresent, valid };
 }
-for (const [bankKey, label, expected] of [["drawing", "drawing", 500], ["pastpapers", "pastpapers", 500], ["pastpapers_reworded", "pastpapers_reworded", 500]]) {
+for (const [bankKey, label, expected] of [["drawing", "drawing", 500], ["pastpapers", "pastpapers", 606], ["pastpapers_reworded", "pastpapers_reworded", 606]]) {
   let badShape = [];
   let badKeys = [];
   let urSet = [];
@@ -546,7 +546,7 @@ for (const [bankKey, label] of [["drawing", "Drawing"], ["pastpapers", "Past Pap
 }
 check("5G quran-examples.json untouched: no translation keys", !/_ur|_roman/.test(read("src/data/quran-examples.json")));
 const contentJson = readJson("src/data/content.json");
-check("5G content.json counts unchanged", contentJson.counts.total === 8000 && contentJson.counts.notes === 301 && contentJson.counts.cards === 70);
+check("5G content.json counts unchanged", contentJson.counts.total === 8212 && contentJson.counts.notes === 301 && contentJson.counts.cards === 70);
 
 // --------------------------------- §10 past-paper disclosure labels (FINAL)
 // The disclosure lives in `pastPaperRef`, rendered by the existing
@@ -561,15 +561,15 @@ const REWORDED_LABEL = "Same concept as a past-paper question, reworded in a dif
 const TB_REWORDED_LABEL = "Same concept as a textbook-topic question, reworded in a different style — not from a past paper";
 const TB_LABEL = "Original practice question based on textbook topics — not from a past paper";
 check(
-  "5G pastPaperRef: pastpapers items carry exactly one of the two (a) labels (349 original + 151 textbook)",
+  "5G pastPaperRef: pastpapers items carry exactly one of the two (a) labels (455 original + 151 textbook)",
   BY_SUBJECT.pastpapers.every((q) => q.pastPaperRef === ORIG_LABEL || q.pastPaperRef === TB_LABEL) &&
-    BY_SUBJECT.pastpapers.filter((q) => q.pastPaperRef === ORIG_LABEL).length === 349 &&
+    BY_SUBJECT.pastpapers.filter((q) => q.pastPaperRef === ORIG_LABEL).length === 455 &&
     BY_SUBJECT.pastpapers.filter((q) => q.pastPaperRef === TB_LABEL).length === 151,
 );
 check(
-  "5G pastPaperRef: reworded items carry exactly one of the two reworded labels (349 paper + 151 textbook)",
+  "5G pastPaperRef: reworded items carry exactly one of the two reworded labels (455 paper + 151 textbook)",
   BY_SUBJECT.pastpapers_reworded.every((q) => q.pastPaperRef === REWORDED_LABEL || q.pastPaperRef === TB_REWORDED_LABEL) &&
-    BY_SUBJECT.pastpapers_reworded.filter((q) => q.pastPaperRef === REWORDED_LABEL).length === 349 &&
+    BY_SUBJECT.pastpapers_reworded.filter((q) => q.pastPaperRef === REWORDED_LABEL).length === 455 &&
     BY_SUBJECT.pastpapers_reworded.filter((q) => q.pastPaperRef === TB_REWORDED_LABEL).length === 151,
 );
 check(
@@ -600,7 +600,7 @@ check(
 );
 // Whole-bank final completeness, independent of the per-bank loops above.
 check(
-  "5G FINAL: all 8000 questions carry complete translation triples in both languages",
+  "5G FINAL: all 8212 questions carry complete translation triples in both languages",
   QUESTIONS.every((q) => tripleComplete(q, "ur").valid && tripleComplete(q, "roman").valid),
   `untranslated=${QUESTIONS.filter((q) => !(tripleComplete(q, "ur").valid && tripleComplete(q, "roman").valid)).map((q) => q.id).slice(0, 5).join(",")}`,
 );

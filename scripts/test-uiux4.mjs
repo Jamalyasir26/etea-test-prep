@@ -212,8 +212,8 @@ check(
     })),
 );
 check(
-  "counts frozen: 8000 MCQs / 301 notes / 70 flashcards",
-  content.counts.total === 8000 && content.counts.notes === 301 && content.counts.cards === 70 &&
+  "counts frozen: 8212 MCQs / 301 notes / 70 flashcards",
+  content.counts.total === 8212 && content.counts.notes === 301 && content.counts.cards === 70 &&
     Object.values(notes).flat().length === 301 && core.flashcards.length === 70,
 );
 const dataTs = read("src/lib/data.ts");
