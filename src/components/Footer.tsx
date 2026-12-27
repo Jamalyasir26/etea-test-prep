@@ -1,28 +1,30 @@
-// Site footer — client component so the disclaimer paragraphs follow
-// the site language (Localization Pass 1). The text is UI chrome
-// (translated via i18n.tsx); the footer renders identically on server
-// and first client render (English default), then follows the stored
-// language after mount — the same pattern as every other client page.
-//
-// UI/UX Program 4 (DESIGN.md §3.1): gradient hairline + caption type.
-// The .container geometry and the three text keys are unchanged; the
-// hairline is decorative (aria-hidden) and its gradient direction is
-// not semantic, so it does not flip in RTL.
+// Site footer — UI/UX5 v2: one quiet line (arch mark + wordmark)
+// plus a disclosure holding the three honesty paragraphs
+// (footerP1/P2/P3) verbatim. The wording is never shortened or
+// deleted; it moves behind the disclosure only.
 "use client";
 
 import { useLang } from "@/lib/i18n";
+import { ArchMark } from "./Arch";
 
 export default function Footer() {
   const { t } = useLang();
   return (
-    <footer className="container tw:text-sm tw:text-muted-foreground">
-      <div
-        aria-hidden="true"
-        className="tw:mb-4 tw:h-px tw:bg-[linear-gradient(90deg,transparent,var(--p4-violet-600),var(--teal),transparent)]"
-      />
-      <p>{t("footerP1")}</p>
-      <p>{t("footerP2")}</p>
-      <p>{t("footerP3")}</p>
+    <footer className="tw:mx-auto tw:w-full tw:max-w-[1080px] tw:px-5 tw:pb-6 tw:md:px-10">
+      <div className="tw:flex tw:min-h-11 tw:items-center tw:gap-2 tw:border-t tw:border-[var(--line2)] tw:pt-4">
+        <ArchMark size={17} className="tw:flex-none tw:text-[var(--muted)]" />
+        <span dir="ltr" className="tw:text-[13px] tw:font-semibold tw:text-[var(--muted)]">
+          ETEA Prep
+        </span>
+      </div>
+      <details className="arch-disclosure">
+        <summary>{t("footerAbout")}</summary>
+        <div className="tw:text-[13px] tw:leading-[18px] tw:text-[var(--muted)]">
+          <p>{t("footerP1")}</p>
+          <p>{t("footerP2")}</p>
+          <p>{t("footerP3")}</p>
+        </div>
+      </details>
     </footer>
   );
 }

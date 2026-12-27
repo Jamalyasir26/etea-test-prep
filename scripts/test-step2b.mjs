@@ -693,7 +693,9 @@ check("analysis: last export/import dates in the data panel", analysis.includes(
 check("analysis: drill links use bank keys (no raw-label links left)", analysis.includes("drillHref(") && !analysis.includes("encodeURIComponent(s)") && !analysis.includes("encodeURIComponent(w.subject)"));
 
 const library = read("src/app/library/page.tsx");
-check("library: Search all subjects option", library.includes('t("searchAllSubjects")') && library.includes('value={ALL_SUBJECTS}'));
+// UI/UX5 — DELIBERATE: subject <select> became arch-chip group;
+// "Search all subjects" is the ALL_SUBJECTS chip (aria-pressed).
+check("library: Search all subjects chip", library.includes('t("searchAllSubjects")') && library.includes("aria-pressed={subject === ALL_SUBJECTS}") && library.includes("onClick={() => setSubject(ALL_SUBJECTS)}"));
 check("library: matching count line", library.includes('tf("libraryMatchCount"') && library.includes('tf("libraryMatchCountQuery"'));
 // Stage 5A — the label is now driven by resolveNoteView's item-level
 // `translated` flag (flat _ur/_roman fields) instead of the Pass-1

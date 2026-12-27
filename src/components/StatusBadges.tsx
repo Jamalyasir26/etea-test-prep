@@ -1,4 +1,4 @@
-// Step 2a — semantic status badges. Every badge shows TEXT + an icon,
+// UI/UX5 v2 — semantic status badges, one quiet system. Every badge shows TEXT + an icon,
 // with the full explanation as its title tooltip AND its aria-label, so
 // meaning never depends on hue alone. Tones come from the semantic
 // token system in globals.css (.sbadge-*); distinct meanings never

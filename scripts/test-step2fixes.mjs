@@ -335,7 +335,9 @@ check(
   flashPage.includes("formatFsrsInterval(new Date(cardState.dueAt).getTime() - Date.now(), lang)} · ${formatLocalDueDate(cardState.dueAt, lang)}"),
 );
 check("flash: review-state line still shows the local date", flashPage.includes(": formatLocalDueDate(cardState.dueAt, lang)"));
-check("flash: grade buttons keep their relative intervals", flashPage.includes('intervalLabel("again")') && flashPage.includes('intervalLabel("easy")'));
+// UI/UX5 — DELIBERATE: grade bar maps all four grades; each button
+// shows intervalLabel(g) and its aria-label carries the same label.
+check("flash: grade buttons keep their relative intervals", flashPage.includes('(["again", "hard", "good", "easy"] as FlashGrade[]).map((g)') && flashPage.includes("{intervalLabel(g)}") && flashPage.includes("gradeButtonLabel(g, intervalLabel(g), lang)"));
 
 const i18n = read("src/lib/i18n.tsx");
 const keyBlock = i18n.slice(i18n.indexOf("flashGradedNextReview"), i18n.indexOf("flashGradedNextReview") + 400);
@@ -344,9 +346,12 @@ check("i18n: flashGradedNextReview has {date} + {interval} slots", keyBlock.incl
 check("i18n: flashGradedNextReview ur text present", /اگلی دہرائی/.test(keyBlock)); // U1 glossary: FSRS review = دہرائی (was: اگلا جائزہ)
 
 const analysis = read("src/app/analysis/page.tsx");
-const explicitSpaces = (analysis.match(/<\/span>\{" "\}\{tf\("weakOver"/g) ?? []).length;
+// UI/UX5 — DELIBERATE: weak/provisional lines are MasteryBar rows;
+// the weakOver line now leads its paragraph and the explicit {" "}
+// follows it before the drill/provisional text (same spacing intent).
+const explicitSpaces = (analysis.match(/\{tf\("weakOver", \{ total: [wp]\.total \}\)\}\{" "\}/g) ?? []).length;
 const bareSpaces = (analysis.match(/<\/span> \{tf\("weakOver"/g) ?? []).length;
-check("analysis: both weak-area lines use an explicit space", explicitSpaces === 2, `got ${explicitSpaces}`);
+check("analysis: both weak-area lines use an explicit space", explicitSpaces === 1 && analysis.includes('{tf("weakOver", { total: p.total })} {t("provisionalSmallSample")}{" "}'), `got ${explicitSpaces}`);
 check("analysis: no bare-space weakOver line remains", bareSpaces === 0, `got ${bareSpaces}`);
 check("analysis: provisional threshold untouched (total < 5)", analysis.includes("v.total < 5"));
 check("analysis: provisional section still keyed to 1–4 questions", analysis.includes("provisionalHeading") && analysis.includes("run10Drill"));

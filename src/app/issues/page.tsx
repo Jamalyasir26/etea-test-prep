@@ -23,6 +23,7 @@ import {
 } from "@/lib/telemetry";
 import { lri, useLang } from "@/lib/i18n";
 import { formatStoredDate } from "@/lib/format";
+import { Eyebrow } from "@/components/Arch";
 
 // Localization Pass 1 — stored issue-reason values are stable English
 // keys; only their DISPLAY labels are translated (via i18n.tsx). Same
@@ -96,15 +97,13 @@ export default function IssuesPage() {
 
   return (
     <div>
-      <h1>{t("issuesTitle")}</h1>
-      <p className="muted">{t("issuesIntro")}</p>
-      {/* UI/UX4 3.9 — filter/export bar card (opaque, no blur). */}
-      <div
-        className="card p4-card-static"
-        style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}
-      >
+      <Eyebrow>{t("issues")}</Eyebrow>
+      <h1 className="arch-display tw:mt-1">{t("issuesTitle")}</h1>
+      <p className="muted tw:mt-2">{t("issuesIntro")}</p>
+      {/* UI/UX5 v2 — quiet filter/export form in an arch card. */}
+      <div className="arch-card-static tw:my-3 tw:flex tw:flex-wrap tw:items-center tw:gap-2">
         <select
-          className="tw:min-h-11 tw:rounded-[14px]"
+          className="tw:min-h-11 tw:rounded-xl"
           aria-label={t("filterReasonAria")}
           value={reasonFilter}
           onChange={(e) => setReasonFilter(e.target.value as IssueReason | "all" | "__none")}
@@ -119,7 +118,7 @@ export default function IssuesPage() {
         </select>
         <input
           type="text"
-          className="tw:min-h-11 tw:rounded-[14px]"
+          className="tw:min-h-11 tw:rounded-xl"
           aria-label={t("filterPlaceholder")}
           placeholder={t("filterPlaceholder")}
           value={subjectFilter}
@@ -128,14 +127,14 @@ export default function IssuesPage() {
           // viewport instead of pushing the buttons off-screen.
           style={{ flex: 1, minWidth: 0 }}
         />
-        <button className="secondary" onClick={exportJson} disabled={filtered.length === 0}>
+        <button className="arch-btn-quiet" onClick={exportJson} disabled={filtered.length === 0}>
           {t("exportJsonLabel")}
         </button>
-        <button className="secondary" onClick={exportCsv} disabled={filtered.length === 0}>
+        <button className="arch-btn-quiet" onClick={exportCsv} disabled={filtered.length === 0}>
           {t("exportCsvLabel")}
         </button>
         <button
-          className="secondary"
+          className="arch-btn-quiet"
           disabled={issues.length === 0}
           onClick={() => {
             if (window.confirm(tf("deleteAllConfirm", { n: issues.length }))) {
@@ -154,7 +153,7 @@ export default function IssuesPage() {
         </p>
       )}
       {filtered.length === 0 ? (
-        <div className="p4-empty">
+        <div className="arch-empty tw:my-3">
           <p>{issues.length === 0 ? t("noReports") : t("noReportsMatch")}</p>
         </div>
       ) : (
@@ -163,7 +162,7 @@ export default function IssuesPage() {
               horizontal scroll region; the caption tells narrow-screen
               readers the table scrolls. */}
           <p className="muted">{t("tableScrollHint")}</p>
-          <div className="p4-table-wrap">
+          <div className="arch-card-static tw:my-3 tw:p-3">
           <div className="table-scroll" role="region" aria-label={t("issuesTableAria")} tabIndex={0}>
           <table>
           <thead>
@@ -179,7 +178,7 @@ export default function IssuesPage() {
           </thead>
           <tbody>
             {filtered.map((i) => (
-              <tr key={i.id} className="tw:transition-colors tw:hover:bg-[color-mix(in_srgb,var(--p4-violet-600)_8%,var(--card))]">
+              <tr key={i.id} className="tw:transition-colors tw:hover:bg-[var(--surface2)] tw:motion-reduce:transition-none">
                 <td dir="auto">{formatStoredDate(i.date, lang)}</td>
                 <td>
                   <code dir="ltr">{i.qid}</code>
@@ -196,7 +195,7 @@ export default function IssuesPage() {
                 <td dir="auto">{i.source ?? "—"}</td>
                 <td>
                   <button
-                    className="secondary"
+                    className="arch-btn-quiet"
                     onClick={() => {
                       if (window.confirm(tf("deleteConfirm", { qid: lri(i.qid) }))) {
                         deleteIssue(i.id);
@@ -220,11 +219,11 @@ export default function IssuesPage() {
           device only, never sent anywhere. Hydration failures (#418 /
           #425) can only be observed in a real browser, so this list is
           where they surface, with the route attached. */}
-      <div className="card p4-card-static">
-      <h2 className="p4-h2" style={{ marginTop: 0 }}>{t("telemetryHeading")}</h2>
+      <div className="arch-card-static tw:my-3">
+      <h2 className="arch-heading">{t("telemetryHeading")}</h2>
       <p className="muted">{t("telemetryIntro")}</p>
       <button
-        className="secondary"
+        className="arch-btn-quiet"
         disabled={telemetry.length === 0}
         onClick={() => {
           if (window.confirm(tf("clearTelemetryConfirm", { n: telemetry.length }))) {
@@ -237,14 +236,13 @@ export default function IssuesPage() {
         {t("clearTelemetry")}
       </button>
       {telemetry.length === 0 ? (
-        <div className="p4-empty">
+        <div className="arch-empty tw:my-3">
           <p>{t("noTelemetry")}</p>
         </div>
       ) : (
         <>
           {/* Step 2a (P1.1) — same scroll-region pattern as the issues table. */}
           <p className="muted">{t("tableScrollHint")}</p>
-          <div className="p4-table-wrap">
           <div className="table-scroll" role="region" aria-label={t("telemetryTableAria")} tabIndex={0}>
           <table>
           <thead>
@@ -257,7 +255,7 @@ export default function IssuesPage() {
           </thead>
           <tbody>
             {telemetry.map((t, i) => (
-              <tr key={`${t.at}-${i}`} className="tw:transition-colors tw:hover:bg-[color-mix(in_srgb,var(--p4-violet-600)_8%,var(--card))]">
+              <tr key={`${t.at}-${i}`} className="tw:transition-colors tw:hover:bg-[var(--surface2)] tw:motion-reduce:transition-none">
                 <td dir="ltr">{t.at.replace("T", " ").slice(0, 19)}</td>
                 <td>
                   <code dir="ltr">{t.route}</code>
@@ -270,7 +268,6 @@ export default function IssuesPage() {
             ))}
           </tbody>
         </table>
-          </div>
           </div>
         </>
       )}

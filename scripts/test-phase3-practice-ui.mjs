@@ -42,7 +42,9 @@ check("imports loadAttempts from @/lib/tracking", src.includes("loadAttempts") &
 // ---- §2 mode selector + ?mode= parsing ----
 // UI/UX4 §3.4 — DELIBERATE: mode <select> became segmented chips
 // (aria-pressed buttons in a labelled group, teal selected semantics).
-check("mode chip group carries aria-label practiceModeLabel", src.includes('role="group" aria-label={t("practiceModeLabel")}'));
+// UI/UX5 — DELIBERATE: group attrs are multi-line now; same
+// role + aria-label semantics on the chip group.
+check("mode chip group carries aria-label practiceModeLabel", /role="group"\s+aria-label=\{t\("practiceModeLabel"\)\}/.test(src));
 check("mode chips are aria-pressed buttons wired to setMode",
   src.includes("aria-pressed={mode === value}") && src.includes("onClick={() => setMode(value)}") &&
   src.includes("className={chipClass(mode === value)}"));

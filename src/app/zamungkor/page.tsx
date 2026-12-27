@@ -11,6 +11,7 @@ import { VISIBLE_MOCKS, mockLabels, mockLabelsSync, resolveMockView, type MockLa
 import { lri, useLang } from "@/lib/i18n";
 import { loadReviews, type ReviewRecord } from "@/lib/tracking";
 import { StatusBadge } from "@/components/StatusBadges";
+import { Eyebrow } from "@/components/Arch";
 
 const ZAMUNGKOR_SYLLABUS_URL =
   "https://etea.online/advertisement/course_content/891_7f36d7dbbeb4261f575eea5659ff5f4f.png";
@@ -62,128 +63,141 @@ export default function ZamungkorSection() {
     const trusted = labels.trusted;
     const view = resolveMockView(m, lang);
     return (
-      <div className="card p4-card" key={m.id}>
-        <h3 className="p4-h3">
-          <span dir="auto">{view.title}</span>{" "}
-          {view.translated && (
-            <span
-              dir="ltr"
-              className="badge grey"
-              title={t("autoTranslatedBadgeAria")}
-              aria-label={t("autoTranslatedBadgeAria")}
-            >
-              [Auto-Translated]
-            </span>
-          )}{" "}
-          <span dir="ltr" className="badge teal p4-num">
-            {tf("questionsShort", { n: m.total })}
-          </span>{" "}
-          <span dir="ltr" className="badge grey p4-num">
-            {tf("minsLabel", { mins: m.minutes })}
-          </span>
-        </h3>
-        <p>
-          {labels.coverage === "proxy" ? (
-            <StatusBadge label={t("mockLabelProxy")} detail={t("mockLabelProxyDetail")} tone="proxy" />
-          ) : labels.coverage === "full" ? (
-            <StatusBadge
-              label={t("mockLabelFull")}
-              detail={tf("mockLabelFullDetail", { total: m.total })}
-              tone="reviewed"
-            />
-          ) : (
-            <StatusBadge
-              label={t("mockLabelPartial")}
-              detail={tf("mockLabelPartialDetail", { n: labels.available, total: m.total })}
-              tone="partial"
-            />
-          )}
-          {trusted > 0 && trusted < m.total && (
-            <StatusBadge
-              label={t("mockLabelReviewedSubset")}
-              detail={tf("mockLabelReviewedSubsetDetail", { n: trusted, total: m.total })}
-              tone="partial"
-            />
-          )}
-        </p>
-        <p className="muted">
-          <span dir="auto">{view.note}</span>
-        </p>
-        <p className="muted p4-num">
-          {trusted > 0 ? (
-            <>
-              {tf("ofCount", { a: lri(String(trusted)), b: lri(String(m.total)) })}{" "}
-              {t("trustedAvailableRest")}
-            </>
-          ) : (
-            t("noReviewedYet")
-          )}
-        </p>
-        <Link className="p4-btn-primary tw:active:scale-[.99]" href={`/mock/${m.id}`}>
-          {t("startMock")}
-        </Link>
-      </div>
+      <li key={m.id} className="tw:border-b tw:border-[var(--line2)] tw:py-5">
+        <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-3">
+          <div className="tw:min-w-[220px] tw:flex-1">
+            <h3 className="arch-heading tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+              <span dir="auto">{view.title}</span>
+              {view.translated && (
+                <span
+                  dir="ltr"
+                  className="badge grey"
+                  title={t("autoTranslatedBadgeAria")}
+                  aria-label={t("autoTranslatedBadgeAria")}
+                >
+                  [Auto-Translated]
+                </span>
+              )}
+            </h3>
+            {/* Composition meta as quiet tabular text, not badges. */}
+            <p dir="ltr" className="muted arch-num tw:mt-1">
+              {tf("questionsShort", { n: m.total })} · {tf("minsLabel", { mins: m.minutes })}
+            </p>
+            {/* At most two quiet status badges: coverage + reviewed
+                subset. Wording/tones unchanged. */}
+            <p className="tw:mt-2 tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+              {labels.coverage === "proxy" ? (
+                <StatusBadge label={t("mockLabelProxy")} detail={t("mockLabelProxyDetail")} tone="proxy" />
+              ) : labels.coverage === "full" ? (
+                <StatusBadge
+                  label={t("mockLabelFull")}
+                  detail={tf("mockLabelFullDetail", { total: m.total })}
+                  tone="reviewed"
+                />
+              ) : (
+                <StatusBadge
+                  label={t("mockLabelPartial")}
+                  detail={tf("mockLabelPartialDetail", { n: labels.available, total: m.total })}
+                  tone="partial"
+                />
+              )}
+              {trusted > 0 && trusted < m.total && (
+                <StatusBadge
+                  label={t("mockLabelReviewedSubset")}
+                  detail={tf("mockLabelReviewedSubsetDetail", { n: trusted, total: m.total })}
+                  tone="partial"
+                />
+              )}
+            </p>
+            <p className="muted tw:mt-2">
+              <span dir="auto">{view.note}</span>
+            </p>
+            <p className="muted arch-num tw:mt-1">
+              {trusted > 0 ? (
+                <>
+                  {tf("ofCount", { a: lri(String(trusted)), b: lri(String(m.total)) })}{" "}
+                  {t("trustedAvailableRest")}
+                </>
+              ) : (
+                t("noReviewedYet")
+              )}
+            </p>
+          </div>
+          <Link className="arch-btn-primary" href={`/mock/${m.id}`}>
+            {t("startMock")}
+          </Link>
+        </div>
+      </li>
     );
   }
 
   return (
     <div>
-      {/* UI/UX Program 4 hero-lite (DESIGN.md §3.5): existing keys
-          only, no new claims; the 891 pill is the Project 891
-          identifier already carried by zamSectionCurrentBadge. */}
-      <div className="p4-hero tw:mb-6">
-        <div aria-hidden="true" className="p4-hero-orb p4-hero-orb-violet" />
-        <div aria-hidden="true" className="p4-hero-orb p4-hero-orb-teal" />
-        <p className="tw:m-0 tw:mb-3">
-          <span dir="ltr" className="p4-chip p4-num">
-            891
-          </span>
-        </p>
-        <h1 className="p4-h1 tw:m-0">{t("zamSectionTitle")}</h1>
-        <p className="tw:mb-0 tw:text-[var(--p4-on-gradient-2)]">{t("zamSectionIntro")}</p>
+      {/* UI/UX5 v2 — eyebrow + title head (891 chip is the Project
+          891 identifier already carried by zamSectionCurrentBadge),
+          current section first, mock list rows. */}
+      <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-3">
+        <Eyebrow>{t("zamungkor")}</Eyebrow>
+        <span dir="ltr" className="arch-chip arch-chip-selected arch-num">
+          891
+        </span>
       </div>
+      <h1 className="arch-display tw:mt-1">{t("zamSectionTitle")}</h1>
+      <p className="muted tw:mt-2">{t("zamSectionIntro")}</p>
 
       <section>
-        <h2 className="p4-h2">
-          {t("zamSectionCurrentHeading")}{" "}
-          <span dir="ltr" className="badge teal">
+        <h2 className="arch-title tw:mt-10 tw:flex tw:flex-wrap tw:items-center tw:gap-3">
+          {t("zamSectionCurrentHeading")}
+          <span dir="ltr" className="arch-chip arch-chip-selected">
             {t("zamSectionCurrentBadge")}
           </span>
         </h2>
-        <p className="muted">{t("zamSectionCurrentNote")}</p>
-        {current.map((m) => mockCard(m))}
+        {/* Official-syllabus wording verbatim in a disclosure that
+            starts OPEN: the "duration/format are the owner's
+            decision, NOT stated by ETEA" caveat must stay visible,
+            never buried behind a tap. The syllabus link lives here
+            with the wording it supports. */}
+        <details open className="arch-disclosure tw:mt-3">
+          <summary>{t("zamSectionSyllabusLink")}</summary>
+          <p className="muted">{t("zamSectionCurrentNote")}</p>
+          <p>
+            <a
+              className="tw:inline-flex tw:min-h-11 tw:items-center"
+              href={ZAMUNGKOR_SYLLABUS_URL}
+              target="_blank"
+              rel="noreferrer"
+            >
+              {t("zamSectionSyllabusLink")}
+            </a>
+          </p>
+        </details>
+        <ul className="arch-list">{current.map((m) => mockCard(m))}</ul>
       </section>
 
       <section>
-        <h2 className="p4-h2">
-          {t("zamSectionPreviousHeading")}{" "}
-          <span dir="ltr" className="badge grey">
+        <h2 className="arch-title tw:mt-10 tw:flex tw:flex-wrap tw:items-center tw:gap-3">
+          {t("zamSectionPreviousHeading")}
+          <span dir="ltr" className="arch-chip">
             {t("zamSectionPreviousBadge")}
           </span>
         </h2>
-        <p className="muted">{t("zamSectionPreviousNote")}</p>
-        {previous.map((m) => mockCard(m))}
+        {/* Superseded-pattern provenance verbatim behind a disclosure
+            (the proxy badge above stays visible). */}
+        <details className="arch-disclosure tw:mt-3">
+          <summary>{t("zamSectionPreviousBadge")}</summary>
+          <p className="muted">{t("zamSectionPreviousNote")}</p>
+        </details>
+        <ul className="arch-list">{previous.map((m) => mockCard(m))}</ul>
       </section>
 
-      <p className="tw:flex tw:flex-wrap tw:items-center tw:gap-x-2">
-        <a
-          className="tw:inline-flex tw:min-h-11 tw:items-center tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none"
-          href={ZAMUNGKOR_SYLLABUS_URL}
-          target="_blank"
-          rel="noreferrer"
-        >
-          {t("zamSectionSyllabusLink")}
-        </a>
-        {" · "}
-        <Link className="tw:inline-flex tw:min-h-11 tw:items-center tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" href="/vacancies#ledger">
+      <p className="tw:mt-6 tw:flex tw:flex-wrap tw:items-center tw:gap-x-5">
+        <Link className="tw:inline-flex tw:min-h-11 tw:items-center" href="/vacancies#ledger">
           {t("zamSectionViewLedger")}
         </Link>
-        {" · "}
-        <Link className="tw:inline-flex tw:min-h-11 tw:items-center tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" href="/tracks/zamungkor">
+        <Link className="tw:inline-flex tw:min-h-11 tw:items-center" href="/tracks/zamungkor">
           {t("tracks")}
         </Link>
-        {" · "}
-        <Link className="tw:inline-flex tw:min-h-11 tw:items-center tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" href="/mock">
+        <Link className="tw:inline-flex tw:min-h-11 tw:items-center" href="/mock">
           {t("mocks")}
         </Link>
       </p>

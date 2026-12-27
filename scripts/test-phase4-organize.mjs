@@ -224,12 +224,13 @@ check(
 // The /mock list observation was a stale v2 cache: sw.js bytes never
 // changed in Phase 2/3 and CACHE_VERSION stayed v2, so old caches
 // survived activation. Phase 4 bumped v2 -> v3; UI/UX4 §7 (content
-// split, shell changed) bumped v3 -> v4. Pinned exactly so a future
-// deploy must consciously bump again instead of silently reusing v4.
+// split, shell changed) bumped v3 -> v4; UI/UX5 v2 (Arch shell)
+// bumped v4 -> v5. Pinned exactly so a future deploy must
+// consciously bump again instead of silently reusing v5.
 const sw = fs.readFileSync(join(ROOT, "public/sw.js"), "utf8");
 check(
-  "SW CACHE_VERSION is etea-prep-v4 (UI/UX4 bump evicts stale v3 caches)",
-  sw.includes('const CACHE_VERSION = "etea-prep-v4";'),
+  "SW CACHE_VERSION is etea-prep-v5 (UI/UX5 bump evicts stale v4 caches)",
+  sw.includes('const CACHE_VERSION = "etea-prep-v5";'),
 );
 
 if (failures > 0) {

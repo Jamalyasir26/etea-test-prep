@@ -17,8 +17,11 @@
 "use client";
 
 import { Suspense, useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { useSearchParams } from "next/navigation";
 import { motion, useReducedMotion } from "motion/react";
+import { ArrowLeft, Check, Layers } from "lucide-react";
+import { ArchGauge, ArchMark, Eyebrow, ListRow, StreakChain, type StreakDay } from "@/components/Arch";
 import {
   FLASHCARDS,
   flashcardCategoryLabel,
@@ -30,6 +33,9 @@ import { Reveal } from "@/components/motion";
 import {
   advanceReviewQueue,
   buildReviewQueue,
+  computeStats,
+  dayKey,
+  loadAttempts,
   download,
   exportProgress,
   flashcardId,
@@ -104,6 +110,12 @@ function FlashcardsInner() {
   // Rendered as a local calendar date + the relative interval, and
   // cleared by startSession so it never describes a previous session.
   const [lastGraded, setLastGraded] = useState<{ dueAt: string; intervalMs: number } | null>(null);
+  // UI/UX5 presentation only: per-card Urdu override (front_ur/back_ur),
+  // grade colour-wash, and a streak snapshot for the session chrome.
+  // None of these read or write scheduling state.
+  const [showUrdu, setShowUrdu] = useState(false);
+  const [wash, setWash] = useState<{ grade: FlashGrade; n: number } | null>(null);
+  const [streak, setStreak] = useState<{ days: StreakDay[]; count: number } | null>(null);
 
   const cards: CardWithId[] = useMemo(
     () => FLASHCARDS.map((c) => ({ ...c, id: flashcardId(c.front, c.back) })),
@@ -145,6 +157,21 @@ function FlashcardsInner() {
       const { state: migrated, info } = runFlashMigration(FLASHCARDS);
       if (cancelled) return;
       setMigration(info);
+      // UI/UX5: streak chain from real attempt days (Mon-Sun of this
+      // week, local days via dayKey) + the existing streak count.
+      const attempts = loadAttempts();
+      const studied = new Set(attempts.map((a) => dayKey(a.date)));
+      const monday = new Date();
+      monday.setDate(monday.getDate() - ((monday.getDay() + 6) % 7));
+      const todayKey = dayKey(new Date().toISOString());
+      setStreak({
+        count: computeStats(attempts).streakDays,
+        days: Array.from({ length: 7 }, (_, i) => {
+          const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
+          const k = dayKey(d.toISOString());
+          return k === todayKey ? "today" : studied.has(k) ? "done" : "upcoming";
+        }) as StreakDay[],
+      });
       setState(migrated);
       setLoaded(true);
       startSession(category, false, migrated);
@@ -219,6 +246,16 @@ function FlashcardsInner() {
     }
   }
 
+  useEffect(() => {
+    setShowUrdu(false);
+  }, [card?.id]);
+
+  // UI/UX5: grading colour wash, then the untouched grade() below.
+  function gradeWithWash(g: FlashGrade) {
+    setWash((w) => ({ grade: g, n: (w?.n ?? 0) + 1 }));
+    grade(g);
+  }
+
   // UI/UX Program 4 (DESIGN.md §3.6/§6.2): keys 1-4 grade the
   // flipped card (Again/Hard/Good/Easy, same order as the buttons).
   // Ignored while typing in any input/textarea/select or editable
@@ -242,109 +279,158 @@ function FlashcardsInner() {
       }
       const grades: FlashGrade[] = ["again", "hard", "good", "easy"];
       const g = grades[Number(e.key) - 1];
-      if (g) grade(g);
+      if (g) gradeWithWash(g);
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  // UI/UX4: subtle gradient border when flipped (state cue beyond
-  // rotation; DESIGN.md §2.4 gradient-border recipe). The legacy
-  // .flashcard min-height (180px) + shared grid cell keep the card
-  // height stable across the flip — no layout shift.
-  const cardStyle = flipped
-    ? {
-        textAlign: "start" as const,
-        border: "1px solid transparent",
-        background:
-          "linear-gradient(var(--card), var(--card)) padding-box, var(--p4-gradient-cta) border-box",
-      }
-    : { textAlign: "start" as const };
+  // UI/UX5: flipped state cue is a teal border (no gradient). The
+  // legacy .flashcard + shared grid cell keep height stable across
+  // the flip — no layout shift.
+  const cardStyle = {
+    textAlign: "start" as const,
+    minHeight: 300,
+    padding: "28px 24px",
+    ...(flipped ? { borderColor: "var(--teal)" } : {}),
+  };
+  const hasUrdu = Boolean(card?.front_ur?.trim() && card?.back_ur?.trim());
+  const frontText = showUrdu && card?.front_ur ? card.front_ur : (cardView?.front ?? card?.front ?? "");
+  const backText = showUrdu && card?.back_ur ? card.back_ur : (cardView?.back ?? card?.back ?? "");
+  const sessionProgress = done ? 1 : queue.length ? pos / queue.length : 0;
+  // Deck rows: due-now count per category, derived read-only from the
+  // loaded FSRS state (new cards count as waiting, like the queue).
+  const dueByCategory = (cat: string) =>
+    cards.filter(
+      (c) =>
+        (cat === "All" || c.category === cat) &&
+        (!state[c.id] || new Date(state[c.id].dueAt).getTime() <= Date.now()),
+    ).length;
 
   return (
-    <div>
-      <h1 className="p4-h1">{t("flashTitle")}</h1>
-      <p className="muted">{t("flashIntro")}</p>
+    <div className="tw:mx-auto tw:max-w-[760px]">
+      {/* UI/UX5 session chrome: bottom nav is hidden on this route, so
+          the page carries its own back affordance + header. */}
+      <div className="tw:flex tw:items-center tw:justify-between tw:gap-3">
+        <Link href="/" className="arch-btn-quiet tw:min-h-11 tw:px-3">
+          <ArrowLeft aria-hidden="true" className="shell-flip-rtl tw:size-5" strokeWidth={1.8} />
+          {t("back")}
+        </Link>
+        {streak && (
+          <StreakChain
+            days={streak.days}
+            count={streak.count}
+            countLabel={t("streak")}
+            label={tf("homeStreakLine", { n: streak.count })}
+            className="tw:text-end"
+          />
+        )}
+      </div>
+      <Eyebrow className="tw:mt-4">{t("sessionLabel")}</Eyebrow>
+      <h1 className="arch-display tw:mt-1">{t("flashTitle")}</h1>
+      <p className="arch-small tw:mt-2 tw:max-w-[62ch] tw:text-[var(--muted)]">{t("flashIntro")}</p>
       {migration && !migrationDismissed && (
-        <div className="alert tw:rounded-[20px] tw:shadow-[var(--p4-shadow-card)]">
-          <p>
+        <div className="arch-note arch-note-warning">
+          <p className="arch-body tw:m-0">
             {tf("flashMigratedNotice", {
               migrated: migration.migrated,
               reset: migration.reset,
             })}
           </p>
-          {migration.backupFailed && <p>{t("flashMigrationBackupFailed")}</p>}
-          <button className="secondary tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" onClick={() => setMigrationDismissed(true)}>
+          {migration.backupFailed && <p className="arch-body">{t("flashMigrationBackupFailed")}</p>}
+          <button type="button" className="arch-btn-quiet tw:mt-2" onClick={() => setMigrationDismissed(true)}>
             {t("closeWord")}
           </button>
         </div>
       )}
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-        <select
-          className="tw:min-h-11 tw:min-w-0 tw:max-w-full tw:rounded-[14px]"
-          aria-label={t("categoryLabel")}
-          value={category}
-          onChange={(e) => {
-            setCategory(e.target.value);
-            startSession(e.target.value, cram, state);
-          }}
-        >
+
+      {/* Deck/category selection: clean list rows with due counts.
+          Same startSession handler the old <select> used. */}
+      <details className="arch-disclosure tw:mt-2">
+        <summary>
+          <Layers aria-hidden="true" className="tw:size-5 tw:text-[var(--teal-strong)]" strokeWidth={1.8} />
+          {t("categoryLabel")}:{" "}
+          <span dir="auto">{category === "All" ? t("allWord") : flashcardCategoryLabel(category, lang)}</span>
+        </summary>
+        <div>
           {categories.map((c) => (
-            <option key={c} value={c}>
-              {/* Phase 2 — option VALUES stay English (filter keys +
-                  ?category= deep links); only the displayed label is
-                  resolved into the chosen language. */}
-              {c === "All" ? t("allWord") : flashcardCategoryLabel(c, lang)}
-            </option>
+            <ListRow
+              key={c}
+              title={c === "All" ? t("allWord") : flashcardCategoryLabel(c, lang)}
+              meta={`${t("flashDueReviewsLabel")}: ${loaded ? dueByCategory(c) : "…"}`}
+              className={category === c ? "tw:bg-[var(--teal-tint)]" : undefined}
+              trailing={
+                category === c ? (
+                  <Check aria-hidden="true" className="tw:size-5 tw:flex-none tw:text-[var(--teal-strong)]" strokeWidth={2.2} />
+                ) : undefined
+              }
+              onClick={() => {
+                setCategory(c);
+                startSession(c, cram, state);
+              }}
+            />
           ))}
-        </select>
-        <label style={{ display: "flex", gap: 6, alignItems: "center", minHeight: 44 }}>
-          <input
-            type="checkbox"
-            checked={cram}
-            onChange={(e) => {
-              setCram(e.target.checked);
-              startSession(category, e.target.checked, state);
-            }}
-          />
-          {t("cramLabel")}
-        </label>
-        <span className="muted p4-num">
-          {/* Step 2b — New / Due reviews / Session total as SEPARATE
-              numbers: the composition snapshot (this session's queue)
-              plus the session's own reviewed/recalled counts. */}
-          {/* UI/UX2 M32 — the two composition numbers are isolated
-              LTR, matching their session-count siblings in this line. */}
-          {t("flashNewLabel")}: <span dir="ltr"><b>{composition.fresh}</b></span> · {t("flashDueReviewsLabel")}:{" "}
-          <span dir="ltr"><b>{composition.due}</b></span> · {t("sessionLabel")}{" "}
-          <span dir="ltr">
-            {session.total}
-          </span>{" "}
-          {t("flashSessionReviewed")} ·{" "}
-          <span dir="ltr">
-            {session.correct}
-          </span>{" "}
-          {t("recalledLabel")}
-        </span>
-      </div>
-      {/* Step 2 fixes — the graded card's next review as a local
-          calendar date + the relative interval. Rendered outside the
-          card/done conditional so it stays visible on the finished
-          screen too; startSession clears it. */}
-      {lastGraded && (
-        <p className="muted p4-num">
-          {tf("flashGradedNextReview", {
-            date: lri(formatLocalDueDate(lastGraded.dueAt, lang)),
-            interval: lri(formatFsrsInterval(lastGraded.intervalMs, lang)),
-          })}
-        </p>
-      )}
+          <label className="tw:flex tw:min-h-11 tw:cursor-pointer tw:items-center tw:gap-2.5 tw:px-1.5 tw:py-2">
+            <input
+              type="checkbox"
+              className="tw:size-5 tw:shrink-0"
+              checked={cram}
+              onChange={(e) => {
+                setCram(e.target.checked);
+                startSession(category, e.target.checked, state);
+              }}
+            />
+            <span className="arch-body">{t("cramLabel")}</span>
+          </label>
+        </div>
+      </details>
+
+      {/* Session chrome: arch gauge progress + composition meta. */}
+      <section aria-label={t("sessionLabel")} className="arch-card-static tw:mt-4 tw:flex tw:flex-wrap tw:items-center tw:gap-5">
+        <ArchGauge
+          value={sessionProgress}
+          label={t("sessionLabel")}
+          caption={
+            card
+              ? `${t("cardLabel")} ${tf("ofCount", { a: String(pos + 1), b: String(queue.length) })}`
+              : undefined
+          }
+          size={132}
+          className="tw:flex-none"
+        />
+        <div className="tw:min-w-[200px] tw:flex-1">
+          <p className="arch-num arch-small tw:m-0 tw:text-[var(--muted)]">
+            {/* Step 2b — New / Due reviews / Session total as SEPARATE
+                numbers: the composition snapshot (this session's queue)
+                plus the session's own reviewed/recalled counts. */}
+            {t("flashNewLabel")}: <span dir="ltr"><b>{composition.fresh}</b></span> · {t("flashDueReviewsLabel")}:{" "}
+            <span dir="ltr"><b>{composition.due}</b></span> · {t("sessionLabel")}{" "}
+            <span dir="ltr">
+              {session.total}
+            </span>{" "}
+            {t("flashSessionReviewed")} ·{" "}
+            <span dir="ltr">
+              {session.correct}
+            </span>{" "}
+            {t("recalledLabel")}
+          </p>
+          {lastGraded && (
+            <p className="arch-num arch-small tw:mb-0 tw:mt-2 tw:text-[var(--muted)]">
+              {tf("flashGradedNextReview", {
+                date: lri(formatLocalDueDate(lastGraded.dueAt, lang)),
+                interval: lri(formatFsrsInterval(lastGraded.intervalMs, lang)),
+              })}
+            </p>
+          )}
+        </div>
+      </section>
       {saveFailed && (
-        <div className="alert red tw:rounded-[20px] tw:shadow-[var(--p4-shadow-card)]">
-          <p>{t("flashSaveFailed")}</p>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+        <div className="arch-note arch-note-error" role="alert">
+          <p className="arch-body tw:m-0">{t("flashSaveFailed")}</p>
+          <div className="tw:mt-2 tw:flex tw:flex-wrap tw:gap-2">
             <button
-              className="tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none"
+              type="button"
+              className="arch-btn-primary"
               onClick={() => {
                 const ok = saveFlashState(state);
                 setSaveFailed(!ok);
@@ -354,7 +440,8 @@ function FlashcardsInner() {
               {t("flashRetrySave")}
             </button>
             <button
-              className="secondary tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none"
+              type="button"
+              className="arch-btn-quiet"
               onClick={() =>
                 download(`etea-prep-progress-${new Date().toISOString().slice(0, 10)}.json`, exportProgress())
               }
@@ -364,34 +451,127 @@ function FlashcardsInner() {
           </div>
         </div>
       )}
-      {saveRecovered && !saveFailed && <p className="muted">{t("flashSaveRecovered")}</p>}
+      {saveRecovered && !saveFailed && <p className="arch-small tw:text-[var(--muted)]">{t("flashSaveRecovered")}</p>}
+
       {!loaded ? (
-        <div className="card p4-card-static">
-          <p className="muted" role="status">{t("loading")}</p>
-          <div aria-hidden="true" className="p4-skeleton tw:h-[180px]" />
+        <div className="arch-card-static tw:mt-4">
+          <p className="arch-small tw:text-[var(--muted)]" role="status">{t("loading")}</p>
+          <div aria-hidden="true" className="arch-skeleton tw:h-[220px]" />
         </div>
       ) : done ? (
         <Reveal>
-          <div className="card p4-card">
-            <h2 className="p4-h2">{t("sessionFinished")}</h2>
-            <p className="p4-num">
+          <div className="arch-card-static tw:mt-4 tw:py-10 tw:text-center">
+            <ArchGauge value={1} label={t("sessionComplete")} size={168} className="tw:mx-auto tw:w-fit" />
+            <h2 className="arch-display tw:mt-4">{t("sessionFinished")}</h2>
+            <p className="arch-num arch-body tw:mx-auto tw:mt-2 tw:max-w-[52ch] tw:text-[var(--muted)]">
               {tf("sessionFinishedBody", {
                 fraction: tf("ofCount", { a: String(session.correct), b: String(session.total) }),
               })}
             </p>
-            <button
-              className="tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none"
-              onClick={() => {
-                startSession(category, cram, state);
-              }}
-            >
-              {t("reviewAgain")}
-            </button>
+            <div className="tw:mt-6 tw:flex tw:flex-wrap tw:justify-center tw:gap-2">
+              <button
+                type="button"
+                className="arch-btn-primary"
+                onClick={() => {
+                  startSession(category, cram, state);
+                }}
+              >
+                {t("reviewAgain")}
+              </button>
+              <Link href="/" className="arch-btn-quiet">
+                {t("home")}
+              </Link>
+            </div>
           </div>
         </Reveal>
       ) : card ? (
-        <div>
-          <p className="muted p4-num">
+        <div className="tw:relative tw:mt-4">
+          {/* Grading colour wash (presentation only; reduced-motion: none). */}
+          {wash && !reduceMotion && (
+            <motion.div
+              key={wash.n}
+              aria-hidden="true"
+              className="tw:pointer-events-none tw:absolute tw:inset-0 tw:z-10 tw:rounded-[18px]"
+              style={{
+                background:
+                  wash.grade === "again"
+                    ? "var(--status-error-bg)"
+                    : wash.grade === "hard"
+                      ? "var(--amber-tint)"
+                      : wash.grade === "easy"
+                        ? "var(--status-success-bg)"
+                        : "var(--teal-tint)",
+              }}
+              initial={{ opacity: 0.85 }}
+              animate={{ opacity: 0 }}
+              transition={{ duration: 0.45, ease: "easeOut" }}
+            />
+          )}
+          <motion.div
+            key={`${pos}-${card.id}`}
+            initial={reduceMotion ? false : { opacity: 0, x: lang === "ur" ? -24 : 24 }}
+            animate={{ opacity: 1, x: 0 }}
+            transition={reduceMotion ? { duration: 0 } : { duration: 0.32, ease: [0.22, 1, 0.36, 1] }}
+          >
+            <div className="tw:relative">
+              {/* Urdu toggle chip: sibling of the card button (never
+                  nested), only when front_ur/back_ur exist and the UI
+                  language is not already Urdu. RTL inside the card. */}
+              {hasUrdu && lang !== "ur" && (
+                <button
+                  type="button"
+                  aria-pressed={showUrdu}
+                  onClick={() => setShowUrdu(!showUrdu)}
+                  className={`arch-chip tw:absolute tw:end-3 tw:top-3 tw:z-10 ${showUrdu ? "arch-chip-selected" : ""}`}
+                >
+                  <span lang="ur" dir="rtl">اردو</span>
+                </button>
+              )}
+              {reduceMotion ? (
+                <button type="button" className="card flashcard arch-card-static tw:m-0" style={cardStyle} onClick={() => setFlipped(!flipped)} aria-pressed={flipped}>
+                  <span className="tw:block tw:w-full">
+                    <span className="arch-eyebrow tw:block tw:pe-14">
+                      <span dir="auto">{cardView?.category ?? card.category}</span>
+                    </span>
+                    <span dir={showUrdu ? "rtl" : "auto"} lang={showUrdu ? "ur" : undefined} className="tw:mt-3 tw:block tw:text-[20px] tw:leading-[30px]">
+                      {flipped ? backText : frontText}
+                    </span>
+                  </span>
+                </button>
+              ) : (
+                <div className="flip-scene">
+                  <motion.button
+                    type="button"
+                    className="card flashcard flip-inner arch-card-static tw:m-0"
+                    style={cardStyle}
+                    onClick={() => setFlipped(!flipped)}
+                    aria-pressed={flipped}
+                    animate={{ rotateY: flipped ? (lang === "ur" ? -180 : 180) : 0 }}
+                    transition={{ duration: 0.48, ease: [0.22, 1, 0.36, 1] }}
+                  >
+                    <span className="flip-face flip-front tw:block tw:w-full" style={{ textAlign: "start" }} aria-hidden={flipped}>
+                      <span className="arch-eyebrow tw:block tw:pe-14">
+                        <span dir="auto">{cardView?.category ?? card.category}</span>
+                      </span>
+                      <span dir={showUrdu ? "rtl" : "auto"} lang={showUrdu ? "ur" : undefined} className="tw:mt-3 tw:block tw:text-[20px] tw:leading-[30px]">
+                        {frontText}
+                      </span>
+                    </span>
+                    <span className="flip-face flip-back tw:block tw:w-full" style={{ textAlign: "start" }} aria-hidden={!flipped}>
+                      <span className="arch-eyebrow tw:block tw:pe-14">
+                        <span dir="auto">{cardView?.category ?? card.category}</span>
+                      </span>
+                      <span dir={showUrdu ? "rtl" : "auto"} lang={showUrdu ? "ur" : undefined} className="tw:mt-3 tw:block tw:text-[20px] tw:leading-[30px]">
+                        {backText}
+                      </span>
+                    </span>
+                  </motion.button>
+                </div>
+              )}
+            </div>
+          </motion.div>
+
+          <p className="arch-num arch-small tw:mb-0 tw:mt-3 tw:text-center tw:text-[var(--muted)]">
             {t("cardLabel")}{" "}
             {tf("ofCount", { a: lri(String(pos + 1)), b: lri(String(queue.length)) })}{" "}
             · <span dir="auto">{cardView?.category ?? card.category}</span>
@@ -411,10 +591,6 @@ function FlashcardsInner() {
             {cardState
               ? ` · ${tf("fsrsStateLine", {
                   state: t(STATE_KEY[cardState.state] ?? "stateNew"),
-                  // Step 2 fixes — Learning/Relearning cards showed
-                  // only the relative interval; the local calendar
-                  // date now rides alongside it, so the current
-                  // card's due date is visible in every state.
                   due: lri(
                     cardState.state === 1 || cardState.state === 3
                       ? `${formatFsrsInterval(new Date(cardState.dueAt).getTime() - Date.now(), lang)} · ${formatLocalDueDate(cardState.dueAt, lang)}`
@@ -423,87 +599,71 @@ function FlashcardsInner() {
                 })}`
               : ` · ${t("newCard")}`}
           </p>
-          {/* Stage 3 part 2 — REAL 3D FLIP. The card surface is still
-              a native <button> (Stage 1 P1 Tier 4, B05): Enter/Space
-              flip it for free, with a visible focus outline. The
-              button itself rotates on the Y axis (motion); both faces
-              share one grid cell so the card height is the taller
-              face, and the hidden face is aria-hidden so a screen
-              reader hears only the visible side. aria-pressed reports
-              the flip state. Reduced-motion renders the plain
-              instant-swap button above this comment's branch.
-              Card content stays dir="auto" (English, Urdu and Roman
-              card text all flow correctly). */}
-          {reduceMotion ? (
-            // UI/UX2 M33 — long backs align start, not center: a median
-            // back wraps to ~5 lines at 360px, and centered ragged
-            // edges on both sides hurt readability.
-            <button type="button" className="card flashcard p4-card-static" style={cardStyle} onClick={() => setFlipped(!flipped)} aria-pressed={flipped}>
-              <span dir="auto">{flipped ? (cardView?.back ?? card.back) : (cardView?.front ?? card.front)}</span>
-            </button>
-          ) : (
-            <div className="flip-scene">
-              <motion.button
-                type="button"
-                className="card flashcard flip-inner p4-card-static"
-                style={cardStyle}
-                onClick={() => setFlipped(!flipped)}
-                aria-pressed={flipped}
-                // UI/UX2 M34 — the flip mirrors in RTL: Urdu mode
-                // rotates toward -180 (the back face sits at +180, and
-                // -180 is the same orientation, so the back still
-                // lands face-up); LTR keeps +180 as before.
-                animate={{ rotateY: flipped ? (lang === "ur" ? -180 : 180) : 0 }}
-                transition={{ duration: 0.45, ease: "easeInOut" }}
-              >
-                <span dir="auto" className="flip-face flip-front" style={{ textAlign: "start" }} aria-hidden={flipped}>
-                  {cardView?.front ?? card.front}
-                </span>
-                <span dir="auto" className="flip-face flip-back" style={{ textAlign: "start" }} aria-hidden={!flipped}>
-                  {cardView?.back ?? card.back}
-                </span>
-              </motion.button>
+
+          {/* Reserved grade bar: always present, disabled until the
+              answer is revealed. Flip stays an explicit action too. */}
+          <div
+            className="tw:sticky tw:bottom-0 tw:z-20 tw:mt-4 tw:border-t tw:border-[var(--line)] tw:bg-[var(--paper)] tw:pt-3"
+            style={{ paddingBottom: "calc(12px + env(safe-area-inset-bottom))" }}
+          >
+            {!flipped && (
+              <button type="button" className="arch-btn-primary tw:mb-2 tw:w-full" onClick={() => setFlipped(true)}>
+                {t("flipCard")}
+              </button>
+            )}
+            <div className="tw:grid tw:grid-cols-4 tw:gap-2" role="group" aria-label={t("flashcardKeysHint")}>
+              {(["again", "hard", "good", "easy"] as FlashGrade[]).map((g) => {
+                const label = gradeButtonLabel(g, intervalLabel(g), lang);
+                const name = label.split(" — ")[0];
+                return (
+                  <button
+                    key={g}
+                    type="button"
+                    disabled={!flipped || !previews}
+                    aria-label={label}
+                    onClick={() => gradeWithWash(g)}
+                    className={`tw:flex tw:min-h-[56px] tw:min-w-0 tw:flex-col tw:items-center tw:justify-center tw:gap-0.5 tw:rounded-[12px] tw:px-1 tw:py-2 ${
+                      g === "good"
+                        ? "tw:border tw:border-[var(--teal)] tw:bg-[var(--teal-tint)] tw:text-[var(--teal-strong)]"
+                        : "tw:border tw:border-[var(--border)] tw:bg-[var(--card)] tw:text-[var(--ink)]"
+                    }`}
+                  >
+                    <span
+                      className="tw:text-[15px] tw:font-[650] tw:leading-5"
+                      style={{
+                        color:
+                          g === "again"
+                            ? "var(--red)"
+                            : g === "hard"
+                              ? "var(--amber-text)"
+                              : g === "easy"
+                                ? "var(--green)"
+                                : undefined,
+                      }}
+                    >
+                      {name}
+                    </span>
+                    <span className="arch-num tw:text-xs tw:font-medium tw:text-[var(--muted)]">
+                      {intervalLabel(g)}
+                    </span>
+                  </button>
+                );
+              })}
             </div>
-          )}
-          {!flipped ? (
-            <button className="tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" onClick={() => setFlipped(true)}>
-              {t("flipCard")}
-            </button>
-          ) : previews ? (
-            // UI/UX4 grade semantics: Again/Hard secondary, Good/Easy
-            // primary TEAL (legacy button) — grading is not a verdict,
-            // so never green/red. 44px via the legacy button rule.
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <button className="secondary tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" onClick={() => grade("again")}>
-                {gradeButtonLabel("again", intervalLabel("again"), lang)}
-              </button>
-              <button className="secondary tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" onClick={() => grade("hard")}>
-                {gradeButtonLabel("hard", intervalLabel("hard"), lang)}
-              </button>
-              <button className="tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" onClick={() => grade("good")}>
-                {gradeButtonLabel("good", intervalLabel("good"), lang)}
-              </button>
-              <button className="tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" onClick={() => grade("easy")}>
-                {gradeButtonLabel("easy", intervalLabel("easy"), lang)}
-              </button>
-            </div>
-          ) : null}
-          <p className="muted tw:text-sm">{t("flashcardKeysHint")}</p>
+            <p className="arch-small tw:mb-0 tw:mt-2 tw:text-center tw:text-[var(--muted)]">{t("flashcardKeysHint")}</p>
+          </div>
         </div>
       ) : (
-        // UI/UX2 M37 — the none-due empty state gets an action: when
-        // cram is off, one button turns it on and restarts the session
-        // with future-due cards (existing cramLabel string, no new
-        // wording). When cram is already on and still nothing is due,
-        // there is genuinely nothing to review, so no button shows.
-        <div className="p4-empty">
-          <p>
+        <div className="arch-empty tw:mt-4">
+          <ArchMark size={40} className="tw:text-[var(--teal-strong)]" />
+          <p className="arch-body tw:m-0">
             {t("noCardsDue")}
             {cram ? "" : ` ${t("noCardsDueHint")}`}
           </p>
           {!cram && (
             <button
-              className="tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none"
+              type="button"
+              className="arch-btn-primary tw:mt-4"
               onClick={() => {
                 setCram(true);
                 startSession(category, true, state);

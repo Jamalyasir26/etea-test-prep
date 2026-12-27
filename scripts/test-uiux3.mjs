@@ -444,93 +444,109 @@ const tutor = read("src/app/tutor/page.tsx");
 const practicePage = read("src/app/practice/page.tsx");
 
 // --- §A home: counts line call unchanged, greeting, QUICK grid ---
+// UI/UX5 — DELIBERATE: counts caption in home footer, all five
+// params from VISIBLE_COUNTS (total locale-formatted 8,000).
 check(
-  "home counts line call unchanged (COUNTS + VISIBLE_COUNTS, five params)",
-  home.includes(
-    'tf("homeIntro", {\n          total: COUNTS.total,\n          notes: COUNTS.notes,\n          cards: COUNTS.cards,\n          tracks: VISIBLE_COUNTS.tracks,\n          mocks: VISIBLE_COUNTS.mocks,\n        })',
-  ),
+  "home counts line call (VISIBLE_COUNTS, five params)",
+  home.includes('tf("homeIntro", {') &&
+    home.includes('total: VISIBLE_COUNTS.total.toLocaleString("en-US")') &&
+    home.includes("notes: VISIBLE_COUNTS.notes") &&
+    home.includes("cards: VISIBLE_COUNTS.cards") &&
+    home.includes("tracks: VISIBLE_COUNTS.tracks") &&
+    home.includes("mocks: VISIBLE_COUNTS.mocks"),
 );
 check(
   "home brand eyebrow span byte-identical (RTL pin)",
   home.includes('<span dir="ltr">ETEA Prep Library — KP Government Jobs</span>'),
 );
+// UI/UX5: display greeting; launch question holds the line
+// pre-mount (SSR-stable, same geometry).
 check(
   "home greeting mount-gated via greetingKeyForHour(hour)",
-  home.includes("{hour !== null ? t(greetingKeyForHour(hour)) : null}"),
+  home.includes('{hour !== null ? t(greetingKeyForHour(hour)) : t("homeLaunchQuestion")}'),
 );
-check("home h1 is the launch question", home.includes('<h1 className="tw:text-3xl tw:font-bold">{t("homeLaunchQuestion")}</h1>'));
-check("home streak chip only at streakDays >= 1", home.includes("stats && stats.streakDays >= 1"));
-const quickBlock = home.slice(home.indexOf("const QUICK"), home.indexOf("export default function Home"));
+check("home h1 is arch-display greeting", home.includes('<h1 className="arch-display tw:mt-2">'));
+check("home streak line only at streakDays >= 1", home.includes("stats.streakDays >= 1"));
+// UI/UX5 — DELIBERATE: QUICK cards became explore ListRows.
+const quickBlock = home.slice(home.indexOf("const exploreRows"), home.indexOf("const p = PATTERNS"));
 check(
-  "home QUICK: 8 hrefs in order (Practice, Mocks, ZamungKor, Flashcards, Library, Plan, Analysis, Tutor)",
+  "home explore: 8 hrefs in order (Practice, Mocks, ZamungKor, Flashcards, Library, Plan, Analysis, Tutor)",
   JSON.stringify([...quickBlock.matchAll(/href: "([^"]+)"/g)].map((m) => m[1])) ===
     JSON.stringify(["/practice", "/mock", "/zamungkor", "/flashcards", "/library", "/plan", "/analysis", "/tutor"]),
   [...quickBlock.matchAll(/href: "([^"]+)"/g)].map((m) => m[1]).join(","),
 );
-check("home QUICK: ZamungKor card present with its desc key", quickBlock.includes('key: "zamungkor", descKey: "quickZamungkorDesc"'));
+check("home explore: ZamungKor row present with derived meta", quickBlock.includes('href: "/zamungkor"') && quickBlock.includes('tf("cardZamCurrent"'));
 check(
-  "home QUICK: Tracks card removed from the grid (sidebar/counts//tracks keep it)",
-  !quickBlock.includes('"/tracks"') && !quickBlock.includes('key: "tracks"'),
+  "home explore: Tracks row absent (sidebar/counts//tracks keep it)",
+  !quickBlock.includes('"/tracks"'),
 );
 // UI/UX4 — DELIBERATE: dark ink pill -> .p4-btn-primary gradient
 // pill (44px min-height in globals.css, §2.3 CTA contrast pair).
+// UI/UX5: explore rows are ListRow links (title+meta, chevron);
+// hero primary is arch-btn-primary on teal card, one secondary.
 check(
-  "home card CTA: .p4-btn-primary gradient pill, full width, uniquely labelled",
-  home.includes('className="p4-btn-primary tw:mt-auto tw:w-full"') &&
-    home.includes('tf("homeCardOpen", { title: t(q.key) })') &&
-    !home.includes("tw:bg-[var(--ink)]"),
+  "home explore rows are ListRow links with meta",
+  home.includes("<ListRow") && home.includes("meta={row.meta}") && home.includes("href={row.href}"),
 );
 check(
-  "home next-step primary CTA: .p4-btn-primary gradient pill linking the recommendation",
-  home.includes('<Link className="p4-btn-primary" href={nextAction.href}>'),
+  "home next-step primary CTA: arch-btn-primary linking the recommendation",
+  home.includes("href={nextAction.href}") && home.includes("arch-btn-primary tw:min-h-[52px] tw:w-full"),
 );
 check(
-  "home secondaries: existing pool minus the primary href",
-  home.includes(".filter((a) => a.href !== nextAction.href)"),
+  "home secondary: existing pool minus the primary href, first kept",
+  home.includes("].find((a) => a.href !== nextAction.href) ?? null"),
 );
 check(
-  "home flashcard card uses cardFlashDue (cardsDueNew stays at its 2 sites)",
-  home.includes('tf("cardFlashDue"') && count(home, /tf\("cardsDueNew"/g) === 2,
+  "home flashcard row meta + cardsDueNew state line (1 site)",
+  home.includes('tf("cardFlashReviewed"') && count(home, /tf\("cardsDueNew"/g) === 1,
 );
 
 // --- §B AskBar: visibility, placement, combobox, entry sources ---
+// UI/UX5 — DELIBERATE: bottom nav + Ask sheet; hidden also on
+// /flashcards (session surface). Nav is sticky in-flow (reserved
+// space, safe-area), sheet z-51 over scrim z-50, player z-45.
 check(
-  "askbar hidden on /practice, /mock/<id>, /tutor (mock list keeps it)",
-  askBar.includes('return pathname !== "/practice" && !pathname.startsWith("/mock/") && pathname !== "/tutor";'),
+  "askbar hidden on /practice, /mock/<id>, /tutor, /flashcards (mock list keeps it)",
+  askBar.includes('pathname !== "/practice"') &&
+    askBar.includes('!pathname.startsWith("/mock/")') &&
+    askBar.includes('pathname !== "/tutor"') &&
+    askBar.includes('pathname !== "/flashcards"'),
 );
-check("askbar wrapper fixed z-30 (below player z-40)", askBar.includes('"tw:pointer-events-none tw:fixed tw:inset-x-0 tw:z-30 tw:px-3"'));
+check("bottom nav sticky in-flow z-30 (below player/sheets)", read("src/app/globals.css").includes(".arch-bottomnav") && read("src/app/globals.css").includes("position: sticky; bottom: 0; z-index: 30;"));
 check(
-  "askbar safe-area bottom + player offset when a track is loaded",
-  askBar.includes('"calc(84px + env(safe-area-inset-bottom))"') && askBar.includes('"calc(12px + env(safe-area-inset-bottom))"'),
+  "bottom nav + sheet safe-area padding",
+  read("src/app/globals.css").includes("padding: 6px 8px calc(6px + env(safe-area-inset-bottom));") &&
+    read("src/app/globals.css").includes("padding: 10px 20px calc(18px + env(safe-area-inset-bottom));"),
 );
 check(
-  "askbar desktop sidebar offset via logical padding",
-  askBar.includes('collapsed ? "tw:md:ps-16" : "tw:md:ps-64"'),
+  "desktop: bottom nav hidden, Ask is centred palette",
+  read("src/app/globals.css").includes(".arch-bottomnav { display: none; }") &&
+    askBar.includes('aria-labelledby="ask-sheet-title"'),
 );
 check(
-  "appshell spacer: 88px + safe-area, only where the bar is visible, after Footer, bar after spacer",
-  appShell.includes('style={{ height: "calc(88px + env(safe-area-inset-bottom))" }}') &&
-    appShell.includes("{askBarVisible(pathname) && (") &&
-    appShell.indexOf("<Footer />") < appShell.indexOf("askBarVisible(pathname)") &&
-    appShell.indexOf("askBarVisible(pathname)") < appShell.indexOf("<AskBar"),
+  "appshell: BottomNav after Footer inside inert region; sheets outside it",
+  appShell.includes("const chromeVisible = askBarVisible(pathname);") &&
+    appShell.indexOf("<Footer />") < appShell.indexOf("<BottomNav") &&
+    appShell.indexOf("inert={sheetOpen}") < appShell.indexOf("<AskSheet"),
 );
 check(
   "askbar combobox pattern (aria-expanded/controls/activedescendant + listbox)",
   askBar.includes('role="combobox"') &&
-    askBar.includes("aria-expanded={open}") &&
+    askBar.includes("aria-expanded={options.length > 0}") &&
     askBar.includes('aria-controls="ask-listbox"') &&
     askBar.includes("aria-activedescendant=") &&
-    askBar.includes('role="listbox"'),
+    askBar.includes('role="listbox"') &&
+    askBar.includes('role="option"'),
 );
 check(
-  "askbar options + submit are 44px targets",
-  askBar.includes('"tw:flex tw:min-h-11 tw:w-full') && askBar.includes("tw:flex tw:size-11 tw:shrink-0"),
+  "askbar options + submit are 44px+ targets",
+  askBar.includes("tw:flex tw:min-h-[52px] tw:w-full") && askBar.includes("tw:grid tw:size-11 tw:flex-none"),
 );
 check(
   "askbar tutor row first for questions, last otherwise, /tutor?q= hand-off",
   askBar.includes("isQuestionLike(query)") &&
-    askBar.includes('? [{ kind: "tutor" }, ...resultOptions]') &&
-    askBar.includes(': [...resultOptions, { kind: "tutor" }]') &&
+    askBar.includes('? [{ kind: "tutor" }, ...grouped]') &&
+    askBar.includes(': [...grouped, { kind: "tutor" }]') &&
     askBar.includes("`/tutor?q=${encodeURIComponent(trimmed)}`"),
 );
 check(
@@ -548,7 +564,7 @@ check(
 // --- §D account menu + theme "system" ---
 check(
   "menu button: 44px, aria-haspopup + aria-expanded + labelled",
-  topbar.includes('className="tw:size-11"') &&
+  topbar.includes("tw:grid tw:size-11") &&
     topbar.includes('aria-haspopup="true"') &&
     topbar.includes("aria-expanded={menuOpen}") &&
     topbar.includes('aria-label={t("accountMenuLabel")}'),
@@ -564,13 +580,15 @@ check(
     topbar.includes('document.addEventListener("pointerdown", onPointerDown)') &&
     topbar.includes("!menuWrapRef.current.contains(e.target as Node)"),
 );
+// UI/UX5: controls shared from Sidebar.tsx.
 check(
-  "menu segmented controls: aria-pressed + 44px pills, setLang + setThemePref in-file",
-  topbar.includes("aria-pressed={lang === o.value}") &&
-    topbar.includes("aria-pressed={themePref === value}") &&
-    topbar.includes('"tw:flex tw:min-h-11 tw:min-w-0 tw:flex-1') &&
-    topbar.includes("onClick={() => setLang(o.value)}") &&
-    topbar.includes("onClick={() => setThemePref(value)}"),
+  "menu segmented controls: aria-pressed + 44px pills, setLang + setThemePref (shared)",
+  sidebar.includes("aria-pressed={lang === o.value}") &&
+    sidebar.includes("aria-pressed={themePref === value}") &&
+    sidebar.includes('"tw:flex tw:min-h-11 tw:min-w-0 tw:flex-1') &&
+    sidebar.includes("onClick={() => setLang(o.value)}") &&
+    sidebar.includes("onClick={() => setThemePref(value)}") &&
+    topbar.includes("<LanguageThemeControls />"),
 );
 check(
   "menu replaces select + toggle (no <select>, no setTheme( call in topbar)",
@@ -608,30 +626,28 @@ check(
 );
 
 // --- §C sidebar badges + group disclosure ---
+// UI/UX5 — DELIBERATE: groups always expanded (role=group +
+// aria-labelledby), quiet due meta (amber count, navDueBadge in
+// link label), 891 quiet meta. No collapse/filter/badge clutter.
 check(
-  "sidebar group toggle: aria-expanded/controls/label, 44px, active group cannot collapse",
-  sidebar.includes("aria-expanded={expanded}") &&
-    sidebar.includes("aria-controls={listId}") &&
-    sidebar.includes('aria-label={tf("navGroupToggle", { group: t(g.key) })}') &&
-    sidebar.includes('"tw:flex tw:min-h-11 tw:w-full') &&
-    sidebar.includes("disabled={hasActive || query !== \"\"}") &&
-    sidebar.includes('const expanded = collapsed || query !== "" || hasActive || !groupCollapsed[g.id];'),
+  "sidebar groups: role=group + aria-labelledby, 44px links",
+  sidebar.includes('role="group" aria-labelledby={headingId}') &&
+    sidebar.includes("tw:flex tw:min-h-11 tw:items-center"),
 );
 check(
-  "sidebar due badge: flashcards only, due > 0, teal pill + navDueBadge label",
-  sidebar.includes('const dueBadge = href === "/flashcards" && due !== null && due > 0;') &&
-    sidebar.includes('<span className="badge teal tw:ms-auto" aria-label={tf("navDueBadge", { n: due })}>'),
+  "sidebar due meta: flashcards only, due > 0, navDueBadge label",
+  sidebar.includes('const dueMeta = showDueMeta && href === "/flashcards" && due !== null && due > 0;') &&
+    sidebar.includes('aria-label={dueMeta ? `${t(key)} — ${tf("navDueBadge", { n: due })}` : undefined}'),
 );
 check(
-  "sidebar collapsed rail: amber dot + due count in the link label",
-  sidebar.includes("tw:size-2 tw:rounded-full tw:bg-[var(--amber)]") &&
-    sidebar.includes("`${t(key)} — ${tf(\"navDueBadge\", { n: due })}`"),
+  "sidebar due line: amber dot + due count text",
+  sidebar.includes("tw:size-[7px] tw:flex-none tw:rounded-full tw:bg-[var(--amber)]") &&
+    sidebar.includes('tf("navDueBadge", { n: due })'),
 );
 check(
-  "sidebar ZamungKor 891 info badge by href check; LINKS entry unchanged",
-  sidebar.includes('{!collapsed && href === "/zamungkor" && (') &&
-    sidebar.includes('<span className="sbadge sbadge-info tw:ms-auto">') &&
-    sidebar.includes('<span dir="ltr">891</span>') &&
+  "sidebar ZamungKor 891 quiet meta by href check; LINKS entry unchanged",
+  sidebar.includes('{href === "/zamungkor" && (') &&
+    sidebar.includes("891") &&
     sidebar.includes('{ href: "/zamungkor", key: "zamungkor", Icon: ScrollText, group: "study" }'),
 );
 
@@ -642,7 +658,7 @@ check(
   "restart: first click arms inline, cancel disarms, confirm runs restart",
   qr.includes("onClick={() => setRestartArmed(true)}") &&
     qr.includes("onClick={() => setRestartArmed(false)}") &&
-    qr.includes('<button className="secondary" onClick={restart}>') &&
+    qr.includes('<button type="button" className="arch-btn-quiet" onClick={restart}>') &&
     qr.includes('{t("restartConfirm")}') &&
     qr.includes('{t("restartConfirmAction")}'),
 );
@@ -753,8 +769,8 @@ for (const key of NEW_KEYS) {
   );
 }
 check(
-  "i18n: STRINGS key count is 770 (700 + 12 ZamungKor + 48 UI/UX3 + 8 UI/UX4 + 2 W6b)",
-  Object.keys(STRINGS).length === 770,
+  "i18n: STRINGS key count is 791 (770 + 21 UI/UX5)",
+  Object.keys(STRINGS).length === 791,
   `got ${Object.keys(STRINGS).length}`,
 );
 
@@ -768,15 +784,17 @@ function contrast(a, b) {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (hi + 0.05) / (lo + 0.05);
 }
-check("contrast: ink pill light (--paper #fdfbf1 on --ink #1b272b) >= 14:1", contrast("#fdfbf1", "#1b272b") >= 14, contrast("#fdfbf1", "#1b272b").toFixed(2));
-check("contrast: ink pill dark (#10191c on #e8efef) >= 15:1", contrast("#10191c", "#e8efef") >= 15, contrast("#10191c", "#e8efef").toFixed(2));
-check("contrast: info badge light (#1e40af on #dbeafe) >= 7:1", contrast("#1e40af", "#dbeafe") >= 7, contrast("#1e40af", "#dbeafe").toFixed(2));
-check("contrast: info badge dark (#bfdbfe on #172554) >= 10:1", contrast("#bfdbfe", "#172554") >= 10, contrast("#bfdbfe", "#172554").toFixed(2));
+// UI/UX5 v2 pairs: ink/paper, info = teal-strong on teal-tint
+// (dark tint composited over card), green on card.
+check("contrast: ink on paper light (#16191d on #fafaf8) >= 14:1", contrast("#16191d", "#fafaf8") >= 14, contrast("#16191d", "#fafaf8").toFixed(2));
+check("contrast: ink on paper dark (#ecefea on #0d100e) >= 15:1", contrast("#ecefea", "#0d100e") >= 15, contrast("#ecefea", "#0d100e").toFixed(2));
+check("contrast: info badge light (#084a43 on #e7f2f0) >= 7:1", contrast("#084a43", "#e7f2f0") >= 7, contrast("#084a43", "#e7f2f0").toFixed(2));
+check("contrast: info badge dark (#a8dcd4 on tint-over-card #1d2f2b) >= 7:1", contrast("#a8dcd4", "#1d2f2b") >= 7, contrast("#a8dcd4", "#1d2f2b").toFixed(2));
 check("contrast: check green light (#1e7d46 on white) >= 5:1", contrast("#1e7d46", "#ffffff") >= 5, contrast("#1e7d46", "#ffffff").toFixed(2));
-check("contrast: check green dark (#4cc38a on #182628) >= 7:1", contrast("#4cc38a", "#182628") >= 7, contrast("#4cc38a", "#182628").toFixed(2));
+check("contrast: check green dark (#4cc38a on #151916) >= 7:1", contrast("#4cc38a", "#151916") >= 7, contrast("#4cc38a", "#151916").toFixed(2));
 check(
-  "home check icon uses the pinned green pair; 891 badge uses sbadge-info",
-  home.includes("tw:text-[#1e7d46] tw:dark:text-[#4cc38a]") && home.includes('<span className="sbadge sbadge-info">'),
+  "891 is quiet meta in sidebar; sbadge-info maps to info tokens",
+  sidebar.includes("891") && read("src/app/globals.css").includes(".sbadge-info { background: var(--status-info-bg); color: var(--status-info-text); }"),
 );
 
 if (failures > 0) {

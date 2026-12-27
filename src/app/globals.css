@@ -1,55 +1,41 @@
-/* ETEA Prep Library v3 — Tailwind CSS v4 + legacy design system.
+/* ETEA Prep — UI/UX Program 5 v2 "The Arch" (SPEC-v2.md).
  *
- * COEXISTENCE (Stage 3 foundation): the hand-rolled design system
- * below (brand: teal #09555E, off-white #FDFBF1, amber #F5A10B,
- * charcoal #1B272B) keeps working unchanged. Tailwind is added
- * WITHOUT its preflight reset and WITH the `tw` prefix, and every
- * legacy rule is wrapped in `@layer base` below the `utilities`
- * layer — so Tailwind utilities win only on elements that actually
- * use them (the new shell), and old pages render as before. */
+ * ONE design system. The three layered eras (legacy brand, Step-2a
+ * semantic tokens, UI/UX4 navy/violet gradient/glass) are replaced:
+ * legacy + semantic variable NAMES are kept (pages and components
+ * reference them) but every value now resolves to a v2 token, and the
+ * p4 token block / component classes / page wash are deleted.
+ * Page workers purge remaining p4-* usages in their own files; unknown
+ * classes simply do not style until then.
+ *
+ * Tailwind v4 WITHOUT preflight, `tw` prefix (unchanged rationale:
+ * preflight would reset legacy rules; the prefix avoids collisions
+ * with .container/.grid/.card/.badge). Legacy + arch rules live in
+ * @layer base/components below utilities, so tw: utilities win where
+ * used. */
 
-/* Cascade layer order, declared before the imports (the CSS spec
-   allows @layer statements to precede @import). */
 @layer theme, base, components, utilities;
 
-/* Tailwind v4 WITHOUT preflight: theme + utilities only. Preflight is
-   deliberately NOT imported — its reset (body margin, h1-h3 sizes,
-   button/input defaults, border styles) would override the legacy
-   rules below. The `tw` prefix keeps generated utilities
-   (tw:flex, tw:bg-background, ...) from colliding with legacy class
-   names (.container, .grid, .card, .badge). */
 @import "tailwindcss/theme.css" layer(theme) prefix(tw);
 @import "tailwindcss/utilities.css" layer(utilities) prefix(tw);
 
-/* Brand tokens: the site's palette + its ONLY font. The font value
-   references the next/font variable set on <html> by layout.tsx, so
-   the self-hosted font files are used (no external requests). */
 @theme {
-  --color-brand-teal: #09555e;
-  --color-brand-teal-dark: #07424a;
-  --color-brand-paper: #fdfbf1;
-  --color-brand-amber: #f5a10b;
-  --color-brand-ink: #1b272b;
-  --color-brand-muted: #5a6b70;
-  --color-brand-line: #dfe7e5;
-  /* UI/UX Program 4 — additive navy/violet accents (DESIGN.md §2.2).
-     Brand tokens above are unchanged; these only add tw:text-p4-navy /
-     tw:bg-p4-violet etc. for non-status emphasis. */
-  --color-p4-navy: #0f1b3d;
-  --color-p4-violet: #5b21b6;
+  /* v2 brand tokens (SPEC-v2 §2). */
+  --color-brand-teal: #0b5f56;
+  --color-brand-teal-dark: #084a43;
+  --color-brand-paper: #fafaf8;
+  --color-brand-amber: #e8a33d;
+  --color-brand-ink: #16191d;
+  --color-brand-muted: #565e68;
+  --color-brand-line: #e8e6df;
   --font-sans: var(--font-sans-arabic), "Noto Sans Arabic", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
 }
 
-/* shadcn theme mapping. Values reference the LEGACY variables where
-   the meaning matches (paper/ink/card/line/teal/amber/red/muted), so
-   the existing [data-theme="dark"] block below drives both systems
-   from one source of truth. Only variables with no legacy equivalent
-   (--secondary, --muted-surface, --destructive-foreground, --ring,
-   --chart-*) are defined in the :root / dark blocks in @layer base.
-   NOTE: --muted is deliberately NOT redefined — in the legacy system
-   it is the muted TEXT color, while shadcn's muted is a surface; the
-   mapping below uses --muted for muted-foreground and the new
-   --muted-surface for the muted surface. */
+/* shadcn mapping onto the v2 variables (one source of truth: the
+   :root / [data-theme="dark"] blocks below). --muted stays the muted
+   TEXT colour in this codebase; the muted SURFACE is --muted-surface.
+   Primary foreground follows --on-teal so dark teal (#4FB3A9) gets
+   dark text (#06231F, 6.59:1) instead of failing white. */
 @theme inline {
   --color-background: var(--paper);
   --color-foreground: var(--ink);
@@ -58,13 +44,13 @@
   --color-popover: var(--card);
   --color-popover-foreground: var(--ink);
   --color-primary: var(--teal);
-  --color-primary-foreground: #ffffff;
+  --color-primary-foreground: var(--on-teal);
   --color-secondary: var(--secondary);
   --color-secondary-foreground: var(--ink);
   --color-muted: var(--muted-surface);
   --color-muted-foreground: var(--muted);
-  --color-accent: var(--amber);
-  --color-accent-foreground: var(--on-amber);
+  --color-accent: var(--teal-tint);
+  --color-accent-foreground: var(--teal-strong);
   --color-destructive: var(--red);
   --color-destructive-foreground: var(--destructive-foreground);
   --color-border: var(--line);
@@ -75,433 +61,356 @@
   --color-chart-3: var(--chart-3);
   --color-chart-4: var(--chart-4);
   --color-chart-5: var(--chart-5);
-  --radius-sm: calc(var(--radius) - 4px);
-  --radius-md: calc(var(--radius) - 2px);
+  --radius-sm: calc(var(--radius) - 6px);
+  --radius-md: calc(var(--radius) - 6px);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) + 4px);
+  --radius-xl: calc(var(--radius) + 6px);
 }
 
-/* Dark variant driven by the EXISTING theme system: LangProvider sets
-   data-theme="dark" on <html> (src/lib/i18n.tsx). The dark: variant
-   therefore follows the site's own toggle, not the OS setting. */
+/* Dark variant follows the site's own theme toggle (data-theme on
+   <html>, set by LangProvider), not the OS setting. */
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
 @layer base {
-  /* shadcn variables with no legacy equivalent (see the mapping note
-     above). Light values here, dark values in the [data-theme="dark"]
-     block below; the legacy :root / dark blocks that follow define
-     the shared variables (--paper, --ink, --card, --line, --teal,
-     --amber, --red, --muted, --radius). */
+  /* ---- v2 tokens (SPEC-v2 §2, exact values) + legacy/semantic
+     aliases. Contrast pairs computed in the W1 report; text pairs
+     are AA (>=4.5:1), component boundaries >=3:1. --ink3 is
+     decorative/large only and is never used for small text here
+     (eyebrows/meta use --muted, which is AA). ---- */
   :root {
-    --secondary: #e3e8e7;
-    --muted-surface: #efece2;
-    --destructive-foreground: #ffffff;
-    --ring: #09555e;
-    --chart-1: #09555e;
-    /* W4 (UI/UX Program 2) — light chart amber: brand #f5a10b on a white
-       card is 2.10:1, below the 3:1 non-text bar (U1 audit F3.3, owner
-       proposal §12 #1). #b45309 is 5.02:1. Brand --amber is UNCHANGED;
-       dark --chart-2 keeps #f5a10b (7.41:1). NOTE: the two rendered
-       charts still use the hardcoded fill="#F5A10B" literal in
-       src/components/AnalysisCharts.tsx (outside this file's scope), so
-       this token fix alone does not change the rendered bars — the
-       component literal still needs its own change (see W4 report). */
-    --chart-2: #b45309;
-    --chart-3: #1e7d46;
-    --chart-4: #5a6b70;
-    --chart-5: #1b272b;
-  }
-  [data-theme="dark"] {
-    --secondary: #2c3f42;
-    --muted-surface: #223236;
-    --destructive-foreground: #3d0a06;
-    --ring: #7fd4d8;
-    --chart-1: #2e8b96;
-    --chart-2: #f5a10b;
-    --chart-3: #4cc38a;
-    --chart-4: #9fb3b5;
-    --chart-5: #e8efef;
-  }
-
-  /* ---- Legacy design system, VERBATIM (the Tier 4 / font test
-     suites match the exact text of the rules below). Only the
-     @layer base wrapper is new. ---- */
-/* ETEA Prep Library v3 — brand: teal #09555E, off-white #FDFBF1, amber #F5A10B, charcoal #1B272B */
-:root {
-  --teal: #09555e;
-  --teal-dark: #07424a;
-  --paper: #fdfbf1;
-  --amber: #f5a10b;
-  --ink: #1b272b;
-  --muted: #5a6b70;
-  --card: #ffffff;
-  --line: #dfe7e5;
-  --green: #1e7d46;
-  --red: #b3261e;
-  --yellow: #7a4b00;
-  --radius: 12px;
-}
-[data-theme="dark"] {
-  --paper: #10191c;
-  --ink: #e8efef;
-  --muted: #9fb3b5;
-  --card: #182628;
-  --line: #2c3f42;
-  --green: #4cc38a;
-  --red: #ff8a80;
-  --yellow: #ffd166;
-}
-* { box-sizing: border-box; }
-html { -webkit-text-size-adjust: 100%; }
-body {
-  margin: 0;
-  background: var(--paper);
-  color: var(--ink);
-  /* Stage 1 P2 — body font is Noto Sans Arabic, self-hosted via
-     next/font (see layout.tsx). The literal name + system stack stay as
-     fallbacks so text still renders if a font file fails to load. */
-  font-family: var(--font-sans-arabic), "Noto Sans Arabic", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-  line-height: 1.6;
-}
-a { color: var(--teal); }
-[data-theme="dark"] a { color: #7fd4d8; }
-/* Localization Pass 1 — headings use Noto Sans Arabic, the site's
-   ONLY font (the earlier two-font decision was cancelled by the owner).
-   The tall Urdu heading line-height from the cancelled font is dropped:
-   Sans Arabic reads comfortably at the default heading line-height in
-   both scripts, and the taller value would leave oversized gaps. */
-h1, h2, h3 {
-  font-family: var(--font-sans-arabic), "Noto Sans Arabic", system-ui, sans-serif;
-  line-height: 1.3; margin: 0.4em 0;
-}
-/* W4 (UI/UX Program 2) — M30 (U1 audit F1.4): two-line Urdu headings get
-   tight inter-line spacing at 1.3 for Noto Sans Arabic's tall
-   glyphs/diacritics (no clipping is possible — no overflow: hidden on
-   headings — only crowding). RTL contexts only: the base 1.3 rule above
-   is untouched, so LTR rendering is byte-identical. dir is set on
-   <html> by the language provider, so this matches every heading in
-   Urdu mode. Colour/theme unaffected. */
-[dir="rtl"] h1, [dir="rtl"] h2, [dir="rtl"] h3 { line-height: 1.5; }
-.container { max-width: 1020px; margin: 0 auto; padding: 0 16px 96px; }
-.topbar {
-  position: sticky; top: 0; z-index: 20;
-  background: var(--teal); color: #fff;
-  padding: 10px 16px;
-}
-.topbar-inner { max-width: 1020px; margin: 0 auto; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
-.brand { font-weight: 800; font-size: 1.05rem; color: #fff; text-decoration: none; }
-.brand small { display: block; font-weight: 400; font-size: 0.72rem; opacity: 0.85; }
-.nav { display: flex; gap: 4px; flex-wrap: wrap; margin-inline-start: auto; }
-.nav a {
-  color: #dff3f2; text-decoration: none; padding: 6px 10px; border-radius: 8px;
-  font-size: 0.9rem; min-height: 36px; display: inline-flex; align-items: center;
-}
-.nav a:hover, .nav a.active { background: rgba(255, 255, 255, 0.16); color: #fff; }
-/* Stage 1 P1 Tier 4 (B02) — hamburger toggle for the mobile menu. Hidden
-   on desktop; shown only inside the max-width media query below. */
-.nav-toggle { display: none; }
-.controls { display: flex; gap: 6px; align-items: center; }
-select, input[type="text"], textarea {
-  font: inherit; color: var(--ink); background: var(--card);
-  border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px;
-}
-button, .btn {
-  font: inherit; min-height: 44px; padding: 8px 16px; border-radius: 10px;
-  border: 1px solid var(--teal); background: var(--teal); color: #fff;
-  cursor: pointer; text-decoration: none; display: inline-block;
-}
-button.secondary, .btn.secondary { background: transparent; color: var(--teal); }
-[data-theme="dark"] button.secondary, [data-theme="dark"] .btn.secondary { color: #7fd4d8; border-color: #7fd4d8; }
-button:disabled { opacity: 0.55; cursor: not-allowed; }
-.card {
-  background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
-  padding: 16px; margin: 12px 0;
-  /* Stage 1 P1 Tier 4 (B01) — long unbroken strings (URLs pasted into
-     annotations/issues) wrap instead of overflowing the card on mobile. */
-  overflow-wrap: break-word;
-}
-/* Stage 1 P1 Tier 4 (B01) — horizontal-scroll region for wide tables on
-   mobile (vacancy table). The table keeps its layout; the region scrolls. */
-.table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
-.grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
-.stat { text-align: center; }
-.stat b { display: block; font-size: 1.8rem; line-height: 1.2; }
-.stat span { color: var(--muted); font-size: 0.85rem; }
-.alert {
-  border: 1px solid #b45309; border-inline-start: 6px solid #b45309;
-  background: color-mix(in srgb, var(--amber) 10%, var(--card));
-  border-radius: 10px; padding: 12px 14px; margin: 12px 0;
-}
-/* W4 (UI/UX Program 2) — light alert border: brand amber #f5a10b on a
-   white card is 2.10:1, below the 3:1 non-text bar; the darker amber
-   #b45309 is 5.02:1 vs the card (4.67:1 vs the amber tint). The tint
-   background keeps brand amber. Dark keeps brand amber (7.41:1 vs the
-   dark card). This rule sits BEFORE .alert.red/.alert.green so the
-   severity colours still win at equal specificity. */
-[data-theme="dark"] .alert { border-color: var(--amber); border-inline-start-color: var(--amber); }
-.alert.red { border-color: var(--red); border-inline-start-color: var(--red); background: color-mix(in srgb, var(--red) 8%, var(--card)); }
-.alert.green { border-color: var(--green); border-inline-start-color: var(--green); background: color-mix(in srgb, var(--green) 8%, var(--card)); }
-.badge {
-  display: inline-block; font-size: 0.75rem; font-weight: 700; padding: 2px 8px;
-  border-radius: 999px; background: var(--amber); color: #1b272b; margin-inline-end: 6px;
-}
-.badge.teal { background: var(--teal); color: #fff; }
-.badge.red { background: var(--red); color: #fff; }
-.badge.green { background: var(--green); color: #fff; }
-.badge.grey { background: #e3e8e7; color: #334; }
-[data-theme="dark"] .badge.grey { background: #2c3f42; color: #cfe0e0; }
-/* Stage 1 P1 Tier 4 (B04) — dark-mode green/red badges failed contrast
-   with white text (green 2.22:1, red 2.28:1). Dark foregrounds on the
-   same bright backgrounds: green #06231a on #4cc38a = 7.51:1, red
-   #3d0a06 on #ff8a80 = 7.39:1 (both 4.5:1+). Light-mode pairs already
-   pass (green 5.15:1, red 6.54:1) and are untouched. */
-[data-theme="dark"] .badge.green { background: var(--green); color: #06231a; }
-[data-theme="dark"] .badge.red { background: var(--red); color: #3d0a06; }
-.muted { color: var(--muted); font-size: 0.9rem; }
-table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
-th, td { border-bottom: 1px solid var(--line); padding: 8px 6px; text-align: start; vertical-align: top; }
-th { font-weight: 700; }
-.opt {
-  display: block; width: 100%; text-align: start; margin: 6px 0;
-  background: var(--card); color: var(--ink); border: 1px solid var(--border);
-}
-.opt:hover { border-color: var(--teal); }
-/* W4 (UI/UX Program 2) — dark hover border: light teal on the dark card
-   is 1.84:1; #7fd4d8 is 9.14:1 (same pattern as .opt.picked dark). */
-[data-theme="dark"] .opt:hover { border-color: #7fd4d8; }
-/* U1 (F6.2) — a picked-but-unrevealed option: neutral teal border
-   (never green before reveal). Dark override follows the existing
-   #7fd4d8 pattern (see .shell-nav-active above). */
-.opt.picked { border-color: var(--teal); border-width: 2px; }
-[data-theme="dark"] .opt.picked { border-color: #7fd4d8; }
-.opt.picked-correct { border-color: var(--green); background: color-mix(in srgb, var(--green) 12%, var(--card)); }
-.opt.picked-wrong { border-color: var(--red); background: color-mix(in srgb, var(--red) 12%, var(--card)); }
-.opt.show-correct { border-color: var(--green); }
-.heat { display: inline-block; width: 14px; height: 14px; border-radius: 4px; margin-inline-end: 6px; vertical-align: -2px; }
-.heat.red { background: var(--red); } .heat.yellow { background: var(--amber); } .heat.green { background: var(--green); }
-.bar { height: 10px; background: var(--line); border-radius: 999px; overflow: hidden; }
-.bar > i { display: block; height: 100%; background: var(--teal); }
-/* U1 (F3.1) — dark-mode bar fill: teal on the dark track fails
-   contrast (1.30:1); #7fd4d8 passes (6.49:1). */
-[data-theme="dark"] .bar > i { background: #7fd4d8; }
-.chatlog { display: flex; flex-direction: column; gap: 10px; margin: 12px 0; }
-.msg {
-  padding: 10px 12px; border-radius: 12px; max-width: 92%; white-space: pre-wrap;
-  /* Stage 1 P1 Tier 4 (B01) — long URLs in tutor answers wrap instead of
-     pushing the message bubble off-screen on narrow viewports. */
-  overflow-wrap: break-word;
-}
-.msg.user { align-self: flex-end; background: var(--teal); color: #fff; }
-.msg.ai { align-self: flex-start; background: var(--card); border: 1px solid var(--line); }
-.msg.sys { align-self: center; background: color-mix(in srgb, var(--amber) 14%, var(--card)); font-size: 0.9rem; }
-.flashcard {
-  min-height: 180px; display: flex; align-items: center; justify-content: center;
-  text-align: center; font-size: 1.15rem; cursor: pointer; padding: 24px;
-  /* Stage 1 P1 Tier 4 (B05) — the card surface is a native <button> now;
-     the button rule sets white text, which would be invisible on the card
-     background. The card background/border already win over the button
-     rule by specificity; the ink colour must be set explicitly. */
-  color: var(--ink); width: 100%;
-}
-/* Stage 3 part 2 — 3D flashcard flip (see src/app/flashcards/page.tsx).
-   .flip-scene supplies the perspective; .flip-inner (the <button>
-   itself) rotates on the Y axis via motion; both faces share one grid
-   cell so the card height is the taller face, and the hidden face is
-   removed from view (backface-visibility) and from the accessibility
-   tree (aria-hidden in the JSX). .flip-inner comes AFTER .flashcard
-   in this file on purpose: same specificity, so its display:grid wins
-   over .flashcard's display:flex. Reduced-motion users never see
-   this: the page renders the plain instant-swap button instead. */
-.flip-scene { perspective: 1200px; }
-.flip-inner { display: grid; transform-style: preserve-3d; }
-.flip-face { grid-area: 1 / 1; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
-.flip-back { transform: rotateY(180deg); }
-/* Stage 1 P1 Tier 4 (B02/B05) — visible keyboard focus everywhere. Teal
-   on light backgrounds, light teal on dark backgrounds, white inside the
-   teal header bar. Mouse users see no change (:focus-visible only).
-   Step 2a — the colour now comes from the --focus-ring semantic token
-   (same values: teal #09555e light / #7fd4d8 dark). The report's
-   suggested purple (#7C3AED, 5.49:1) was evaluated and NOT adopted:
-   the existing teal pair has HIGHER contrast (8.19:1 light, 10.45:1
-   dark — computed, see scripts/test-contrast.mjs) and changing it
-   would be a wholesale visual change for no accessibility gain. */
-:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
-[data-theme="dark"] :focus-visible { outline-color: #7fd4d8; }
-.topbar :focus-visible { outline-color: #fff; }
-footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.85rem; }
-@media (max-width: 640px) {
-  .nav a { padding: 6px 7px; font-size: 0.83rem; }
-  /* W4 (UI/UX Program 2) — M09: was padding-bottom: 120px, a pre-spacer
-     allowance for the sticky player. The 72px .quran-player-spacer now
-     covers the player, and the footer is the ONLY .container user, so
-     the two allowances stacked to ~192px of trailing gap (120px even
-     with the player closed). 48px keeps the footer clear of the player
-     via the spacer. Desktop .container padding (0 16px 96px) unchanged. */
-  .container { padding-bottom: 48px; }
-  /* Stage 1 P1 Tier 4 (B02) — the 14 nav links wrapped into ~299px of
-     sticky header on mobile. On narrow viewports the links collapse
-     behind the hamburger toggle: hidden until .open, then a full-width
-     vertical list on their own row. Desktop layout is unchanged. */
-  .nav-toggle {
-    display: inline-flex; align-items: center; justify-content: center;
-    min-height: 36px; min-width: 44px; padding: 4px 10px;
-    border-color: #fff; background: transparent; color: #fff;
-    margin-inline-start: auto;
-  }
-  .nav { display: none; width: 100%; flex-direction: column; gap: 2px; margin-inline-start: 0; }
-  .nav.open { display: flex; }
-  .nav.open a { min-height: 44px; }
-}
-
-  /* ---- Step 2a — semantic token system (report's exact values).
-     No wholesale redesign: tokens alias the existing brand variables
-     wherever the value matches (--paper/--ink/--teal/--muted). Values
-     that differ from legacy variables (--border, dark --surface-card,
-     dark --text-secondary) are defined EXACTLY as the report specifies
-     and are used by NEW styles only; legacy components keep rendering
-     from --line/--card/--muted unchanged. Every pair's contrast ratio
-     is COMPUTED (not rounded) in scripts/test-contrast.mjs, including
-     the report's claimed ratios and the old 2.22:1 badge regression. */
-  :root {
+    --paper: #fafaf8;
+    --card: #ffffff;
+    --surface2: #f4f4f0;
+    --ink: #16191d;
+    --muted: #565e68;
+    --ink3: #8a919b;
+    --line: #e8e6df;
+    --line2: #efede6;
+    --teal: #0b5f56;
+    --teal-dark: #084a43;
+    --teal-strong: #084a43;
+    --teal-tint: #e7f2f0;
+    --teal-tint2: #d3e8e3;
+    --on-teal: #ffffff;
+    --amber: #e8a33d;
+    --amber-text: #9a6206;
+    --amber-tint: #fbf3e2;
+    --on-amber: #16191d;
+    --green: #1e7d46;
+    --red: #b3261e;
+    --yellow: #9a6206;
+    --radius: 18px;
+    --shadow-card: 0 1px 2px rgba(22, 25, 29, 0.04), 0 8px 24px -16px rgba(22, 25, 29, 0.12);
+    --shadow-sheet: 0 24px 64px -16px rgba(22, 25, 29, 0.28);
+    --bar-neutral: #dcd9cf;
+    /* semantic aliases (Step-2a names, v2 values) */
     --surface-page: var(--paper);
     --surface-card: var(--card);
-    --surface-raised: #f7f8f5;
+    --surface-raised: var(--surface2);
     --text-primary: var(--ink);
     --text-secondary: var(--muted);
-    /* W4 (UI/UX Program 2) — --border is the COMPONENT-boundary token
-       (form controls, option buttons, shadcn --color-input): it must pass
-       3:1 vs its surface. #a9b8b9 was 2.05:1 vs a white card; #7a8b8c is
-       3.56:1 vs card / 3.43:1 vs paper. --line keeps its old value and
-       stays the decorative hairline (card/table/divider borders). Dark
-       --border #587276 already passes (3.03:1 vs card) and is unchanged. */
-    --border: #7a8b8c;
+    --border: #7a8288;
     --brand-primary: var(--teal);
-    --on-primary: #ffffff;
-    /* W4 (UI/UX Program 2) — on-amber is the foreground for text on the
-       theme-invariant amber surface. It must NOT follow ink: in dark
-       mode ink is #e8efef, which on amber is 1.81:1; dark ink #1b272b
-       on amber is 7.28:1 in BOTH themes. Drives the accent-foreground
-       mapping. */
-    --on-amber: #1b272b;
-    --link: #09555e;
-    --selected-bg: #d9f0ef;
-    --selected-text: #1b272b;
-    --focus-ring: #09555e;
-    --status-warning-bg: #fff4d6;
-    --status-warning-text: #7a4b00;
-    --status-success-bg: #dcfce7;
+    --on-primary: var(--on-teal);
+    --link: var(--teal);
+    --selected-bg: var(--teal-tint);
+    --selected-text: var(--teal-strong);
+    --focus-ring: var(--teal);
+    --status-warning-bg: var(--amber-tint);
+    --status-warning-text: var(--amber-text);
+    --status-success-bg: #e6f2ea;
     --status-success-text: #14532d;
-    --status-error-bg: #fde2e2;
+    --status-error-bg: #fbeaea;
     --status-error-text: #8b1e1e;
-    /* W4 (UI/UX Program 2) — info pair (NEW, no component consumes it
-       yet; .sbadge-info below is its only consumer). Blue, distinct from
-       success green / warning amber / reviewed teal / neutral grey.
-       Computed 7.15:1. */
-    --status-info-bg: #dbeafe;
-    --status-info-text: #1e40af;
-    --status-neutral-bg: #e3e8e7;
-    --status-neutral-text: #333344;
-    /* Owner-reviewed is LOCAL personal review, never certification:
-       its pair is a teal-tinted neutral, deliberately NOT the success
-       green. Computed 7.80:1 (light) / 10.33:1 (dark). */
-    --status-reviewed-bg: #dce9e7;
-    --status-reviewed-text: #1f4a52;
-    --disabled-text: #667477;
-    --disabled-bg: #f1f0e8;
-    /* UI/UX Program 4 (DESIGN.md §2.2) — additive navy/indigo/violet
-       premium layer. Every existing token above keeps its exact value;
-       violet is never a status/verdict colour. Contrast pairs are
-       computed in DESIGN.md §2.3 (white on hero worst stop 8.98:1,
-       muted on page wash 4.90:1). Tokens live INSIDE this Step-2a
-       block so it stays the last :root block (test-contrast pin). */
-    --p4-navy-900: #0f1b3d;
-    --p4-navy-800: #16265c;
-    --p4-indigo-800: #3730a3;
-    --p4-indigo-700: #4338ca;
-    --p4-violet-700: #5b21b6;
-    --p4-violet-600: #7c3aed;
-    --p4-violet-100: #ede9fe;
-    --p4-indigo-100: #e0e7ff;
-    --p4-accent-text: #5b21b6;
-    --p4-on-gradient: #ffffff;
-    --p4-on-gradient-2: #ddd6fe;
-    --p4-gradient-hero: linear-gradient(135deg, #0f1b3d 0%, #312e81 52%, #5b21b6 100%);
-    --p4-gradient-cta: linear-gradient(135deg, #3730a3 0%, #6d28d9 100%);
-    --p4-gradient-page: linear-gradient(180deg, #fdfbf1 0%, #eef0fb 55%, #e9f2f1 100%);
-    --p4-glass-bg: color-mix(in srgb, #ffffff 78%, transparent);
-    --p4-glass-border: color-mix(in srgb, #5b21b6 16%, #dfe7e5);
-    --p4-shadow-card: 0 1px 2px rgb(15 27 61 / 0.06), 0 10px 28px -14px rgb(49 46 129 / 0.22);
-    --p4-shadow-lift: 0 2px 4px rgb(15 27 61 / 0.08), 0 18px 38px -16px rgb(49 46 129 / 0.30);
-    --p4-shadow-pop: 0 24px 56px -20px rgb(15 27 61 / 0.38);
-    --p4-glow: 0 0 0 1px rgb(124 58 237 / 0.18), 0 8px 32px -8px rgb(124 58 237 / 0.35);
-    --p4-radius-card: 20px;
-    --p4-radius-hero: 28px;
-    --p4-radius-control: 14px;
+    --status-info-bg: var(--teal-tint);
+    --status-info-text: var(--teal-strong);
+    --status-neutral-bg: var(--surface2);
+    --status-neutral-text: var(--muted);
+    --status-reviewed-bg: var(--teal-tint2);
+    --status-reviewed-text: var(--teal-strong);
+    --disabled-text: #6e767e;
+    --disabled-bg: var(--surface2);
+    /* shadcn-only */
+    --secondary: var(--surface2);
+    --muted-surface: var(--surface2);
+    --destructive-foreground: #ffffff;
+    --ring: var(--teal);
+    --chart-1: #0b5f56;
+    --chart-2: #9a6206;
+    --chart-3: #1e7d46;
+    --chart-4: #565e68;
+    --chart-5: #16191d;
   }
   [data-theme="dark"] {
+    --paper: #0d100e;
+    --card: #151916;
+    --surface2: #1c211d;
+    --ink: #ecefea;
+    --muted: #9ba39c;
+    --ink3: #6e766f;
+    --line: rgba(236, 239, 234, 0.09);
+    --line2: rgba(236, 239, 234, 0.05);
+    --teal: #4fb3a9;
+    --teal-dark: #7cc9c0;
+    --teal-strong: #7cc9c0;
+    --teal-tint: rgba(79, 179, 169, 0.14);
+    --teal-tint2: rgba(79, 179, 169, 0.22);
+    --on-teal: #06231f;
+    --amber: #f0b24a;
+    --amber-text: #f0b24a;
+    --amber-tint: rgba(240, 178, 74, 0.14);
+    --on-amber: #16191d;
+    --green: #4cc38a;
+    --red: #ff8a80;
+    --yellow: #f0b24a;
+    --shadow-card: none;
+    --shadow-sheet: 0 24px 64px -16px rgba(0, 0, 0, 0.5);
+    --bar-neutral: #2c332d;
     --surface-page: var(--paper);
-    --surface-card: #172326;
-    --surface-raised: #202a2d;
+    --surface-card: var(--card);
+    --surface-raised: var(--surface2);
     --text-primary: var(--ink);
-    --text-secondary: #b5c5c7;
-    --border: #587276;
-    --brand-primary: #7fd4d8;
-    --on-primary: #10191c;
-    /* W4 — same value as light (see light block). */
-    --on-amber: #1b272b;
-    --link: #7fd4d8;
-    --selected-bg: #12383d;
-    --selected-text: #d5f5f3;
-    --focus-ring: #7fd4d8;
-    --status-warning-bg: #3b2800;
-    --status-warning-text: #ffd166;
-    --status-success-bg: #12351f;
+    --text-secondary: var(--muted);
+    --border: #667068;
+    --brand-primary: var(--teal);
+    --on-primary: var(--on-teal);
+    --link: var(--teal);
+    --selected-bg: var(--teal-tint);
+    --selected-text: #a8dcd4;
+    --focus-ring: var(--teal);
+    --status-warning-bg: var(--amber-tint);
+    --status-warning-text: var(--amber-text);
+    --status-success-bg: rgba(76, 195, 138, 0.14);
     --status-success-text: #9be7b0;
-    --status-error-bg: #4a1713;
+    --status-error-bg: rgba(255, 138, 128, 0.14);
     --status-error-text: #ffb4ab;
-    /* W4 — info pair (NEW). Computed 10.34:1. */
-    --status-info-bg: #172554;
-    --status-info-text: #bfdbfe;
-    --status-neutral-bg: #2c3f42;
-    --status-neutral-text: #cfe0e0;
-    --status-reviewed-bg: #1e3236;
-    --status-reviewed-text: #c9e8e6;
-    --disabled-text: #718084;
-    --disabled-bg: #202a2d;
-    /* UI/UX Program 4 dark overrides (DESIGN.md §2.2). The navy/violet
-       scale, on-gradient colours and radii inherit from the light
-       Step-2a block above; only theme-dependent values change here.
-       White on the dark CTA gradient is 7.90 to 5.70 (DESIGN.md §2.3). */
-    --p4-accent-text: #c4b5fd;
-    --p4-gradient-hero: linear-gradient(135deg, #0b1020 0%, #1e1b4b 52%, #4c1d95 100%);
-    --p4-gradient-cta: linear-gradient(135deg, #4338ca 0%, #7c3aed 100%);
-    --p4-gradient-page: linear-gradient(180deg, #0b1020 0%, #10191c 55%, #1a1033 100%);
-    --p4-glass-bg: color-mix(in srgb, #16213a 72%, transparent);
-    --p4-glass-border: color-mix(in srgb, #a78bfa 22%, #2c3f42);
-    --p4-shadow-card: inset 0 1px 0 rgb(255 255 255 / 0.05), 0 12px 30px -16px rgb(0 0 0 / 0.65);
-    --p4-shadow-lift: inset 0 1px 0 rgb(255 255 255 / 0.07), 0 20px 42px -18px rgb(0 0 0 / 0.75);
-    --p4-shadow-pop: 0 28px 60px -20px rgb(0 0 0 / 0.80);
-    --p4-glow: 0 0 0 1px rgb(167 139 250 / 0.28), 0 8px 36px -8px rgb(139 92 246 / 0.45);
+    --status-info-bg: var(--teal-tint);
+    --status-info-text: #a8dcd4;
+    --status-neutral-bg: var(--surface2);
+    --status-neutral-text: var(--muted);
+    --status-reviewed-bg: var(--teal-tint2);
+    --status-reviewed-text: #a8dcd4;
+    --disabled-text: #9ba39c;
+    --disabled-bg: var(--surface2);
+    --secondary: var(--surface2);
+    --muted-surface: var(--surface2);
+    --destructive-foreground: #3d0a06;
+    --ring: var(--teal);
+    --chart-1: #4fb3a9;
+    --chart-2: #f0b24a;
+    --chart-3: #4cc38a;
+    --chart-4: #9ba39c;
+    --chart-5: #ecefea;
   }
 
-  /* Step 2a — semantic status badges. Text + icon + explanation (title
-     + aria-label in the component); hue is NEVER the only signal.
-     Tones never merge distinct meanings: official/source-confirmed is
-     the ONLY success-green tone; owner-reviewed uses the reviewed
-     neutral; draft/proxy share the neutral family but differ in text,
-     icon AND border style (proxy is dashed); partial/unknown share the
-     warning family but differ in text, icon AND border style (unknown
-     is dotted). */
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--font-sans-arabic), "Noto Sans Arabic", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    font-size: 15px;
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+  [dir="rtl"] body { line-height: 1.8; }
+  a { color: var(--link); }
+  /* Anchored content clears the sticky top bar. */
+  [id] { scroll-margin-top: 76px; }
+  h1, h2, h3 {
+    font-family: var(--font-sans-arabic), "Noto Sans Arabic", system-ui, sans-serif;
+    margin: 0.4em 0;
+    color: var(--ink);
+  }
+  h1 { font-size: 26px; line-height: 32px; font-weight: 650; letter-spacing: -0.02em; }
+  h2 { font-size: 20px; line-height: 26px; font-weight: 600; letter-spacing: -0.01em; }
+  h3 { font-size: 16px; line-height: 22px; font-weight: 600; }
+  /* Urdu: no letterspacing (breaks joining), taller line-height. */
+  [dir="rtl"] h1, [dir="rtl"] h2, [dir="rtl"] h3 { letter-spacing: 0; line-height: 1.55; }
+
+  .container { max-width: 1080px; margin: 0 auto; padding: 0 20px 48px; }
+  @media (min-width: 768px) {
+    .container { padding-inline: 40px; }
+  }
+
+  /* Legacy topbar/nav (Nav.tsx is retired; kept compiling + quiet). */
+  .topbar {
+    position: sticky; top: 0; z-index: 20;
+    background: var(--card); color: var(--ink);
+    border-bottom: 1px solid var(--line);
+    padding: 10px 16px;
+  }
+  .topbar-inner { max-width: 1080px; margin: 0 auto; display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+  .brand { font-weight: 650; font-size: 1rem; color: var(--ink); text-decoration: none; letter-spacing: -0.01em; }
+  [dir="rtl"] .brand { letter-spacing: 0; }
+  .brand small { display: block; font-weight: 400; font-size: 0.75rem; color: var(--muted); }
+  .nav { display: flex; gap: 4px; flex-wrap: wrap; margin-inline-start: auto; }
+  .nav a {
+    color: var(--muted); text-decoration: none; padding: 6px 10px; border-radius: 12px;
+    font-size: 0.9rem; min-height: 44px; display: inline-flex; align-items: center;
+  }
+  .nav a.active { background: var(--selected-bg); color: var(--selected-text); font-weight: 600; }
+  .nav-toggle { display: none; }
+  .controls { display: flex; gap: 6px; align-items: center; }
+
+  select, input[type="text"], input[type="search"], textarea {
+    font: inherit; color: var(--ink); background: var(--card);
+    border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px;
+    min-height: 44px;
+  }
+  select { max-width: 100%; }
+  input[type="text"], input[type="search"], textarea { min-width: 0; }
+  ::placeholder { color: var(--muted); opacity: 1; }
+
+  button, .btn {
+    font: inherit; font-weight: 600; min-height: 44px; padding: 10px 18px; border-radius: 12px;
+    border: 1px solid transparent; background: var(--teal); color: var(--on-teal);
+    cursor: pointer; text-decoration: none; display: inline-block;
+    transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, transform 120ms ease;
+  }
+  button.secondary, .btn.secondary { background: var(--card); color: var(--teal-strong); border-color: var(--border); }
+  [data-theme="dark"] button.secondary, [data-theme="dark"] .btn.secondary { color: var(--teal); }
+  button:disabled { opacity: 0.55; cursor: not-allowed; }
+  button:active:not(:disabled), .btn:active { transform: scale(0.98); }
+
+  .card {
+    background: var(--card); border: 1px solid var(--line); border-radius: var(--radius);
+    box-shadow: var(--shadow-card);
+    padding: 20px; margin: 12px 0;
+    overflow-wrap: break-word;
+    min-width: 0;
+  }
+  .table-scroll { overflow-x: auto; -webkit-overflow-scrolling: touch; }
+  .grid { display: grid; gap: 16px; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); }
+  .stat { text-align: center; }
+  .stat b { display: block; font-size: 28px; line-height: 32px; font-weight: 650; font-variant-numeric: tabular-nums; }
+  .stat span { color: var(--muted); font-size: 13px; }
+
+  /* Alerts become quiet notes: tint + 3px inline-start rule, hairline
+     elsewhere. Severity is carried by text + rule colour, never a
+     filled warning box. */
+  .alert {
+    border: 1px solid var(--line); border-inline-start: 3px solid var(--amber-text);
+    background: var(--amber-tint);
+    border-radius: 12px; padding: 14px 16px; margin: 12px 0;
+    overflow-wrap: break-word;
+  }
+  .alert.red { border-inline-start-color: var(--red); background: var(--status-error-bg); }
+  .alert.green { border-inline-start-color: var(--green); background: var(--status-success-bg); }
+
+  .badge {
+    display: inline-block; font-size: 12px; font-weight: 600; padding: 2px 8px;
+    border-radius: 999px; background: var(--amber-tint); color: var(--amber-text); margin-inline-end: 6px;
+    font-variant-numeric: tabular-nums;
+  }
+  .badge.teal { background: var(--teal); color: var(--on-teal); }
+  .badge.red { background: var(--red); color: #ffffff; }
+  .badge.green { background: var(--green); color: #ffffff; }
+  .badge.grey { background: var(--surface2); color: var(--muted); }
+  [data-theme="dark"] .badge.green { color: #06231a; }
+  [data-theme="dark"] .badge.red { color: #3d0a06; }
+
+  .muted { color: var(--muted); font-size: 13px; line-height: 18px; }
+  [dir="rtl"] .muted { line-height: 23px; }
+  table { width: 100%; border-collapse: collapse; font-size: 14px; font-variant-numeric: tabular-nums; }
+  th, td { border-bottom: 1px solid var(--line2); padding: 10px 8px; text-align: start; vertical-align: top; }
+  th { font-weight: 600; color: var(--muted); font-size: 13px; }
+
+  /* Options: 56-60px rows, letter-chip friendly, fill sweep on pick.
+     The sweep is a background-size transition (180ms), not a
+     decorative gradient. */
+  .opt {
+    display: block; width: 100%; text-align: start; margin: 8px 0;
+    min-height: 56px; padding: 14px 16px; border-radius: 12px;
+    background-color: var(--card); color: var(--ink); border: 1px solid var(--border);
+    background-image: linear-gradient(var(--teal-tint), var(--teal-tint));
+    background-repeat: no-repeat;
+    background-size: 0% 100%;
+    background-position: left center;
+    transition: background-size 180ms ease, border-color 150ms ease, transform 120ms ease;
+    font-weight: 500;
+  }
+  [dir="rtl"] .opt { background-position: right center; }
+  .opt.picked { border-color: var(--teal); background-size: 100% 100%; }
+  .opt.picked-correct {
+    border-color: var(--green); background-size: 100% 100%;
+    background-image: linear-gradient(var(--status-success-bg), var(--status-success-bg));
+  }
+  .opt.picked-wrong {
+    border-color: var(--red); background-size: 100% 100%;
+    background-image: linear-gradient(var(--status-error-bg), var(--status-error-bg));
+  }
+  .opt.show-correct {
+    border-color: var(--green); background-size: 100% 100%;
+    background-image: linear-gradient(var(--status-success-bg), var(--status-success-bg));
+  }
+
+  .heat { display: inline-block; width: 14px; height: 14px; border-radius: 4px; margin-inline-end: 6px; vertical-align: -2px; }
+  .heat.red { background: var(--red); }
+  .heat.yellow { background: var(--amber); }
+  .heat.green { background: var(--green); }
+
+  /* Hairline bar with end-cap dot. */
+  .bar { height: 6px; background: var(--surface2); border-radius: 999px; position: relative; }
+  .bar > i {
+    display: block; height: 100%; background: var(--teal); border-radius: 999px; position: relative;
+    transition: width 700ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .bar > i::after {
+    content: ""; position: absolute; top: 50%; inset-inline-end: 0;
+    width: 11px; height: 11px; border-radius: 50%;
+    background: var(--teal); border: 2px solid var(--paper);
+    transform: translate(50%, -50%);
+  }
+  [dir="rtl"] .bar > i::after { transform: translate(-50%, -50%); }
+
+  .chatlog { display: flex; flex-direction: column; gap: 10px; margin: 12px 0; }
+  .msg {
+    padding: 12px 16px; border-radius: 18px; max-width: 92%; white-space: pre-wrap;
+    overflow-wrap: break-word;
+  }
+  .msg.user { align-self: flex-end; background: var(--teal); color: var(--on-teal); }
+  .msg.ai { align-self: flex-start; background: var(--card); border: 1px solid var(--line); }
+  .msg.sys { align-self: center; background: var(--amber-tint); font-size: 13px; border-radius: 12px; }
+
+  .flashcard {
+    min-height: 180px; display: flex; align-items: center; justify-content: center;
+    text-align: center; font-size: 18px; line-height: 26px; cursor: pointer; padding: 24px;
+    color: var(--ink); width: 100%;
+  }
+  .flip-scene { perspective: 1200px; }
+  .flip-inner { display: grid; transform-style: preserve-3d; }
+  .flip-face { grid-area: 1 / 1; backface-visibility: hidden; -webkit-backface-visibility: hidden; }
+  .flip-back { transform: rotateY(180deg); }
+
+  :focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+
+  footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line2); color: var(--muted); font-size: 13px; }
+
+  @media (max-width: 640px) {
+    .nav a { padding: 6px 7px; font-size: 0.83rem; }
+    .nav-toggle {
+      display: inline-flex; align-items: center; justify-content: center;
+      min-height: 44px; min-width: 44px; padding: 4px 10px;
+      border-color: var(--border); background: transparent; color: var(--ink);
+      margin-inline-start: auto;
+    }
+    .nav { display: none; width: 100%; flex-direction: column; gap: 2px; margin-inline-start: 0; }
+    .nav.open { display: flex; }
+    .nav.open a { min-height: 44px; }
+  }
+
+  /* Semantic status badges: one quiet system. Text + icon +
+     explanation (title/aria-label in the component); hue is never
+     the only signal. Border style still distinguishes proxy
+     (dashed) / unknown (dotted) / extracted (dashed). */
   .sbadge {
     display: inline-flex; align-items: center; gap: 4px;
-    font-size: 0.75rem; font-weight: 700; padding: 2px 8px;
+    font-size: 12px; font-weight: 600; padding: 2px 8px;
     border-radius: 999px; border: 1px solid transparent;
     margin-inline-end: 6px;
-    /* Step 3b-audit F21 — badges WRAP. The verbatim confidence
-       strings (up to 137 chars) rendered ~869px wide with nowrap
-       and broke the 360px screen. max-width + min-width: 0 keep
-       the badge inside any flex/grid ancestor; the text wraps
-       onto its own lines instead of forcing horizontal overflow. */
     white-space: normal; max-width: 100%; min-width: 0;
     overflow-wrap: break-word; text-align: start;
   }
@@ -515,43 +424,16 @@ footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line);
   .sbadge-topic { background: var(--selected-bg); color: var(--selected-text); }
   .sbadge-extracted { background: var(--selected-bg); color: var(--selected-text); border-style: dashed; border-color: var(--selected-text); }
   .sbadge-error { background: var(--status-error-bg); color: var(--status-error-text); }
-  /* W4 — info badge (NEW token pair; no component renders it yet). */
   .sbadge-info { background: var(--status-info-bg); color: var(--status-info-text); }
 
-  /* Step 2a — sidebar active link: selected surface + 2px LOGICAL
-     border (inline-start side, correct in LTR and RTL) + aria-current
-     in the JSX. Hue alone never marks the current route. */
+  /* Sidebar active link: selected surface + 2px logical border +
+     aria-current in the JSX. */
   .shell-nav-active {
     background: var(--selected-bg) !important;
     color: var(--selected-text) !important;
     border-inline-start: 2px solid var(--teal);
   }
-  [data-theme="dark"] .shell-nav-active {
-    border-inline-start-color: #7fd4d8;
-  }
-
-  /* Step 2a (P1.1) — selects never exceed their container (the home
-     pattern select's long option labels stretched its card at 360px).
-     A standalone rule: the legacy select/input/textarea rule above is
-     left verbatim. */
-  select { max-width: 100%; }
-  /* Step 2a (P1.1) — flex children shrink below content width by
-     default in the rows the report flagged (tutor/library/issues);
-     the row-level min-width:0 is set inline where the row lives, and
-     this guards any other flex input against the same overflow. */
-  input[type="text"], input[type="search"], textarea { min-width: 0; }
-
-  /* ---- Stage 3 shell helpers (plain CSS for the two
-     direction-sensitive bits that Tailwind logical properties cannot
-     express on their own). ---- */
-  /* Directional icons (collapse chevron) flip in RTL so they keep
-     pointing "inward". Applied via className="shell-flip-rtl". */
-  [dir="rtl"] .shell-flip-rtl {
-    transform: scaleX(-1);
-  }
-  /* Skip link: visually hidden until keyboard focus, then a visible
-     fixed chip at the inline-start corner (logical inset: correct
-     side in both LTR and RTL). */
+  [dir="rtl"] .shell-flip-rtl { transform: scaleX(-1); }
   .shell-skip-link {
     position: absolute;
     width: 1px;
@@ -567,31 +449,28 @@ footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line);
     width: auto;
     height: auto;
     clip: auto;
-    z-index: 50;
+    z-index: 70;
     background: var(--teal);
-    color: #fff;
-    padding: 8px 14px;
-    border-radius: 8px;
+    color: var(--on-teal);
+    padding: 10px 14px;
+    border-radius: 12px;
+    min-height: 44px;
   }
-  /* Stage 4B (Quran audio) — sticky mini player + note example
-     blocks. The bar is ONE row at every width: the label truncates
-     with an ellipsis (min-width: 0 + nowrap) and the buttons never
-     shrink, so at 360px nothing wraps and the bar stays ~61px tall.
-     The in-flow spacer (72px) below the shell keeps the last page
-     content scrollable above the fixed bar. Safe-area padding keeps
-     the bar clear of the iPhone home indicator. */
+
+  /* Quran sticky player: opaque bar; StickyPlayer positions it above
+     the mobile bottom nav (inline bottom) and reserves spacer space. */
   .quran-player {
     position: fixed;
     bottom: 0;
     inset-inline: 0;
-    z-index: 40;
+    z-index: 45;
     display: flex;
     align-items: center;
     gap: 8px;
     background: var(--card);
     border-top: 1px solid var(--line);
     padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
-    box-shadow: 0 -2px 12px rgba(0, 0, 0, 0.12);
+    box-shadow: var(--shadow-sheet);
   }
   .quran-player button {
     padding: 8px 10px;
@@ -605,27 +484,26 @@ footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line);
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-    font-size: 0.9rem;
+    font-size: 13px;
   }
   .quran-repeat-on {
     background: var(--teal);
-    color: #fff;
+    color: var(--on-teal);
   }
-  .quran-player-spacer {
-    height: 72px;
+  .quran-player-spacer { height: 72px; }
+  /* Player sits ABOVE the mobile bottom nav when it is present
+     (StickyPlayer adds .quran-player-above-nav); the spacer grows
+     by the same offset via --player-nav-offset. */
+  @media (max-width: 767px) {
+    :root { --player-nav-offset: 65px; }
+    .quran-player-above-nav { bottom: calc(65px + env(safe-area-inset-bottom)); }
   }
-  .quran-examples {
+  .quran-examples { margin-top: 12px; }
+  .quran-example {
+    border-top: 1px solid var(--line2);
+    padding-top: 12px;
     margin-top: 12px;
   }
-  .quran-example {
-    border-top: 1px solid var(--line);
-    padding-top: 8px;
-    margin-top: 8px;
-  }
-  /* Ayah text: the site's Arabic font stack (Noto Sans Arabic, the
-     only font — see layout.tsx), larger with generous line-height
-     for the fully-vocalized Uthmani script. Direction comes from
-     dir="rtl" on the element, never from CSS. */
   .quran-ayah {
     font-size: 1.3rem;
     line-height: 2;
@@ -634,337 +512,389 @@ footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line);
 } /* end @layer base */
 
 /* =====================================================================
-   UI/UX Program 4 — component classes (DESIGN.md §2.5/§2.6).
-   Additive only: these beat the legacy base rules above, lose to tw:
-   utilities, and never restyle verdict/status/focus semantics.
-   Transitions animate transform/opacity/box-shadow/background-color
-   only (160-240ms, cubic-bezier(.22,.61,.36,1)); the single
-   prefers-reduced-motion block at the end kills every .p4-* motion.
-   Blur budget: at most 2 backdrop-blur layers per viewport — .p4-glass
-   is for shell surfaces (topbar, AskBar, account menu, drawer) only,
-   never list cards, tables, options or chat bubbles.
+   Arch component classes — the page-worker contract (W1).
+   .arch-card .arch-card-static .arch-btn .arch-btn-primary
+   .arch-btn-quiet .arch-chip .arch-chip-selected .arch-eyebrow
+   .arch-display .arch-title .arch-heading .arch-body .arch-small
+   .arch-num .arch-row .arch-list .arch-note .arch-disclosure
+   .arch-bar .arch-empty .arch-skeleton .arch-progress .arch-option
+   (+ .picked/.picked-correct/.picked-wrong/.show-correct)
+   .arch-sheet .arch-scrim .arch-bottomnav .arch-topbar .arch-sidebar
+   .arch-toast .arch-toast-host
    ===================================================================== */
 @layer components {
-  /* Page wash: static pale/deep gradient behind everything (exam
-     routes included — it does not animate). Fixed + z-index -1 +
-     pointer-events none, so it can never cause overflow or block
-     input. Text on the wash extremes is AA (DESIGN.md §2.3). */
-  body::before {
-    content: "";
-    position: fixed;
-    inset: 0;
-    z-index: -1;
-    pointer-events: none;
-    background: var(--p4-gradient-page);
-  }
-
-  /* Cards. .p4-card = interactive (hover lift, desktop pointers only);
-     .p4-card-static = exam/results/long-text surfaces (no lift, no
-     padding of its own so it can layer over .card/.alert geometry). */
-  .p4-card,
-  .p4-card-static {
+  .arch-card,
+  .arch-card-static {
     background: var(--card);
     color: var(--ink);
     border: 1px solid var(--line);
-    border-radius: var(--p4-radius-card);
-    box-shadow: var(--p4-shadow-card);
+    border-radius: 18px;
+    box-shadow: var(--shadow-card);
+    padding: 20px;
     overflow-wrap: break-word;
     min-width: 0;
   }
-  .p4-card {
-    padding: 20px;
-    transition: transform 180ms cubic-bezier(.22,.61,.36,1),
-      box-shadow 180ms cubic-bezier(.22,.61,.36,1);
-  }
   @media (min-width: 768px) {
-    .p4-card { padding: 24px; }
+    .arch-card, .arch-card-static { padding: 24px; }
   }
-  @media (hover: hover) and (pointer: fine) {
-    .p4-card:hover {
-      transform: translateY(-2px);
-      box-shadow: var(--p4-shadow-lift);
-    }
-  }
-  a.p4-card { text-decoration: none; }
+  .arch-card { transition: transform 180ms ease, border-color 150ms ease; }
+  a.arch-card { text-decoration: none; display: block; }
 
-  /* Hero band: navy to indigo to violet gradient, white text (worst
-     stop 8.98:1 light / 10.95:1 dark), slow background-position drift.
-     Decorative orbs are desktop-only blurred divs (.p4-hero-orb). */
-  .p4-hero {
-    position: relative;
-    overflow: hidden;
-    isolation: isolate;
-    border-radius: var(--p4-radius-hero);
-    background: var(--p4-gradient-hero);
-    background-size: 160% 160%;
-    color: var(--p4-on-gradient);
-    box-shadow: var(--p4-shadow-lift);
-    padding: 24px 20px;
-    animation: p4-hero-drift 14s ease-in-out infinite alternate;
-  }
-  @media (min-width: 768px) {
-    .p4-hero { padding: 32px; }
-  }
-  .p4-hero > :not(.p4-hero-orb) { position: relative; z-index: 1; }
-  .p4-hero a { color: var(--p4-on-gradient); }
-  /* Ghost buttons keep ink text on their light glass surface even
-     inside the hero (white on that composite would fail AA). */
-  .p4-hero .p4-btn-ghost { color: var(--ink); }
-  .p4-hero-orb {
-    display: none;
-    position: absolute;
-    width: 220px;
-    height: 220px;
-    border-radius: 999px;
-    pointer-events: none;
-    filter: blur(48px);
-    animation: p4-orb-float 7s ease-in-out infinite alternate;
-  }
-  @media (min-width: 768px) {
-    .p4-hero-orb { display: block; }
-  }
-  .p4-hero-orb-violet { background: rgb(124 58 237 / 0.55); top: -80px; inset-inline-end: -40px; }
-  .p4-hero-orb-teal { background: rgb(45 212 191 / 0.32); bottom: -100px; inset-inline-start: -30px; animation-delay: -3s; }
-  @keyframes p4-hero-drift {
-    from { background-position: 0% 50%; }
-    to { background-position: 100% 50%; }
-  }
-  @keyframes p4-orb-float {
-    from { transform: translateY(-6px); }
-    to { transform: translateY(6px); }
-  }
-
-  /* Buttons. Primary = CTA gradient pill (white text 7.10:1 worst
-     stop light, 5.70:1 dark). Ghost = glass/outline; ink text passes
-     on glass over both the page wash and the hero gradient (10.27:1
-     light / 12.78:1 dark over the worst hero stop). The interactive
-     boundary uses --border (3:1), not the decorative glass border. */
-  .p4-btn-primary,
-  .p4-btn-ghost {
+  .arch-btn,
+  .arch-btn-primary,
+  .arch-btn-quiet {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 8px;
     min-height: 44px;
-    padding: 10px 20px;
-    border-radius: 999px;
+    padding: 10px 18px;
+    border-radius: 12px;
     font: inherit;
     font-weight: 600;
     text-decoration: none;
     cursor: pointer;
-    transition: transform 160ms cubic-bezier(.22,.61,.36,1),
-      box-shadow 160ms cubic-bezier(.22,.61,.36,1),
-      background-color 160ms cubic-bezier(.22,.61,.36,1);
-  }
-  .p4-btn-primary {
-    background: var(--p4-gradient-cta);
-    color: var(--p4-on-gradient);
     border: 1px solid transparent;
-    box-shadow: var(--p4-shadow-card);
+    transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, transform 120ms ease;
   }
-  .p4-btn-ghost {
-    background: var(--p4-glass-bg);
-    color: var(--ink);
-    border: 1px solid var(--border);
-  }
-  @media (hover: hover) and (pointer: fine) {
-    .p4-btn-primary:hover { transform: translateY(-1px); box-shadow: var(--p4-shadow-lift); }
-    .p4-btn-ghost:hover { background: var(--p4-violet-100); }
-    [data-theme="dark"] .p4-btn-ghost:hover { background: #2e1065; }
-  }
-  .p4-btn-primary:active,
-  .p4-btn-ghost:active { transform: scale(0.98); }
-  .p4-btn-primary:disabled,
-  .p4-btn-ghost:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
+  .arch-btn,
+  .arch-btn-primary { background: var(--teal); color: var(--on-teal); }
+  .arch-btn-quiet { background: transparent; color: var(--teal-strong); border-color: var(--border); }
+  [data-theme="dark"] .arch-btn-quiet { color: var(--teal); }
+  .arch-btn:active:not(:disabled),
+  .arch-btn-primary:active:not(:disabled),
+  .arch-btn-quiet:active:not(:disabled) { transform: scale(0.98); }
+  .arch-btn:disabled,
+  .arch-btn-primary:disabled,
+  .arch-btn-quiet:disabled { opacity: 0.55; cursor: not-allowed; transform: none; }
 
-  /* Chips. Base chip sits on the hero gradient (white text on a 12%
-     white composite is 6.83:1 worst case); .p4-chip-selected is the
-     light-surface selected state and keeps the TEAL selection
-     semantics (never violet). Interactive chips are 44px tall. */
-  .p4-chip {
+  .arch-chip {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    min-height: 36px;
-    padding: 6px 14px;
+    min-height: 32px;
+    padding: 4px 12px;
     border-radius: 999px;
-    background: rgb(255 255 255 / 0.12);
-    color: var(--p4-on-gradient);
-    border: 1px solid rgb(255 255 255 / 0.28);
-    font-size: 0.875rem;
+    background: var(--surface2);
+    color: var(--muted);
+    border: 1px solid var(--line);
+    font-size: 13px;
     font-weight: 600;
     text-decoration: none;
-    transition: transform 160ms cubic-bezier(.22,.61,.36,1),
-      background-color 160ms cubic-bezier(.22,.61,.36,1);
+    font-variant-numeric: tabular-nums;
+    transition: background-color 150ms ease, color 150ms ease, border-color 150ms ease, transform 120ms ease;
   }
-  button.p4-chip,
-  a.p4-chip { min-height: 44px; cursor: pointer; font: inherit; font-size: 0.875rem; font-weight: 600; }
-  button.p4-chip:active,
-  a.p4-chip:active { transform: scale(0.98); }
-  .p4-chip-selected {
+  button.arch-chip,
+  a.arch-chip { min-height: 44px; cursor: pointer; font: inherit; font-size: 13px; font-weight: 600; }
+  button.arch-chip:active,
+  a.arch-chip:active { transform: scale(0.98); }
+  .arch-chip-selected {
     background: var(--selected-bg);
     color: var(--selected-text);
     border-color: var(--teal);
   }
-  [data-theme="dark"] .p4-chip-selected { border-color: #7fd4d8; }
 
-  /* Icon tiles: violet accent (7.57:1 light / 8.25:1 dark); teal
-     variant keeps the selected surface (7.14:1 / 7.42:1). */
-  .p4-icon-tile,
-  .p4-icon-tile-teal {
-    display: inline-flex;
+  /* Type voice. Eyebrow/meta use --muted (AA); --ink3 is decorative
+     only. RTL: no uppercase/letterspacing, taller line-height. */
+  .arch-eyebrow {
+    font-size: 11px; line-height: 14px; font-weight: 600;
+    letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted);
+    margin: 0;
+  }
+  [dir="rtl"] .arch-eyebrow { text-transform: none; letter-spacing: 0; font-size: 12px; line-height: 20px; }
+  .arch-display { font-size: 30px; line-height: 36px; font-weight: 650; letter-spacing: -0.02em; margin: 0; }
+  .arch-title { font-size: 20px; line-height: 26px; font-weight: 600; letter-spacing: -0.01em; margin: 0; }
+  .arch-heading { font-size: 16px; line-height: 22px; font-weight: 600; margin: 0; }
+  .arch-body { font-size: 15px; line-height: 22px; }
+  .arch-small { font-size: 13px; line-height: 18px; }
+  [dir="rtl"] .arch-display { letter-spacing: 0; line-height: 44px; }
+  [dir="rtl"] .arch-title { letter-spacing: 0; line-height: 32px; }
+  [dir="rtl"] .arch-heading { line-height: 26px; }
+  [dir="rtl"] .arch-body { line-height: 28px; }
+  [dir="rtl"] .arch-small { line-height: 23px; }
+  .arch-num { font-variant-numeric: tabular-nums lining-nums; }
+
+  /* List rows: hairline-separated, no boxes-in-boxes. */
+  .arch-list { list-style: none; margin: 0; padding: 0; }
+  .arch-row {
+    display: flex;
     align-items: center;
-    justify-content: center;
-    width: 44px;
-    height: 44px;
-    flex-shrink: 0;
-    border-radius: var(--p4-radius-control);
-    background: var(--p4-violet-100);
-    color: var(--p4-accent-text);
+    gap: 14px;
+    width: 100%;
+    min-height: 56px;
+    padding: 10px 6px;
+    border-bottom: 1px solid var(--line2);
+    border-radius: 12px;
+    text-align: start;
+    color: var(--ink);
+    text-decoration: none;
+    background: transparent;
+    font: inherit;
+    transition: background-color 150ms ease, transform 120ms ease;
   }
-  [data-theme="dark"] .p4-icon-tile { background: #2e1065; }
-  .p4-icon-tile-teal { background: var(--selected-bg); color: var(--teal); }
-  [data-theme="dark"] .p4-icon-tile-teal { color: #7fd4d8; }
+  button.arch-row { cursor: pointer; border-top: 0; border-inline: 0; }
+  .arch-row:active { transform: scale(0.99); }
 
-  /* Glass shell surface (DESIGN.md §2.5): 12px blur desktop, 8px
-     mobile, opaque card fallback where backdrop-filter is missing.
-     Glass opacity must not drop below the token values (contrast). */
-  .p4-glass {
-    background: var(--p4-glass-bg);
-    border: 1px solid var(--p4-glass-border);
-    box-shadow: var(--p4-shadow-card);
-    backdrop-filter: blur(12px) saturate(1.4);
-    -webkit-backdrop-filter: blur(12px) saturate(1.4);
+  /* Quiet inline note replacing the .alert look. */
+  .arch-note {
+    border: 1px solid var(--line);
+    border-inline-start: 3px solid var(--teal);
+    background: var(--surface2);
+    border-radius: 12px;
+    padding: 14px 16px;
+    margin: 12px 0;
+    overflow-wrap: break-word;
   }
-  @media (max-width: 767px) {
-    .p4-glass {
-      backdrop-filter: blur(8px) saturate(1.4);
-      -webkit-backdrop-filter: blur(8px) saturate(1.4);
-    }
-  }
-  @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
-    .p4-glass { background: var(--card); }
-  }
+  .arch-note-warning { border-inline-start-color: var(--amber-text); background: var(--amber-tint); }
+  .arch-note-error { border-inline-start-color: var(--red); background: var(--status-error-bg); }
+  .arch-note-success { border-inline-start-color: var(--green); background: var(--status-success-bg); }
 
-  /* Empty state: dashed boundary, centred, muted text on card
-     (5.57:1 light / 7.12:1 dark). */
-  .p4-empty {
+  /* Disclosure: native <details>, 44px summary. Wording inside stays
+     verbatim (honesty labelling moves here, never deleted). */
+  .arch-disclosure { border-top: 1px solid var(--line2); }
+  .arch-disclosure > summary {
+    display: flex; align-items: center; gap: 8px;
+    min-height: 44px; padding: 8px 4px;
+    cursor: pointer; font-weight: 600; font-size: 14px; color: var(--ink);
+    list-style-position: inside;
+  }
+  .arch-disclosure > :not(summary) { padding: 4px 4px 16px; }
+
+  /* Hairline bar + end-cap dot. Fill width via inline width % or
+     --arch-bar-value (0..1) on the fill. .arch-bar-weak = amber. */
+  .arch-bar {
+    display: block; height: 6px; border-radius: 999px;
+    background: var(--surface2); position: relative; min-width: 40px;
+  }
+  .arch-bar > i,
+  .arch-bar-fill {
+    display: block; height: 100%; border-radius: 999px;
+    background: var(--teal); position: relative;
+    width: calc(var(--arch-bar-value, 0) * 100%);
+    max-width: 100%;
+    transition: width 700ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .arch-bar > i::after,
+  .arch-bar-fill::after {
+    content: ""; position: absolute; top: 50%; inset-inline-end: 0;
+    width: 11px; height: 11px; border-radius: 50%;
+    background: var(--teal); border: 2px solid var(--paper);
+    transform: translate(50%, -50%);
+  }
+  [dir="rtl"] .arch-bar > i::after,
+  [dir="rtl"] .arch-bar-fill::after { transform: translate(-50%, -50%); }
+  .arch-bar-weak > i,
+  .arch-bar-weak .arch-bar-fill { background: var(--amber); }
+  .arch-bar-weak > i::after,
+  .arch-bar-weak .arch-bar-fill::after { background: var(--amber); }
+
+  .arch-empty {
     border: 1px dashed var(--border);
-    border-radius: var(--p4-radius-card);
+    border-radius: 18px;
     background: var(--card);
     color: var(--muted);
     text-align: center;
     padding: 32px 20px;
     overflow-wrap: break-word;
   }
-  .p4-empty > svg { display: block; margin-inline: auto; margin-bottom: 8px; }
+  .arch-empty > svg { display: block; margin-inline: auto; margin-bottom: 8px; }
 
-  /* Skeleton shimmer (replaces animate-pulse; static under reduced
-     motion via the block at the end). */
-  .p4-skeleton {
-    position: relative;
-    overflow: hidden;
+  /* Quiet skeleton pulse (layout-stable blocks; no shimmer sweep). */
+  .arch-skeleton {
     border-radius: 12px;
-    background: var(--muted-surface);
+    background: var(--surface2);
+    animation: arch-skeleton-pulse 1.4s ease-in-out infinite alternate;
   }
-  .p4-skeleton::after {
-    content: "";
-    position: absolute;
-    inset: 0;
-    background: linear-gradient(90deg, transparent,
-      color-mix(in srgb, var(--card) 65%, transparent), transparent);
-    transform: translateX(-100%);
-    animation: p4-shimmer 1.4s linear infinite;
-  }
-  [dir="rtl"] .p4-skeleton::after { animation-direction: reverse; }
-  @keyframes p4-shimmer {
-    to { transform: translateX(100%); }
+  @keyframes arch-skeleton-pulse {
+    from { opacity: 0.45; }
+    to { opacity: 1; }
   }
 
-  /* Progress: fill scales on X (GPU), origin at the inline-start
-     edge. Call sites set the fraction inline, e.g.
-     style={{ "--p4-progress-value": 0.4 }} on the fill element.
-     Fill keeps the teal / dark light-teal pair of the legacy .bar. */
-  .p4-progress {
-    display: block;
-    height: 10px;
-    border-radius: 999px;
-    background: var(--line);
-    overflow: hidden;
+  /* Progress: scaleX fill, origin at inline-start. Call sites set
+     style={{ "--arch-progress-value": 0.4 }} on the fill element. */
+  .arch-progress {
+    display: block; height: 6px; border-radius: 999px;
+    background: var(--surface2); overflow: hidden;
   }
-  .p4-progress > i,
-  .p4-progress-fill {
-    display: block;
-    height: 100%;
-    width: 100%;
-    border-radius: inherit;
-    background: var(--teal);
-    transform: scaleX(var(--p4-progress-value, 0));
+  .arch-progress > i,
+  .arch-progress-fill {
+    display: block; height: 100%; width: 100%;
+    border-radius: inherit; background: var(--teal);
+    transform: scaleX(var(--arch-progress-value, 0));
     transform-origin: 0 50%;
-    transition: transform 240ms cubic-bezier(.22,.61,.36,1);
+    transition: transform 700ms cubic-bezier(0.22, 1, 0.36, 1);
   }
-  [data-theme="dark"] .p4-progress > i,
-  [data-theme="dark"] .p4-progress-fill { background: #7fd4d8; }
-  [dir="rtl"] .p4-progress > i,
-  [dir="rtl"] .p4-progress-fill { transform-origin: 100% 50%; }
+  [dir="rtl"] .arch-progress > i,
+  [dir="rtl"] .arch-progress-fill { transform-origin: 100% 50%; }
 
-  /* Tabular numerals for stats, counters, timers (no layout shift
-     while a counter runs). */
-  .p4-num { font-variant-numeric: tabular-nums; }
+  /* Exam option row: letter-chip friendly flex row, fill sweep. */
+  .arch-option {
+    display: flex; align-items: center; gap: 12px;
+    width: 100%; text-align: start; margin: 8px 0;
+    min-height: 60px; padding: 12px 16px; border-radius: 12px;
+    background-color: var(--card); color: var(--ink);
+    border: 1px solid var(--border);
+    background-image: linear-gradient(var(--teal-tint), var(--teal-tint));
+    background-repeat: no-repeat;
+    background-size: 0% 100%;
+    background-position: left center;
+    font: inherit; font-weight: 500; cursor: pointer;
+    transition: background-size 180ms ease, border-color 150ms ease, transform 120ms ease;
+  }
+  [dir="rtl"] .arch-option { background-position: right center; }
+  .arch-option:active:not(:disabled) { transform: scale(0.99); }
+  .arch-option:disabled { cursor: default; opacity: 0.75; }
+  .arch-option.picked { border-color: var(--teal); background-size: 100% 100%; }
+  .arch-option.picked-correct {
+    border-color: var(--green); background-size: 100% 100%;
+    background-image: linear-gradient(var(--status-success-bg), var(--status-success-bg));
+  }
+  .arch-option.picked-wrong {
+    border-color: var(--red); background-size: 100% 100%;
+    background-image: linear-gradient(var(--status-error-bg), var(--status-error-bg));
+  }
+  .arch-option.show-correct {
+    border-color: var(--green); background-size: 100% 100%;
+    background-image: linear-gradient(var(--status-success-bg), var(--status-success-bg));
+  }
+  /* Letter chip inside an option; fills when picked. */
+  .arch-option-letter {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 32px; height: 32px; flex-shrink: 0;
+    border-radius: 50%; border: 1.5px solid var(--border);
+    color: var(--muted); font-size: 13px; font-weight: 650;
+    font-variant-numeric: tabular-nums;
+    transition: background-color 180ms ease, color 180ms ease, border-color 180ms ease;
+  }
+  .arch-option.picked .arch-option-letter {
+    background: var(--teal); border-color: var(--teal); color: var(--on-teal);
+  }
+  .arch-option.picked-correct .arch-option-letter,
+  .arch-option.show-correct .arch-option-letter {
+    background: var(--green); border-color: var(--green); color: #ffffff;
+  }
+  [data-theme="dark"] .arch-option.picked-correct .arch-option-letter,
+  [data-theme="dark"] .arch-option.show-correct .arch-option-letter { color: #06231a; }
+  .arch-option.picked-wrong .arch-option-letter {
+    background: var(--red); border-color: var(--red); color: #ffffff;
+  }
+  [data-theme="dark"] .arch-option.picked-wrong .arch-option-letter { color: #3d0a06; }
 
-  /* Type scale (DESIGN.md §2.4). No letter-spacing anywhere: it would
-     break Arabic-script joining. RTL line-heights stay generous. */
-  .p4-display { font-size: clamp(1.75rem, 4.5vw, 2.375rem); line-height: 1.18; font-weight: 700; }
-  .p4-h1 { font-size: 1.75rem; line-height: 1.25; font-weight: 700; }
-  .p4-h2 { font-size: 1.375rem; line-height: 1.3; font-weight: 600; }
-  .p4-h3 { font-size: 1.125rem; line-height: 1.35; font-weight: 600; }
-  [dir="rtl"] .p4-display { line-height: 1.4; }
-  [dir="rtl"] .p4-h1 { line-height: 1.45; }
-  [dir="rtl"] .p4-h2,
-  [dir="rtl"] .p4-h3 { line-height: 1.5; }
-
-  /* Table wrapper: radius + border around the existing .table-scroll
-     region; table markup and semantics are untouched. */
-  .p4-table-wrap {
-    border: 1px solid var(--line);
-    border-radius: var(--p4-radius-card);
+  /* Chrome: opaque top bar / sidebar / bottom nav. Bottom nav is
+     sticky in-flow (reserves space; content never underlaps). */
+  .arch-topbar {
+    position: sticky; top: 0; z-index: 30;
     background: var(--card);
-    box-shadow: var(--p4-shadow-card);
-    overflow: hidden;
+    border-bottom: 1px solid var(--line);
+  }
+  .arch-sidebar {
+    background: var(--card);
+    border-inline-end: 1px solid var(--line);
+  }
+  .arch-bottomnav {
+    position: sticky; bottom: 0; z-index: 30;
+    display: flex; align-items: stretch;
+    background: var(--card);
+    border-top: 1px solid var(--line);
+    padding: 6px 8px calc(6px + env(safe-area-inset-bottom));
+  }
+  @media (min-width: 768px) {
+    .arch-bottomnav { display: none; }
   }
 
-  /* Dropdown/panel entrance (account menu, AskBar results). Origin
-     is the inline-end top corner, flipped for RTL. */
-  .p4-panel {
-    transform-origin: top right;
-    animation: p4-panel-in 160ms cubic-bezier(.22,.61,.36,1) both;
+  /* Sheet (mobile bottom sheet) / palette (desktop) + scrim. */
+  .arch-scrim {
+    position: fixed; inset: 0; z-index: 50;
+    background: rgba(13, 16, 14, 0.42);
+    animation: arch-fade-in 280ms ease both;
   }
-  [dir="rtl"] .p4-panel { transform-origin: top left; }
-  @keyframes p4-panel-in {
-    from { opacity: 0; transform: translateY(4px) scale(0.98); }
-    to { opacity: 1; transform: translateY(0) scale(1); }
+  .arch-sheet {
+    position: fixed; inset-inline: 0; bottom: 0; z-index: 51;
+    background: var(--card); color: var(--ink);
+    border-top: 1px solid var(--line);
+    border-radius: 24px 24px 0 0;
+    box-shadow: var(--shadow-sheet);
+    padding: 10px 20px calc(18px + env(safe-area-inset-bottom));
+    max-height: 86dvh; overflow-y: auto;
+    animation: arch-sheet-in 320ms cubic-bezier(0.32, 0.72, 0.24, 1) both;
+  }
+  @media (min-width: 768px) {
+    .arch-sheet {
+      inset-inline: auto; left: 50%; right: auto; bottom: auto; top: 11dvh;
+      width: min(560px, calc(100vw - 48px));
+      border: 1px solid var(--line); border-radius: 18px;
+      padding: 18px 20px 16px;
+      max-height: 78dvh;
+      animation-name: arch-palette-in;
+    }
+    [dir="rtl"] .arch-sheet { left: auto; right: 50%; }
+  }
+  @keyframes arch-sheet-in {
+    from { transform: translateY(24px); opacity: 0; }
+    to { transform: translateY(0); opacity: 1; }
+  }
+  @keyframes arch-palette-in {
+    from { transform: translate(-50%, 14px); opacity: 0; }
+    to { transform: translate(-50%, 0); opacity: 1; }
+  }
+  [dir="rtl"] .arch-sheet { animation-name: arch-sheet-in; }
+  @media (min-width: 768px) {
+    [dir="rtl"] .arch-sheet { animation-name: arch-palette-in-rtl; }
+  }
+  @keyframes arch-palette-in-rtl {
+    from { transform: translate(50%, 14px); opacity: 0; }
+    to { transform: translate(50%, 0); opacity: 1; }
+  }
+  @keyframes arch-fade-in {
+    from { opacity: 0; }
+    to { opacity: 1; }
+  }
+  .arch-sheet-handle {
+    width: 38px; height: 4px; border-radius: 999px;
+    background: var(--line); margin: 2px auto 14px;
+  }
+  @media (min-width: 768px) {
+    .arch-sheet-handle { display: none; }
   }
 
-  /* Tutor typing indicator: three dots; the accessible status text
-     is rendered by the component (role=status), dots are decorative. */
-  .p4-typing { display: inline-flex; align-items: center; gap: 4px; }
-  .p4-typing > i {
-    width: 7px;
-    height: 7px;
-    border-radius: 999px;
-    background: var(--muted);
-    animation: p4-typing-dot 1.2s ease-in-out infinite;
+  /* Streak chain + path nodes (Arch.tsx primitives). The today-dot
+     pulse is the only infinite animation in the system. */
+  .arch-streak-dot {
+    width: 12px; height: 12px; border-radius: 50%; flex: none;
+    background: var(--card); border: 1.8px solid var(--border);
+    position: relative;
   }
-  .p4-typing > i:nth-child(2) { animation-delay: 0.15s; }
-  .p4-typing > i:nth-child(3) { animation-delay: 0.3s; }
-  @keyframes p4-typing-dot {
-    0%, 100% { opacity: 0.35; transform: translateY(0); }
-    50% { opacity: 1; transform: translateY(-2px); }
+  .arch-streak-dot.done { background: var(--amber); border-color: var(--amber); }
+  .arch-streak-dot.today { background: var(--amber); border-color: var(--amber); }
+  .arch-streak-dot.today::after {
+    content: ""; position: absolute; inset: -6px; border-radius: 50%;
+    border: 1.8px solid var(--amber);
+    animation: arch-pulse-ring 2.4s ease-out infinite;
+  }
+  .arch-streak-link { width: 7px; height: 2px; background: var(--line); flex: none; }
+  .arch-path-node {
+    width: 34px; height: 34px; border-radius: 50%;
+    display: grid; place-items: center; flex: none;
+    background: var(--card); border: 1.8px solid var(--border);
+    color: var(--muted); font-size: 12px; font-weight: 600;
+    font-variant-numeric: tabular-nums; position: relative; z-index: 1;
+  }
+  .arch-path-node.done { background: var(--teal); border-color: var(--teal); color: var(--on-teal); }
+  .arch-path-node.current { border-color: var(--teal); color: var(--teal-strong); }
+  [data-theme="dark"] .arch-path-node.current { color: var(--teal); }
+  .arch-path-node.current::after {
+    content: ""; position: absolute; inset: -7px; border-radius: 50%;
+    border: 1.8px solid var(--teal);
+    animation: arch-pulse-ring 2.4s ease-out infinite;
+  }
+  @keyframes arch-pulse-ring {
+    0% { opacity: 0.85; transform: scale(0.72); }
+    70% { opacity: 0; transform: scale(1.12); }
+    100% { opacity: 0; transform: scale(1.12); }
   }
 
-  /* Toast (src/components/Toast.tsx). Solid card surface (no blur —
-     budget), ink text, violet inline-start accent (non-status). */
-  .p4-toast-host {
+  /* Toast: opaque card, above the mobile bottom nav. */
+  .arch-toast-host {
     position: fixed;
     inset-inline: 0;
     bottom: calc(88px + env(safe-area-inset-bottom));
@@ -976,26 +906,29 @@ footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line);
     padding-inline: 16px;
     pointer-events: none;
   }
-  .p4-toast {
+  @media (min-width: 768px) {
+    .arch-toast-host { bottom: 24px; }
+  }
+  .arch-toast {
     pointer-events: auto;
     display: flex;
     align-items: center;
     gap: 8px;
     max-width: min(480px, 100%);
     min-height: 44px;
-    padding: 8px 8px 8px 16px;
+    padding-block: 8px;
     padding-inline-start: 16px;
     padding-inline-end: 8px;
     background: var(--card);
     color: var(--ink);
     border: 1px solid var(--line);
-    border-inline-start: 3px solid var(--p4-violet-600);
-    border-radius: var(--p4-radius-control);
-    box-shadow: var(--p4-shadow-pop);
+    border-inline-start: 3px solid var(--teal);
+    border-radius: 12px;
+    box-shadow: var(--shadow-sheet);
     overflow-wrap: break-word;
-    animation: p4-toast-in 200ms cubic-bezier(.22,.61,.36,1) both;
+    animation: arch-toast-in 200ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
-  .p4-toast-close {
+  .arch-toast-close {
     flex-shrink: 0;
     min-width: 44px;
     min-height: 44px;
@@ -1007,41 +940,57 @@ footer { margin-top: 40px; padding-top: 16px; border-top: 1px solid var(--line);
     line-height: 1;
     cursor: pointer;
   }
-  @keyframes p4-toast-in {
+  @keyframes arch-toast-in {
     from { opacity: 0; transform: translateY(8px); }
     to { opacity: 1; transform: translateY(0); }
   }
-  @keyframes p4-fade-in {
-    from { opacity: 0; }
-    to { opacity: 1; }
+
+  /* Tutor typing indicator (used by tutor page; quiet dots). */
+  .arch-typing { display: inline-flex; align-items: center; gap: 4px; }
+  .arch-typing > i {
+    width: 7px; height: 7px; border-radius: 999px;
+    background: var(--muted);
+    animation: arch-typing-dot 1.2s ease-in-out infinite;
+  }
+  .arch-typing > i:nth-child(2) { animation-delay: 0.15s; }
+  .arch-typing > i:nth-child(3) { animation-delay: 0.3s; }
+  @keyframes arch-typing-dot {
+    0%, 100% { opacity: 0.35; transform: translateY(0); }
+    50% { opacity: 1; transform: translateY(-2px); }
   }
 
-  /* Reduced motion: ONE block kills every .p4-* transition/animation
-     (hero drift, orbs, shimmer, typing, panel, lift, press). The
-     toast keeps an opacity-only fade; the skeleton becomes a static
-     muted-surface block; progress jumps instantly. */
+  /* Hover only where a pointer can hover. */
+  @media (hover: hover) and (pointer: fine) {
+    .arch-card:hover { transform: translateY(-1px); }
+    .arch-btn:hover, .arch-btn-primary:hover { background: var(--teal-dark); }
+    [data-theme="dark"] .arch-btn:hover,
+    [data-theme="dark"] .arch-btn-primary:hover { background: var(--teal); opacity: 0.92; }
+    .arch-btn-quiet:hover { background: var(--surface2); }
+    button.arch-chip:hover, a.arch-chip:hover { border-color: var(--border); }
+    .arch-row:hover { background: var(--surface2); }
+    .opt:hover, .arch-option:hover { border-color: var(--teal); }
+    .nav a:hover { background: var(--surface2); color: var(--ink); }
+    button.secondary:hover, .btn.secondary:hover { background: var(--surface2); }
+  }
+
+  /* ONE reduced-motion block: kills every arch/legacy animation and
+     transition (streak/path pulse off, skeleton static, sheet/toast
+     appear instantly, bars jump). */
   @media (prefers-reduced-motion: reduce) {
-    .p4-card,
-    .p4-hero,
-    .p4-hero-orb,
-    .p4-btn-primary,
-    .p4-btn-ghost,
-    .p4-chip,
-    .p4-progress > i,
-    .p4-progress-fill,
-    .p4-panel,
-    .p4-typing > i {
+    .arch-card, .arch-btn, .arch-btn-primary, .arch-btn-quiet,
+    .arch-chip, .arch-row, .arch-note, .arch-bar > i, .arch-bar-fill,
+    .arch-skeleton, .arch-progress > i, .arch-progress-fill,
+    .arch-option, .arch-option-letter, .arch-sheet, .arch-scrim,
+    .arch-toast, .arch-typing > i,
+    .arch-streak-dot.today::after, .arch-path-node.current::after,
+    button, .btn, .opt, .bar > i {
       animation: none !important;
       transition: none !important;
     }
-    .p4-card:hover,
-    .p4-btn-primary:hover,
-    .p4-btn-primary:active,
-    .p4-btn-ghost:active,
-    button.p4-chip:active,
-    a.p4-chip:active { transform: none; }
-    .p4-skeleton::after { display: none; }
-    .p4-typing > i { opacity: 0.6; }
-    .p4-toast { animation: p4-fade-in 150ms ease both; }
+    .arch-card:hover, .arch-row:active, .arch-option:active,
+    button:active, .btn:active,
+    .arch-btn:active, .arch-btn-primary:active, .arch-btn-quiet:active,
+    button.arch-chip:active, a.arch-chip:active { transform: none; }
+    .arch-typing > i { opacity: 0.6; }
   }
 } /* end @layer components */

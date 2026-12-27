@@ -1,13 +1,20 @@
-// Mock Tests — list of the 24 visible teaching mocks / practice tests
-// (4 non-teaching mocks hidden — see the Step 3a visibility list in
+// Mock Tests — compact grouped list of the visible teaching mocks
+// (non-teaching mocks hidden — see the Step 3a visibility list in
 // src/lib/data.ts; hidden data stays in content.json).
+// UI/UX5 v2: grouped list rows (ZamungKor first, data order), quiet
+// attempted/best status from stored attempts, provenance/coverage
+// wording verbatim inside a per-row disclosure. The per-run scoring
+// choice moved to the mock pre-start screen (/mock/[id]); the choice
+// still travels in the ?penalty= URL param there.
 "use client";
 
 import { useEffect, useState } from "react";
 import Link from "next/link";
-import { VISIBLE_MOCKS, PATTERN_BANNER, mockLabels, mockLabelsSync, resolveMockView, type MockLabels } from "@/lib/data";
+import { VISIBLE_MOCKS, VISIBLE_TRACKS, PATTERN_BANNER, SUBJECT_LABELS, mockLabels, mockLabelsSync, resolveMockView, type MockLabels } from "@/lib/data";
 import { lri, useLang } from "@/lib/i18n";
-import { loadReviews, type ReviewRecord } from "@/lib/tracking";
+import { loadAttempts, loadReviews, type Attempt, type ReviewRecord } from "@/lib/tracking";
+import { ChevronRight } from "lucide-react";
+import { Eyebrow } from "@/components/Arch";
 import { DEFAULT_SCORING, localizedScoringLabel, type ScoringConfig } from "@/lib/scoring";
 import { StatusBadge } from "@/components/StatusBadges";
 
@@ -27,6 +34,12 @@ export default function MockList() {
   const [reviews, setReviews] = useState<Record<string, ReviewRecord>>({});
   useEffect(() => {
     setReviews(loadReviews());
+  }, []);
+  // Quiet attempted/best status per mock, from stored attempts only
+  // (after mount — same B07 rule as reviews above).
+  const [attempts, setAttempts] = useState<Attempt[]>([]);
+  useEffect(() => {
+    setAttempts(loadAttempts());
   }, []);
   const overrides: Record<string, string> = {};
   for (const [qid, r] of Object.entries(reviews)) overrides[qid] = r.reviewStatus;
@@ -54,52 +67,60 @@ export default function MockList() {
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [reviews]);
-  // Stage 1 P0.1 — per-mock scoring override for this run only. "default"
-  // = the mock's own config (or the zero-penalty default, policy unknown).
-  // "zero" / "0.25" override it for this run; the choice is carried in the
-  // Start link's ?penalty= query param and actually changes the score.
-  const [penaltyOverride, setPenaltyOverride] = useState<Record<string, string>>({});
-
   function mockScoring(m: (typeof VISIBLE_MOCKS)[number]): ScoringConfig {
     return m.scoring ?? DEFAULT_SCORING;
   }
   function startHref(m: (typeof VISIBLE_MOCKS)[number]): string {
-    const base = `/mock/${m.id}${mode === "trusted" ? "?mode=trusted" : ""}`;
-    const ov = penaltyOverride[m.id];
-    if (!ov || ov === "default") return base;
-    return `${base}${mode === "trusted" ? "&" : "?"}penalty=${ov}`;
+    return `/mock/${m.id}${mode === "trusted" ? "?mode=trusted" : ""}`;
+  }
+  // Group by track in data order (ZamungKor first); grouping is
+  // presentation only — the mock set and order are unchanged.
+  const groups: { track: string; mocks: typeof VISIBLE_MOCKS }[] = [];
+  for (const m of VISIBLE_MOCKS) {
+    const g = groups.find((x) => x.track === m.track);
+    if (g) g.mocks.push(m);
+    else groups.push({ track: m.track, mocks: [m] });
+  }
+  const trackName = (trackId: string) =>
+    VISIBLE_TRACKS.find((tr) => tr.id === trackId)?.name ?? trackId;
+  function attemptStatus(mockId: string): { count: number; bestCorrect: number; bestTotal: number } | null {
+    const mine = attempts.filter((a) => a.kind === "mock" && a.mockId === mockId && a.total > 0);
+    if (mine.length === 0) return null;
+    const best = mine.reduce((b, a) => (a.correct / a.total > b.correct / b.total ? a : b), mine[0]);
+    return { count: mine.length, bestCorrect: best.correct, bestTotal: best.total };
   }
 
-  // UI/UX Program 4 (DESIGN.md §3.5): segmented mode chips with the
-  // TEAL selected state (never violet); unselected chips override the
-  // hero-glass chip colours for AA on the page wash.
   const chipClass = (selected: boolean) =>
-    selected
-      ? "p4-chip p4-chip-selected tw:max-w-full"
-      : "p4-chip tw:max-w-full tw:bg-[var(--card)] tw:text-[var(--ink)] tw:border-[var(--border)] tw:hover:bg-[var(--selected-bg)]";
+    selected ? "arch-chip arch-chip-selected" : "arch-chip";
 
   return (
-    <div>
-      <h1 className="p4-h1">{t("mocks")}</h1>
-      <div className="alert tw:rounded-[20px] tw:shadow-[var(--p4-shadow-card)]">
+    <div className="tw:mx-auto tw:max-w-[760px]">
+      <Eyebrow>
+        <span dir="ltr" className="arch-num">{VISIBLE_MOCKS.length}</span> · {t("mocks")}
+      </Eyebrow>
+      <h1 className="arch-display tw:mt-2">{t("mocks")}</h1>
+      <div className="arch-note arch-note-warning">
         {/* Factual banner stays English (precision); isolated LTR so its
             punctuation cannot jump in RTL mode. */}
         <b>
           <span dir="ltr">{PATTERN_BANNER}</span>
         </b>
       </div>
-      <p className="muted">
-        {t("mockIntroA")} <b>{t("mockIntroB")}</b> {t("mockIntroC")} <b>{t("mockIntroD")}</b>
-      </p>
-      <p className="muted">
-        {t("mockProv1")} <b>{t("trustedModeLabel")}</b> {t("mockProv2")}
-      </p>
-      {/* Step 3a — teaching-only scope, stated plainly. */}
-      <p className="muted">{t("teachingOnlyNote")}</p>
-      {/* Stage 1 P1 Tier 4 (B01) — the two long mode buttons overflowed at
-          360px without wrapping; they now stack instead of running off-screen. */}
+      <details className="arch-disclosure">
+        <summary>{t("aboutThisPattern")}</summary>
+        <div>
+          <p className="muted">
+            {t("mockIntroA")} <b>{t("mockIntroB")}</b> {t("mockIntroC")} <b>{t("mockIntroD")}</b>
+          </p>
+          <p className="muted">
+            {t("mockProv1")} <b>{t("trustedModeLabel")}</b> {t("mockProv2")}
+          </p>
+          {/* Step 3a — teaching-only scope, stated plainly. */}
+          <p className="muted">{t("teachingOnlyNote")}</p>
+        </div>
+      </details>
       <div
-        className="tw:mb-4 tw:flex tw:flex-wrap tw:gap-1 tw:rounded-[20px] tw:bg-[var(--muted-surface)] tw:p-1"
+        className="tw:mt-4 tw:flex tw:flex-wrap tw:gap-2"
         role="group"
         aria-label={t("mockModeGroup")}
       >
@@ -120,129 +141,164 @@ export default function MockList() {
           {t("trustedMode")}
         </button>
       </div>
-      {VISIBLE_MOCKS.map((m) => {
-        const labels = labelsById[m.id] ?? mockLabelsSync(m);
-        const trusted = labels.trusted;
-        const trustedDisabled = mode === "trusted" && trusted === 0;
-        // Phase 2 — title/note resolve into the chosen language
-        // (item-level fallback); variant/comp/seeds are untouched.
-        const view = resolveMockView(m, lang);
-        return (
-          <div className="card p4-card" key={m.id}>
-            <h3 className="p4-h3">
-              <span dir="auto">{view.title}</span>{" "}
-              {view.translated && (
-                <span
-                  dir="ltr"
-                  className="badge grey"
-                  title={t("autoTranslatedBadgeAria")}
-                  aria-label={t("autoTranslatedBadgeAria")}
-                >
-                  [Auto-Translated]
-                </span>
-              )}{" "}
-              <span dir="ltr" className="badge teal p4-num">
-                {tf("questionsShort", { n: m.total })}
-              </span>{" "}
-              <span dir="ltr" className="badge grey p4-num">
-                {tf("minsLabel", { mins: m.minutes })}
-              </span>
-            </h3>
-            {/* Step 2b — labels from REAL counts (mockLabels in data.ts;
-                supersedes the Step 2a trusted-coverage badges, which
-                showed the same numbers in a different framing):
-                Full / Partial / Proxy for availability, Reviewed
-                subset when trusted mode is a true subset (full review
-                is stated by the trusted-count line below), and
-                Scoring policy unknown when the mock has no own scoring
-                config. ETEA and KPPSC patterns are never merged: the
-                variant is the mock's own stored string, shown by the
-                pre-start disclosure verbatim. */}
-            <p>
-              {labels.coverage === "proxy" ? (
-                <StatusBadge label={t("mockLabelProxy")} detail={t("mockLabelProxyDetail")} tone="proxy" />
-              ) : labels.coverage === "full" ? (
-                <StatusBadge
-                  label={t("mockLabelFull")}
-                  detail={tf("mockLabelFullDetail", { total: m.total })}
-                  tone="reviewed"
-                />
-              ) : (
-                <StatusBadge
-                  label={t("mockLabelPartial")}
-                  detail={tf("mockLabelPartialDetail", { n: labels.available, total: m.total })}
-                  tone="partial"
-                />
-              )}
-              {trusted > 0 && trusted < m.total && (
-                <StatusBadge
-                  label={t("mockLabelReviewedSubset")}
-                  detail={tf("mockLabelReviewedSubsetDetail", { n: trusted, total: m.total })}
-                  tone="partial"
-                />
-              )}
-              {labels.scoringUnknown && (
-                <StatusBadge label={t("mockScoringUnknown")} detail={t("mockScoringUnknownDetail")} tone="unknown" />
-              )}
-            </p>
-            <p className="muted">
-              <span dir="auto">{view.note}</span>
-            </p>
-            <p className="muted p4-num">
-              {trusted > 0 ? (
-                <>
-                  {/* Phase 2 — count renders through the ofCount key;
-                      numbers stay bidi-isolated via lri(). */}
-                  {tf("ofCount", { a: lri(String(trusted)), b: lri(String(m.total)) })}{" "}
-                  {t("trustedAvailableRest")}
-                </>
-              ) : (
-                t("noReviewedYet")
-              )}
-            </p>
-            <p className="muted p4-num">
-              {t("scoringWord")} {localizedScoringLabel(mockScoring(m), lang)}
-              {m.scoring ? t("mockOwnConfig") : t("noPolicyNote")}
-            </p>
-            <label className="tw:mb-3 tw:flex tw:flex-wrap tw:items-center tw:gap-2">
-              <span className="muted">{t("scoringForRun")}</span>
-              <select
-                className="tw:min-h-11 tw:min-w-0 tw:max-w-full tw:rounded-[14px]"
-                aria-label={tf("scoringForAria", { title: lri(view.title) })}
-                value={penaltyOverride[m.id] ?? "default"}
-                onChange={(e) =>
-                  setPenaltyOverride((prev) => ({ ...prev, [m.id]: e.target.value }))
-                }
-              >
-                <option value="default">
-                  {tf("scoringDefaultOption", { label: localizedScoringLabel(mockScoring(m), lang) })}
-                </option>
-                <option value="zero">{t("scoringZeroOption")}</option>
-                <option value="0.25">{t("scoringPenaltyOption")}</option>
-              </select>
-            </label>
-            {trustedDisabled ? (
-              <button
-                className="p4-btn-primary tw:[background:var(--disabled-bg)] tw:text-[var(--disabled-text)] tw:shadow-none"
-                disabled
-              >
-                {t("startMockTrusted")}
-              </button>
-            ) : (
-              <Link className="p4-btn-primary tw:active:scale-[.99]" href={startHref(m)}>
-                {/* Step 2b — reviewed subsets get the explicit CTA with
-                    the real X/Y; full trusted sets and provisional mode
-                    keep the existing labels. */}
-                {mode === "trusted" && trusted < m.total
-                  ? tf("startReviewedPractice", { n: trusted, total: m.total })
-                  : mode === "trusted"
-                    ? t("startMockTrusted")
-                    : t("startMock")}
-              </Link>
-            )}
+      {groups.map((group) => (
+        <section key={group.track} aria-label={trackName(group.track)} className="tw:mt-8">
+          <div className="tw:flex tw:items-baseline tw:justify-between tw:gap-3">
+            <h2 className="arch-heading">
+              <span dir="auto">{trackName(group.track)}</span>
+            </h2>
+            <span dir="ltr" className="arch-num tw:text-[13px] tw:text-[var(--muted)]">
+              {group.mocks.length}
+            </span>
           </div>
-        );
-      })}
+          <ul className="arch-list tw:mt-1">
+            {group.mocks.map((m) => {
+              const labels = labelsById[m.id] ?? mockLabelsSync(m);
+              const trusted = labels.trusted;
+              const trustedDisabled = mode === "trusted" && trusted === 0;
+              const view = resolveMockView(m, lang);
+              const status = attemptStatus(m.id);
+              const composition = m.comp
+                ? Object.entries(m.comp)
+                    .map(([key, n]) => `${SUBJECT_LABELS[key] ?? key} ${n}`)
+                    .join(" · ")
+                : "";
+              const rowInner = (
+                <>
+                  <span className="tw:min-w-0 tw:flex-1">
+                    <span className="tw:block tw:text-[15px] tw:leading-5 tw:font-semibold">
+                      <span dir="auto">{view.title}</span>
+                      {view.translated && (
+                        <>
+                          {" "}
+                          <span
+                            dir="ltr"
+                            className="badge grey"
+                            title={t("autoTranslatedBadgeAria")}
+                            aria-label={t("autoTranslatedBadgeAria")}
+                          >
+                            [Auto-Translated]
+                          </span>
+                        </>
+                      )}
+                    </span>
+                    <span className="arch-num tw:mt-0.5 tw:block tw:text-[13px] tw:leading-[18px] tw:text-[var(--muted)]">
+                      <span dir="ltr">{tf("questionsShort", { n: m.total })}</span>
+                      {" · "}
+                      <span dir="ltr">{tf("minsLabel", { mins: m.minutes })}</span>
+                      {" · "}
+                      <span dir="ltr">{m.variant}</span>
+                      {composition && (
+                        <>
+                          {" · "}
+                          <span dir="ltr">{composition}</span>
+                        </>
+                      )}
+                    </span>
+                    {status && (
+                      <span className="arch-num tw:mt-0.5 tw:block tw:text-[13px] tw:leading-[18px] tw:text-[var(--muted)]">
+                        {t("attempts")}: <span dir="ltr">{status.count}</span>
+                        {" · "}
+                        {t("bestWord")}:{" "}
+                        <span dir="ltr">
+                          {status.bestCorrect}/{status.bestTotal}
+                        </span>
+                      </span>
+                    )}
+                    {trustedDisabled && (
+                      <span className="tw:mt-0.5 tw:block tw:text-[13px] tw:leading-[18px] tw:text-[var(--muted)]">
+                        {t("noReviewedYet")}
+                      </span>
+                    )}
+                  </span>
+                  {!trustedDisabled && (
+                    <ChevronRight
+                      aria-hidden="true"
+                      className="shell-flip-rtl tw:size-[18px] tw:flex-none tw:text-[var(--muted)]"
+                    />
+                  )}
+                </>
+              );
+              return (
+                <li key={m.id} className="tw:border-b tw:border-[var(--line2)]">
+                  {trustedDisabled ? (
+                    <div className="arch-row tw:min-h-16 tw:border-b-0 tw:opacity-60" aria-disabled="true">
+                      {rowInner}
+                    </div>
+                  ) : (
+                    <Link
+                      className="arch-row tw:min-h-16 tw:border-b-0"
+                      href={startHref(m)}
+                      aria-label={
+                        mode === "trusted" && trusted < m.total
+                          ? tf("startReviewedPractice", { n: trusted, total: m.total })
+                          : mode === "trusted"
+                            ? t("startMockTrusted")
+                            : t("startMock")
+                      }
+                    >
+                      {rowInner}
+                    </Link>
+                  )}
+                  {/* Coverage/provenance/scoring wording verbatim,
+                      quiet behind one disclosure per row. */}
+                  <details className="arch-disclosure tw:border-t-0">
+                    <summary className="tw:min-h-11 tw:text-[13px] tw:text-[var(--muted)]">
+                      {t("aboutThisPattern")}
+                    </summary>
+                    <div>
+                      <p className="tw:mt-0 tw:flex tw:flex-wrap tw:gap-1.5">
+                        {labels.coverage === "proxy" ? (
+                          <StatusBadge label={t("mockLabelProxy")} detail={t("mockLabelProxyDetail")} tone="proxy" />
+                        ) : labels.coverage === "full" ? (
+                          <StatusBadge
+                            label={t("mockLabelFull")}
+                            detail={tf("mockLabelFullDetail", { total: m.total })}
+                            tone="reviewed"
+                          />
+                        ) : (
+                          <StatusBadge
+                            label={t("mockLabelPartial")}
+                            detail={tf("mockLabelPartialDetail", { n: labels.available, total: m.total })}
+                            tone="partial"
+                          />
+                        )}
+                        {trusted > 0 && trusted < m.total && (
+                          <StatusBadge
+                            label={t("mockLabelReviewedSubset")}
+                            detail={tf("mockLabelReviewedSubsetDetail", { n: trusted, total: m.total })}
+                            tone="partial"
+                          />
+                        )}
+                        {labels.scoringUnknown && (
+                          <StatusBadge label={t("mockScoringUnknown")} detail={t("mockScoringUnknownDetail")} tone="unknown" />
+                        )}
+                      </p>
+                      <p className="muted">
+                        <span dir="auto">{view.note}</span>
+                      </p>
+                      <p className="muted arch-num">
+                        {trusted > 0 ? (
+                          <>
+                            {tf("ofCount", { a: lri(String(trusted)), b: lri(String(m.total)) })}{" "}
+                            {t("trustedAvailableRest")}
+                          </>
+                        ) : (
+                          t("noReviewedYet")
+                        )}
+                      </p>
+                      <p className="muted arch-num">
+                        {t("scoringWord")} {localizedScoringLabel(mockScoring(m), lang)}
+                        {m.scoring ? t("mockOwnConfig") : t("noPolicyNote")}
+                      </p>
+                    </div>
+                  </details>
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      ))}
     </div>
   );
 }

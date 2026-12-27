@@ -100,20 +100,27 @@ check(
   "(b) auto-submit effect gated on `timed`",
   qr.includes("if (timed && deadlineTs !== null && secondsLeft === 0 && !done) {"),
 );
+// UI/UX5 — DELIBERATE: timer is a role=timer pill in the reserved
+// top chrome (Clock icon, mm:ss isolated LTR), still gated on
+// `timed`; timerNote moved into the overflow menu, still timed-only.
 const timerDisplayIdx = qr.indexOf("{timed && (");
 check(
-  "(b) timer display line gated on `timed`",
-  timerDisplayIdx !== -1 && qr.slice(timerDisplayIdx, timerDisplayIdx + 200).includes("⏱"),
+  "(b) timer pill gated on `timed` (role=timer, mm:ss LTR)",
+  timerDisplayIdx !== -1 &&
+    qr.slice(timerDisplayIdx, timerDisplayIdx + 900).includes('role="timer"') &&
+    qr.includes("<Clock") &&
+    /<span dir="ltr">\s*\{mm\}:\{ss\}/.test(qr),
   "timer display block not found",
 );
 check(
-  "(b) footer timerNote line gated on `timed`",
-  qr.includes('{timed ? ` · ${t("timerNote")}` : ""}'),
+  "(b) overflow timerNote line gated on `timed`",
+  qr.includes('{timed && <p className="muted tw:mb-0">{t("timerNote")}</p>}'),
 );
 // Mock-only behaviour untouched (guards against over-replacement).
+// UI/UX5: practiceMockNote sits in the aboutThisPattern disclosure.
 check(
   "(b) practiceMockNote line still mock-only",
-  qr.includes('{mode === "mock" && (') && qr.includes('t("practiceMockNote")'),
+  qr.includes('{mode === "mock" && <p className="muted">{t("practiceMockNote")}</p>}'),
 );
 check(
   "(b) canAdvance rules still mock-aware",
@@ -124,11 +131,16 @@ check(
 // (1.84:1 in dark mode). Both modes now share the neutral `.opt.picked`
 // class before reveal (see the "in both modes" comment above the
 // `cls += " picked"` branch). The guard now pins the unified style.
+// UI/UX5 — DELIBERATE: options are .arch-option rows; the picked
+// state is still the shared class in both modes, verdict colours
+// only after practice reveal (wrong = red, never green).
 check(
-  "(b) picked style is the shared .opt.picked class in both modes (M03)",
+  "(b) picked style is the shared .arch-option.picked class in both modes (M03)",
   !qr.includes('mode === "mock" && isPicked') &&
+    qr.includes('let cls = "arch-option tw:m-0";') &&
     qr.includes('cls += " picked"') &&
-    qr.includes("Neutral \"picked\" style in both modes before reveal"),
+    qr.includes('cls += " picked-wrong"') &&
+    qr.includes("A wrong pick"),
 );
 check(
   "(b) pre-start disclosure still shows duration from `minutes`",

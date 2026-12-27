@@ -1,11 +1,13 @@
-// Semantic token contrast tests (Step 2a) — plain node, no dependencies.
-// Parses the ACTUAL token values from src/app/globals.css (light :root +
-// [data-theme="dark"] blocks, var() aliases resolved against the legacy
-// variables), computes WCAG 2.x contrast ratios from the raw values, and
-// asserts thresholds on the FULL-PRECISION ratio — never by rounding.
-// The report's claimed ratios are verified within ±0.1 (the report
-// prints 2 decimals; the computation must reproduce them, not merely
-// exceed a threshold). Prints every computed ratio for the record.
+// Semantic token contrast tests — plain node, no dependencies.
+// UI/UX5 v2 "The Arch": parses the ACTUAL token values from
+// src/app/globals.css (single :root token block + single
+// [data-theme="dark"] token block, var() aliases resolved), computes
+// WCAG 2.x contrast ratios from the raw values, and asserts
+// thresholds on the FULL-PRECISION ratio — never by rounding.
+// rgba() tokens (dark tints/lines) are alpha-composited over the
+// card surface (backgrounds) or over their paired background
+// (foregrounds) before the ratio is computed. Claimed ratios are
+// verified within ±0.1. Prints every computed ratio for the record.
 // Run: node scripts/test-contrast.mjs  (exit 0 = all pass)
 import fs from "node:fs";
 import { dirname, join } from "node:path";
@@ -40,20 +42,14 @@ function parseDecls(block) {
 }
 const rootBlocks = blocksFor(/:root/);
 const darkBlocks = blocksFor(/\[data-theme="dark"\]/);
-check("at least two :root blocks (legacy + Step 2a)", rootBlocks.length >= 2, `found ${rootBlocks.length}`);
-check("at least two dark blocks (legacy + Step 2a)", darkBlocks.length >= 2, `found ${darkBlocks.length}`);
-const step2aRoot = rootBlocks.find((b) => b.includes("--surface-page"));
-const step2aDark = darkBlocks.find((b) => b.includes("--surface-page"));
-check("Step 2a light token block present", !!step2aRoot);
-check("Step 2a dark token block present", !!step2aDark);
-// The Step 2a blocks come last in the file, so their values win the
-// cascade for the tokens they define (the @theme inline block's :root
-// sits earlier and maps shadcn variables, not these tokens).
-check("Step 2a light block is last", rootBlocks[rootBlocks.length - 1].includes("--surface-page"));
-check("Step 2a dark block is last", darkBlocks[darkBlocks.length - 1].includes("--surface-page"));
+// v2: ONE token block per theme (the only other :root block is the
+// --player-nav-offset media rule, which defines no colour tokens).
+const lightBlock = rootBlocks.find((b) => b.includes("--surface-page"));
+const darkBlock = darkBlocks.find((b) => b.includes("--surface-page"));
+check("v2 light token block present (single :root colour block)", !!lightBlock && rootBlocks.filter((b) => b.includes("--surface-page")).length === 1);
+check("v2 dark token block present (single dark colour block)", !!darkBlock && darkBlocks.filter((b) => b.includes("--surface-page")).length === 1);
+check("no p4 token block remains", !css.includes("--p4-"));
 
-// Merge in cascade order (later wins): legacy light, legacy dark,
-// Step 2a light, Step 2a dark.
 const light = {};
 const dark = {};
 for (const b of rootBlocks) Object.assign(light, parseDecls(b));
@@ -69,322 +65,247 @@ function resolve(map, name, seen = new Set()) {
   const m = /^var\(--([a-z0-9-]+)\)$/.exec(v);
   return m ? resolve(map, m[1], seen) : v;
 }
-function hex(map, name) {
-  const v = resolve(map, name);
-  if (!/^#[0-9a-fA-F]{6}$/.test(v)) throw new Error(`--${name} resolved to non-hex "${v}"`);
-  return v;
+// Parse #rrggbb or rgba(r, g, b, a) into [r, g, b, alpha].
+function parseColor(value) {
+  const v = value.trim().toLowerCase();
+  if (/^#[0-9a-f]{6}$/.test(v)) {
+    return [1, 3, 5].map((i) => parseInt(v.slice(i, i + 2), 16)).concat(1);
+  }
+  const m = /^rgba?\(([^)]+)\)$/.exec(v);
+  if (m) {
+    const parts = m[1].split(",").map((p) => Number(p.trim()));
+    return [parts[0], parts[1], parts[2], parts.length > 3 ? parts[3] : 1];
+  }
+  throw new Error(`unparseable colour "${value}"`);
 }
-
-// ---- WCAG relative luminance / contrast (same formula as B04) ----
-function luminance(hexColor) {
-  const h = hexColor.replace("#", "");
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
-  const f = (c) => (c <= 0.03928 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
-  return 0.2126 * f(r) + 0.7152 * f(g) + 0.0722 * f(b);
+function composite(fg, bgRgb) {
+  const [r, g, b, a] = fg;
+  if (a >= 1) return [r, g, b];
+  return [r, g, b].map((c, i) => Math.round(c * a + bgRgb[i] * (1 - a)));
 }
-function contrast(a, b) {
+// Token colour as opaque RGB: rgba backgrounds composite over the
+// card surface; rgba foregrounds composite over `overRgb` (their
+// paired background) when given, else over card.
+function tokenRgb(map, name, overRgb = null) {
+  const parsed = parseColor(resolve(map, name));
+  if (parsed[3] >= 1) return parsed.slice(0, 3);
+  const base = overRgb ?? tokenRgb(map, "card");
+  return composite(parsed, base);
+}
+function luminance(rgb) {
+  const f = (c) => {
+    const s = c / 255;
+    return s <= 0.03928 ? s / 12.92 : ((s + 0.055) / 1.055) ** 2.4;
+  };
+  const [r, g, b] = rgb.map(f);
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+function contrastRgb(a, b) {
   const [hi, lo] = [luminance(a), luminance(b)].sort((x, y) => y - x);
   return (hi + 0.05) / (lo + 0.05);
 }
+function contrastHex(a, b) {
+  return contrastRgb(parseColor(a).slice(0, 3), parseColor(b).slice(0, 3));
+}
+// Pair ratio with correct compositing order (bg over card first,
+// then fg over the composited bg).
+function pairRatio(map, fg, bg) {
+  const bgRgb = tokenRgb(map, bg);
+  const fgRgb = tokenRgb(map, fg, bgRgb);
+  return contrastRgb(fgRgb, bgRgb);
+}
 
-// ---- the report's exact values must be present, verbatim ----
+// ---- v2 exact token values (SPEC-v2 §2), verbatim ----
 const exactValues = [
-  ["light", "--border", "#7a8b8c"],
-  // W4 (UI/UX Program 2) — deliberate value change: --border was #a9b8b9
-  // (2.05:1 vs a white card, below the 3:1 non-text bar); #7a8b8c is
-  // 3.56:1. Dark --border #587276 already passes and is unchanged.
-  ["light", "--chart-2", "#b45309"],
-  // W4 — light chart amber was brand #f5a10b (2.10:1 vs a white card,
-  // below 3:1 non-text; U1 audit F3.3); #b45309 is 5.02:1. Brand --amber
-  // is unchanged; dark --chart-2 keeps #f5a10b (7.41:1).
-  ["dark", "--chart-2", "#f5a10b"],
-  ["light", "--yellow", "#7a4b00"],
-  ["dark", "--yellow", "#ffd166"],
-  // W4 — --yellow aligned to --status-warning-text (same warning meaning;
-  // was #8a6d00 / #ffd54f). The token is unused, so nothing renders
-  // differently.
-  ["light", "--on-amber", "#1b272b"],
-  ["dark", "--on-amber", "#1b272b"],
-  ["light", "--status-info-bg", "#dbeafe"],
-  ["light", "--status-info-text", "#1e40af"],
-  ["dark", "--status-info-bg", "#172554"],
-  ["dark", "--status-info-text", "#bfdbfe"],
-  ["light", "--selected-bg", "#d9f0ef"],
-  ["light", "--status-warning-bg", "#fff4d6"],
-  ["light", "--status-warning-text", "#7a4b00"],
-  ["light", "--status-success-bg", "#dcfce7"],
-  ["light", "--status-success-text", "#14532d"],
-  ["light", "--status-error-bg", "#fde2e2"],
-  ["light", "--status-error-text", "#8b1e1e"],
-  ["dark", "--surface-card", "#172326"],
-  ["dark", "--surface-raised", "#202a2d"],
-  ["dark", "--text-secondary", "#b5c5c7"],
-  ["dark", "--border", "#587276"],
-  ["dark", "--brand-primary", "#7fd4d8"],
-  ["dark", "--selected-bg", "#12383d"],
-  ["dark", "--selected-text", "#d5f5f3"],
-  ["dark", "--status-warning-bg", "#3b2800"],
-  ["dark", "--status-warning-text", "#ffd166"],
-  ["dark", "--status-success-bg", "#12351f"],
+  ["light", "--paper", "#fafaf8"], ["light", "--card", "#ffffff"],
+  ["light", "--surface2", "#f4f4f0"], ["light", "--ink", "#16191d"],
+  ["light", "--muted", "#565e68"], ["light", "--ink3", "#8a919b"],
+  ["light", "--line", "#e8e6df"], ["light", "--line2", "#efede6"],
+  ["light", "--teal", "#0b5f56"], ["light", "--teal-strong", "#084a43"],
+  ["light", "--teal-tint", "#e7f2f0"], ["light", "--teal-tint2", "#d3e8e3"],
+  ["light", "--on-teal", "#ffffff"], ["light", "--amber", "#e8a33d"],
+  ["light", "--amber-text", "#9a6206"], ["light", "--amber-tint", "#fbf3e2"],
+  ["light", "--on-amber", "#16191d"], ["light", "--green", "#1e7d46"],
+  ["light", "--red", "#b3261e"], ["light", "--yellow", "#9a6206"],
+  ["light", "--border", "#7a8288"], ["light", "--chart-1", "#0b5f56"],
+  ["light", "--chart-2", "#9a6206"], ["light", "--chart-3", "#1e7d46"],
+  ["light", "--chart-4", "#565e68"], ["light", "--chart-5", "#16191d"],
+  ["light", "--status-success-bg", "#e6f2ea"], ["light", "--status-success-text", "#14532d"],
+  ["light", "--status-error-bg", "#fbeaea"], ["light", "--status-error-text", "#8b1e1e"],
+  ["dark", "--paper", "#0d100e"], ["dark", "--card", "#151916"],
+  ["dark", "--surface2", "#1c211d"], ["dark", "--ink", "#ecefea"],
+  ["dark", "--muted", "#9ba39c"], ["dark", "--ink3", "#6e766f"],
+  ["dark", "--line", "rgba(236, 239, 234, 0.09)"],
+  ["dark", "--teal", "#4fb3a9"], ["dark", "--teal-strong", "#7cc9c0"],
+  ["dark", "--teal-tint", "rgba(79, 179, 169, 0.14)"],
+  ["dark", "--on-teal", "#06231f"], ["dark", "--amber", "#f0b24a"],
+  ["dark", "--amber-text", "#f0b24a"], ["dark", "--amber-tint", "rgba(240, 178, 74, 0.14)"],
+  ["dark", "--on-amber", "#16191d"], ["dark", "--green", "#4cc38a"],
+  ["dark", "--red", "#ff8a80"], ["dark", "--yellow", "#f0b24a"],
+  ["dark", "--border", "#667068"], ["dark", "--chart-1", "#4fb3a9"],
+  ["dark", "--chart-2", "#f0b24a"], ["dark", "--chart-3", "#4cc38a"],
+  ["dark", "--chart-4", "#9ba39c"], ["dark", "--chart-5", "#ecefea"],
+  ["dark", "--selected-text", "#a8dcd4"], ["dark", "--status-info-text", "#a8dcd4"],
+  ["dark", "--status-success-bg", "rgba(76, 195, 138, 0.14)"],
   ["dark", "--status-success-text", "#9be7b0"],
-  ["dark", "--status-error-bg", "#4a1713"],
+  ["dark", "--status-error-bg", "rgba(255, 138, 128, 0.14)"],
   ["dark", "--status-error-text", "#ffb4ab"],
 ];
 for (const [theme, name, want] of exactValues) {
   const map = theme === "light" ? light : dark;
   const got = (map[name.slice(2)] ?? "").toLowerCase();
-  check(`token ${name} (${theme}) is the report value ${want}`, got === want, `got "${got}"`);
+  check(`token ${name} (${theme}) is the v2 value ${want}`, got === want, `got "${got}"`);
+}
+// Semantic aliases resolve to the v2 tokens (not stale hexes).
+for (const theme of ["light", "dark"]) {
+  const map = theme === "light" ? light : dark;
+  check(`aliases resolve (${theme}): surface-page=paper, selected-bg=teal-tint, warning=amber pair`,
+    resolve(map, "surface-page") === resolve(map, "paper") &&
+    resolve(map, "selected-bg") === resolve(map, "teal-tint") &&
+    resolve(map, "status-warning-bg") === resolve(map, "amber-tint") &&
+    resolve(map, "status-warning-text") === resolve(map, "amber-text") &&
+    resolve(map, "brand-primary") === resolve(map, "teal") &&
+    resolve(map, "focus-ring") === resolve(map, "teal"));
 }
 
-// ---- claimed ratios, reproduced within ±0.1 ----
+// ---- claimed ratios, recomputed (rgba composited), ±0.1 ----
 const claims = [
-  // [theme, fg token, bg token, claimed ratio, label]
-  ["light", "text-primary", "surface-page", 14.76, "primary/page"],
-  ["light", "text-secondary", "surface-page", 5.37, "secondary/page"],
-  ["light", "link", "surface-page", 8.19, "link/page"],
-  ["light", "selected-text", "selected-bg", 12.88, "selected"],
-  ["light", "on-primary", "brand-primary", 8.49, "white on teal"],
-  ["light", "status-warning-text", "status-warning-bg", 6.76, "warning"],
-  ["light", "status-success-text", "status-success-bg", 8.3, "success"],
-  ["light", "status-error-text", "status-error-bg", 7.45, "error"],
-  ["dark", "text-primary", "surface-page", 15.3, "primary/page"],
-  ["dark", "text-secondary", "surface-page", 10.0, "secondary/page"],
-  ["dark", "link", "surface-page", 10.45, "link/page"],
-  ["dark", "selected-text", "selected-bg", 10.96, "selected"],
-  ["dark", "on-primary", "brand-primary", 10.45, "ink on cyan"],
-  ["dark", "status-warning-text", "status-warning-bg", 9.78, "warning"],
-  ["dark", "status-success-text", "status-success-bg", 9.29, "success"],
-  ["dark", "status-error-text", "status-error-bg", 8.69, "error"],
+  ["light", "text-primary", "surface-page", 16.87, "primary/page"],
+  ["light", "text-primary", "card", 17.63, "primary/card"],
+  ["light", "text-secondary", "surface-page", 6.29, "secondary/page"],
+  ["light", "text-secondary", "card", 6.57, "secondary/card"],
+  ["light", "link", "surface-page", 7.21, "link/page"],
+  ["light", "selected-text", "selected-bg", 8.86, "selected"],
+  ["light", "on-primary", "brand-primary", 7.54, "white on teal"],
+  ["light", "status-warning-text", "status-warning-bg", 4.61, "warning"],
+  ["light", "status-success-text", "status-success-bg", 7.92, "success"],
+  ["light", "status-error-text", "status-error-bg", 7.84, "error"],
+  ["light", "status-info-text", "status-info-bg", 8.86, "info"],
+  ["light", "on-amber", "amber", 8.18, "on-amber/amber"],
+  ["dark", "text-primary", "surface-page", 16.49, "primary/page"],
+  ["dark", "text-primary", "card", 15.31, "primary/card"],
+  ["dark", "text-secondary", "surface-page", 7.39, "secondary/page"],
+  ["dark", "text-secondary", "card", 6.86, "secondary/card"],
+  ["dark", "link", "surface-page", 7.61, "link/page"],
+  ["dark", "selected-text", "selected-bg", 9.27, "selected"],
+  ["dark", "on-primary", "brand-primary", 6.59, "dark ink on teal"],
+  ["dark", "status-warning-text", "status-warning-bg", 7.19, "warning"],
+  ["dark", "status-success-text", "status-success-bg", 9.51, "success"],
+  ["dark", "status-error-text", "status-error-bg", 8.24, "error"],
+  ["dark", "status-info-text", "status-info-bg", 9.27, "info"],
+  ["dark", "on-amber", "amber", 9.38, "on-amber/amber"],
 ];
-console.log("\nComputed ratios (report claims in parentheses):");
+console.log("\nComputed ratios (claims in parentheses):");
 for (const [theme, fg, bg, claimed, label] of claims) {
   const map = theme === "light" ? light : dark;
-  const ratio = contrast(hex(map, fg), hex(map, bg));
+  const ratio = pairRatio(map, fg, bg);
   console.log(`  ${theme} ${label}: ${ratio.toFixed(2)} (claim ${claimed.toFixed(2)})`);
-  check(
-    `claim reproduced: ${theme} ${label} ≈ ${claimed}`,
-    Math.abs(ratio - claimed) <= 0.1,
-    `computed ${ratio.toFixed(4)}`,
-  );
+  check(`claim reproduced: ${theme} ${label} ≈ ${claimed}`, Math.abs(ratio - claimed) <= 0.1, `computed ${ratio.toFixed(4)}`);
   check(`text threshold: ${theme} ${label} >= 4.5:1`, ratio >= 4.5, `computed ${ratio.toFixed(4)}`);
 }
 
-// ---- Step 2a additions: reviewed + neutral badge pairs ----
+// ---- reviewed + neutral badge pairs; reviewed is not success ----
 for (const theme of ["light", "dark"]) {
   const map = theme === "light" ? light : dark;
-  const reviewed = contrast(hex(map, "status-reviewed-text"), hex(map, "status-reviewed-bg"));
-  const neutral = contrast(hex(map, "status-neutral-text"), hex(map, "status-neutral-bg"));
+  const reviewed = pairRatio(map, "status-reviewed-text", "status-reviewed-bg");
+  const neutral = pairRatio(map, "status-neutral-text", "status-neutral-bg");
   console.log(`  ${theme} reviewed: ${reviewed.toFixed(2)}; neutral: ${neutral.toFixed(2)}`);
   check(`reviewed badge pair (${theme}) >= 4.5:1`, reviewed >= 4.5, `computed ${reviewed.toFixed(4)}`);
   check(`neutral badge pair (${theme}) >= 4.5:1`, neutral >= 4.5, `computed ${neutral.toFixed(4)}`);
-  // Reviewed must NOT be the success green (different pair entirely).
-  check(
-    `reviewed pair differs from success pair (${theme})`,
-    hex(map, "status-reviewed-bg") !== hex(map, "status-success-bg"),
-  );
+  check(`reviewed pair differs from success pair (${theme})`,
+    resolve(map, "status-reviewed-bg") !== resolve(map, "status-success-bg"));
+  // --yellow stays aligned to the warning text colour.
+  check(`--yellow equals --status-warning-text (${theme})`,
+    resolve(map, "yellow") === resolve(map, "status-warning-text"));
+  // Accent (shadcn) pair: teal-strong on teal-tint.
+  const accent = pairRatio(map, "teal-strong", "teal-tint");
+  check(`accent pair teal-strong/teal-tint (${theme}) >= 4.5:1`, accent >= 4.5, `computed ${accent.toFixed(4)}`);
 }
+check("accent mapping uses --teal-strong on --teal-tint",
+  css.includes("--color-accent: var(--teal-tint);") &&
+  css.includes("--color-accent-foreground: var(--teal-strong);"));
+check(".sbadge-info rule present", css.includes(".sbadge-info { background: var(--status-info-bg); color: var(--status-info-text); }"));
 
-// ---- focus ring: >= 3:1 vs adjacent surface, and BETTER than the
-// report's suggested purple (the reason teal was kept) ----
-const purple = { light: ["#7C3AED", 5.49], dark: ["#C4B5FD", 9.66] };
+// ---- focus ring + component boundaries + charts: >= 3:1 ----
 for (const theme of ["light", "dark"]) {
   const map = theme === "light" ? light : dark;
-  const focusRatio = contrast(hex(map, "focus-ring"), hex(map, "surface-page"));
-  const [purpleHex, purpleClaim] = purple[theme];
-  const purpleRatio = contrast(purpleHex, hex(map, "surface-page"));
-  console.log(`  ${theme} focus-ring: ${focusRatio.toFixed(2)} (purple suggestion: ${purpleRatio.toFixed(2)})`);
-  check(`focus ring (${theme}) >= 3:1 vs page`, focusRatio >= 3, `computed ${focusRatio.toFixed(4)}`);
-  check(
-    `focus ring (${theme}) beats the purple suggestion`,
-    focusRatio > purpleRatio,
-    `${focusRatio.toFixed(2)} vs ${purpleRatio.toFixed(2)}`,
-  );
-  check(
-    `purple claim reproduces (${theme})`,
-    Math.abs(purpleRatio - purpleClaim) <= 0.1,
-    `computed ${purpleRatio.toFixed(4)}`,
-  );
+  for (const bg of ["surface-page", "card"]) {
+    const ratio = pairRatio(map, "focus-ring", bg);
+    console.log(`  ${theme} focus-ring vs ${bg}: ${ratio.toFixed(2)}`);
+    check(`focus ring (${theme}) >= 3:1 vs ${bg}`, ratio >= 3, `computed ${ratio.toFixed(4)}`);
+  }
+  for (const bg of ["card", "paper"]) {
+    const ratio = pairRatio(map, "border", bg);
+    console.log(`  ${theme} --border vs ${bg}: ${ratio.toFixed(2)}`);
+    check(`--border (${theme}) >= 3:1 vs ${bg}`, ratio >= 3, `computed ${ratio.toFixed(4)}`);
+  }
+  for (let i = 1; i <= 5; i++) {
+    const ratio = pairRatio(map, `chart-${i}`, "card");
+    console.log(`  ${theme} chart-${i} vs card: ${ratio.toFixed(2)}`);
+    check(`chart-${i} (${theme}) >= 3:1 vs card`, ratio >= 3, `computed ${ratio.toFixed(4)}`);
+  }
+  // Alert/note rule + option hover border use AA text tokens.
+  const alert = pairRatio(map, "amber-text", "card");
+  check(`alert rule amber-text (${theme}) >= 3:1 vs card`, alert >= 3, `computed ${alert.toFixed(4)}`);
+  const hover = pairRatio(map, "teal", "card");
+  check(`option hover teal (${theme}) >= 3:1 vs card`, hover >= 3, `computed ${hover.toFixed(4)}`);
 }
+check("form controls use --border", css.includes("border: 1px solid var(--border); border-radius: 12px;"));
+check("shadcn --color-input maps to --border", css.includes("--color-input: var(--border);"));
+check("shadcn --color-border stays --line (hairlines)", css.includes("--color-border: var(--line);"));
 
-// ---- disabled pairs: below 4.5 by design (WCAG exempts inactive
-// elements); the report proposes them at >= 3:1 and the values must
-// reproduce the claimed ratios. ----
-for (const [theme, claimed] of [
-  ["light", 4.24],
-  ["dark", 3.58],
-]) {
+// ---- disabled pairs: WCAG-exempt, pinned >= 3:1 + claim ----
+for (const [theme, claimed] of [["light", 4.18], ["dark", 6.32]]) {
   const map = theme === "light" ? light : dark;
-  const ratio = contrast(hex(map, "disabled-text"), hex(map, "disabled-bg"));
+  const ratio = pairRatio(map, "disabled-text", "disabled-bg");
   console.log(`  ${theme} disabled: ${ratio.toFixed(2)} (claim ${claimed})`);
   check(`disabled claim reproduces (${theme})`, Math.abs(ratio - claimed) <= 0.1, `computed ${ratio.toFixed(4)}`);
   check(`disabled pair (${theme}) >= 3:1`, ratio >= 3, `computed ${ratio.toFixed(4)}`);
 }
 
-// ---- W4 (UI/UX Program 2) — brand guard: every passing brand colour
-// is byte-identical to its pre-W4 value. Any change here is a brand
-// decision, not a contrast fix, and must be reported, never silent. ----
-const brandGuard = [
-  ["light", "teal", "#09555e"],
-  ["light", "teal-dark", "#07424a"],
-  ["light", "paper", "#fdfbf1"],
-  ["light", "amber", "#f5a10b"],
-  ["light", "ink", "#1b272b"],
-  ["light", "muted", "#5a6b70"],
-  ["light", "card", "#ffffff"],
-  ["light", "line", "#dfe7e5"],
-  ["light", "green", "#1e7d46"],
-  ["light", "red", "#b3261e"],
-  ["dark", "paper", "#10191c"],
-  ["dark", "ink", "#e8efef"],
-  ["dark", "muted", "#9fb3b5"],
-  ["dark", "card", "#182628"],
-  ["dark", "line", "#2c3f42"],
-  ["dark", "green", "#4cc38a"],
-  ["dark", "red", "#ff8a80"],
-  ["dark", "border", "#587276"],
+// ---- old failing values reproduced (suite can still fail) ----
+const oldPairs = [
+  ["dark accent-fg (old ink on amber)", contrastHex("#e8efef", "#f5a10b"), 1.81, 4.5],
+  ["light chart-2 (old amber on card)", contrastHex("#f5a10b", "#ffffff"), 2.10, 3],
+  ["light --border (old #a9b8b9 on card)", contrastHex("#a9b8b9", "#ffffff"), 2.05, 3],
+  ["old dark badge (white on #4CC38A)", contrastHex("#ffffff", "#4cc38a"), 2.22, 4.5],
 ];
-for (const [theme, name, want] of brandGuard) {
-  const map = theme === "light" ? light : dark;
-  const got = (map[name] ?? "").toLowerCase();
-  check(`W4 brand guard: --${name} (${theme}) unchanged ${want}`, got === want, `got "${got}"`);
+for (const [label, ratio, want, threshold] of oldPairs) {
+  console.log(`  old ${label}: ${ratio.toFixed(2)} (must stay ≈${want}, i.e. failing)`);
+  check(`old value reproduced: ${label}`, Math.abs(ratio - want) < 0.03, `computed ${ratio.toFixed(4)}`);
+  check(`old pair still fails its threshold: ${label}`, ratio < threshold);
 }
 
-// ---- W4 — changed pairs: computed ratios, AA thresholds ----
-// (a) Dark accent foreground: --color-accent-foreground now maps to
-// --on-amber (was var(--ink)). Dark ink on amber failed at 1.81:1;
-// dark ink #1b272b on amber passes at 7.28:1. Light is unchanged
-// (light --ink IS #1b272b), so the light pair is pinned identical.
-check(
-  "W4: accent mapping uses --on-amber, not --ink",
-  css.includes("--color-accent-foreground: var(--on-amber);") && !css.includes("--color-accent-foreground: var(--ink);"),
-);
-for (const theme of ["light", "dark"]) {
-  const map = theme === "light" ? light : dark;
-  const ratio = contrast(hex(map, "on-amber"), hex(map, "amber"));
-  console.log(`  W4 ${theme} accent-fg (--on-amber) on amber: ${ratio.toFixed(2)}`);
-  check(`W4: accent foreground (${theme}) >= 4.5:1`, ratio >= 4.5, `computed ${ratio.toFixed(4)}`);
-}
-// (b) Chart colours, all five, both themes vs the card surface (3:1
-// non-text). Light chart-2 is the changed one (#b45309, 5.02:1).
-for (const theme of ["light", "dark"]) {
-  const map = theme === "light" ? light : dark;
-  for (let i = 1; i <= 5; i++) {
-    const ratio = contrast(hex(map, `chart-${i}`), hex(map, "card"));
-    console.log(`  W4 ${theme} chart-${i} vs card: ${ratio.toFixed(2)}`);
-    check(`W4: chart-${i} (${theme}) >= 3:1 vs card`, ratio >= 3, `computed ${ratio.toFixed(4)}`);
-  }
-}
-// (c) Component-boundary token --border vs card + paper, both themes
-// (3:1 non-text). Light changed #a9b8b9 -> #7a8b8c; dark unchanged.
-for (const theme of ["light", "dark"]) {
-  const map = theme === "light" ? light : dark;
-  for (const bg of ["card", "paper"]) {
-    const ratio = contrast(hex(map, "border"), hex(map, bg));
-    console.log(`  W4 ${theme} --border vs ${bg}: ${ratio.toFixed(2)}`);
-    check(`W4: --border (${theme}) >= 3:1 vs ${bg}`, ratio >= 3, `computed ${ratio.toFixed(4)}`);
-  }
-}
-// The boundary token must actually be wired to the interactive controls.
-check("W4: legacy form controls use --border", css.includes("border: 1px solid var(--border); border-radius: 8px;"));
-check("W4: .opt border uses --border", css.includes("border: 1px solid var(--border);"));
-check("W4: shadcn --color-input maps to --border", css.includes("--color-input: var(--border);"));
-check("W4: shadcn --color-border stays --line (containers/hairlines)", css.includes("--color-border: var(--line);"));
-// (d) Alert border: light #b45309 vs card (was brand amber, 2.10:1);
-// dark keeps brand amber vs the dark card.
-const alertLight = contrast("#b45309", hex(light, "card"));
-console.log(`  W4 light alert border #b45309 vs card: ${alertLight.toFixed(2)}`);
-check("W4: light alert border >= 3:1 vs card", alertLight >= 3, `computed ${alertLight.toFixed(4)}`);
-const alertDark = contrast(hex(dark, "amber"), hex(dark, "card"));
-console.log(`  W4 dark alert border amber vs card: ${alertDark.toFixed(2)}`);
-check("W4: dark alert border >= 3:1 vs card", alertDark >= 3, `computed ${alertDark.toFixed(4)}`);
-check(
-  "W4: dark alert override present",
-  css.includes('[data-theme="dark"] .alert { border-color: var(--amber); border-inline-start-color: var(--amber); }'),
-);
-// (e) Option hover border in dark mode: #7fd4d8 vs dark card (was teal,
-// 1.84:1). Light hover (teal vs white card) already passed.
-const optHoverDark = contrast("#7fd4d8", hex(dark, "card"));
-console.log(`  W4 dark .opt:hover #7fd4d8 vs card: ${optHoverDark.toFixed(2)}`);
-check("W4: dark .opt:hover border >= 3:1 vs card", optHoverDark >= 3, `computed ${optHoverDark.toFixed(4)}`);
-check("W4: dark .opt:hover override present", css.includes('[data-theme="dark"] .opt:hover { border-color: #7fd4d8; }'));
-const optHoverLight = contrast(hex(light, "teal"), hex(light, "card"));
-check("W4: light .opt:hover border >= 3:1 vs card", optHoverLight >= 3, `computed ${optHoverLight.toFixed(4)}`);
-// (f) Info pair (new) + yellow/warning alignment, both themes.
-for (const theme of ["light", "dark"]) {
-  const map = theme === "light" ? light : dark;
-  const info = contrast(hex(map, "status-info-text"), hex(map, "status-info-bg"));
-  console.log(`  W4 ${theme} info pair: ${info.toFixed(2)}`);
-  check(`W4: info pair (${theme}) >= 4.5:1`, info >= 4.5, `computed ${info.toFixed(4)}`);
-  check(
-    `W4: --yellow equals --status-warning-text (${theme})`,
-    hex(map, "yellow") === hex(map, "status-warning-text"),
-  );
-}
-check("W4: .sbadge-info rule present", css.includes(".sbadge-info { background: var(--status-info-bg); color: var(--status-info-text); }"));
-// (g) The old failing values, reproduced so the suite can still fail:
-// dark accent-fg 1.81:1, light chart-2 amber 2.10:1, light border
-// #a9b8b9 2.05:1, dark opt:hover teal 1.84:1, light alert amber 2.10:1.
-const oldW4 = [
-  ["dark accent-fg (ink on amber)", contrast("#e8efef", "#f5a10b"), 1.81],
-  ["light chart-2 (amber on card)", contrast("#f5a10b", "#ffffff"), 2.1],
-  ["light --border #a9b8b9 on card", contrast("#a9b8b9", "#ffffff"), 2.05],
-  ["dark .opt:hover (teal on card)", contrast("#09555e", "#182628"), 1.84],
-  ["light alert border (amber on card)", contrast("#f5a10b", "#ffffff"), 2.1],
-];
-for (const [label, ratio, want] of oldW4) {
-  console.log(`  W4 old ${label}: ${ratio.toFixed(2)} (must stay ≈${want}, i.e. failing)`);
-  check(`W4 old value reproduced: ${label}`, Math.abs(ratio - want) < 0.03, `computed ${ratio.toFixed(4)}`);
-  check(`W4 old pair still fails its threshold: ${label}`, ratio < (label.includes("accent") ? 4.5 : 3));
-}
-
-// ---- the old 2.22:1 badge regression (Tier 4 B04) ----
-// White on the old dark-green badge colour FAILS at 2.22:1 — the value
-// is reproduced here so the regression stays visible, and the CURRENT
-// dark success pair must pass 4.5:1 (already asserted above via the
-// 9.29 claim; repeated explicitly as the regression's counterpart).
-const old = contrast("#FFFFFF", "#4CC38A");
-console.log(`  old dark badge (white on #4CC38A): ${old.toFixed(2)} (must stay ≈2.22, i.e. failing)`);
-check("old 2.22:1 badge value reproduced", Math.abs(old - 2.22) < 0.02, `computed ${old.toFixed(4)}`);
-check("old 2.22:1 pair still fails 4.5:1 (proves the test can fail)", old < 4.5);
-check(
-  "current dark success pair passes where the old pair failed",
-  contrast(hex(dark, "status-success-text"), hex(dark, "status-success-bg")) >= 4.5,
-);
-
-// (h) UI/UX2 W3 — rendered chart bars (AnalysisCharts.tsx): the due
-// bar is the solid theme-aware fill; the questions bar is the same
-// fill at 0.8 opacity, blended over the card. Effective ratios must
-// pass 3:1 non-text in both themes. Before: hardcoded #F5A10B solid
-// (light 2.10:1) and @0.35 (light 1.30:1, dark 2.04:1).
-function blend(hexFg, hexBg, opacity) {
-  const ch = (h) => [0, 2, 4].map((i) => parseInt(h.slice(1 + i, 3 + i), 16));
-  const [fr, fg, fb] = ch(hexFg);
-  const [br, bg, bb] = ch(hexBg);
-  const mix = (f, b) => Math.round(f * opacity + b * (1 - opacity));
-  const toHex = (v) => v.toString(16).padStart(2, "0");
-  return `#${toHex(mix(fr, br))}${toHex(mix(fg, bg))}${toHex(mix(fb, bb))}`;
-}
+// ---- rendered chart bars (AnalysisCharts.tsx, v2 hexes) ----
+// Due bar = --chart-2 hex per theme; accuracy line = --teal hex;
+// questions bar = neutral ink3/muted SOLID (coordinator fix: at 0.8
+// opacity light composited to 2.42:1, below the 3:1 non-text bar;
+// solid is 3.18:1 light). Same values in data-table + tooltip.
 const chartsSrc = fs.readFileSync(join(ROOT, "src/components/AnalysisCharts.tsx"), "utf8");
-check("W3: no hardcoded #F5A10B bar fill remains in the charts", !/<Bar[^>]*fill="#F5A10B"/.test(chartsSrc));
-check(
-  "W3: questions bar opacity is 0.8, not 0.35",
-  chartsSrc.includes("fillOpacity={0.8}") && !chartsSrc.includes("fillOpacity={0.35}"),
-);
+check("charts: no hardcoded #F5A10B bar fill remains", !/<Bar[^>]*fill="#F5A10B"/.test(chartsSrc));
+check("charts: due bar fill is theme-aware chart-2 hex",
+  chartsSrc.includes('const barFill = theme === "dark" ? "#f0b24a" : "#9a6206";'));
+check("charts: accuracy line is theme-aware teal hex",
+  chartsSrc.includes('const lineStroke = theme === "dark" ? "#4fb3a9" : "#0b5f56";'));
+check("charts: questions bar neutral hex solid (no fillOpacity)",
+  chartsSrc.includes('const barFill = theme === "dark" ? "#9ba39c" : "#8a919b";') &&
+  !chartsSrc.includes("fillOpacity"));
+check("charts: data-table disclosures carry the same values",
+  (chartsSrc.match(/<details className="arch-disclosure/g) ?? []).length === 2 &&
+  chartsSrc.includes("{d.due}") && chartsSrc.includes("{p.questions}"));
 for (const theme of ["light", "dark"]) {
   const map = theme === "light" ? light : dark;
-  const fill = theme === "light" ? "#b45309" : "#f5a10b";
-  const solid = contrast(fill, hex(map, "card"));
-  console.log(`  W3 ${theme} chart due bar ${fill} vs card: ${solid.toFixed(2)}`);
-  check(`W3: chart due bar (${theme}) >= 3:1 vs card`, solid >= 3, `computed ${solid.toFixed(4)}`);
-  const eff = blend(fill, hex(map, "card"), 0.8);
-  const effRatio = contrast(eff, hex(map, "card"));
-  console.log(`  W3 ${theme} chart questions bar ${fill} @0.8 (eff ${eff}) vs card: ${effRatio.toFixed(2)}`);
-  check(`W3: chart questions bar @0.8 (${theme}) >= 3:1 vs card`, effRatio >= 3, `computed ${effRatio.toFixed(4)}`);
-  check(
-    `W3: chart bar fill (${theme}) equals the --chart-2 token`,
-    fill === hex(map, "chart-2"),
-    `fill ${fill} vs token ${hex(map, "chart-2")}`,
-  );
+  const card = tokenRgb(map, "card");
+  const due = contrastRgb(tokenRgb(map, "chart-2"), card);
+  console.log(`  ${theme} chart due bar vs card: ${due.toFixed(2)}`);
+  check(`chart due bar (${theme}) >= 3:1 vs card`, due >= 3, `computed ${due.toFixed(4)}`);
+  const line = contrastRgb(tokenRgb(map, "teal"), card);
+  console.log(`  ${theme} chart accuracy line vs card: ${line.toFixed(2)}`);
+  check(`chart accuracy line (${theme}) >= 3:1 vs card`, line >= 3, `computed ${line.toFixed(4)}`);
+  const neutralName = theme === "light" ? "ink3" : "muted";
+  const solid = contrastRgb(tokenRgb(map, neutralName), card);
+  console.log(`  ${theme} chart questions bar solid ${solid.toFixed(2)}`);
+  check(`chart questions bar solid (${theme}) >= 3:1 vs card`, solid >= 3, `computed ${solid.toFixed(4)}`);
 }
 
 console.log(failures === 0 ? `\nAll contrast tests passed.` : `\n${failures} FAILURE(S)`);

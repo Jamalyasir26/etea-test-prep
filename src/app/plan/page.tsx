@@ -32,9 +32,11 @@ import {
 import { computeStats, loadAttempts, safeRead, safeWrite, savePlanState } from "@/lib/tracking";
 import { apiErrorText, lri, useLang } from "@/lib/i18n";
 import BoldText from "@/components/BoldText";
-import { Counter, Reveal } from "@/components/motion";
+import { Counter } from "@/components/motion";
+import { ArchGauge, Eyebrow } from "@/components/Arch";
+import { Check } from "lucide-react";
 import { toast } from "@/components/Toast";
-import type { CSSProperties, ReactNode } from "react";
+import type { CSSProperties } from "react";
 
 const LINK_KEY: Record<PlanTaskLinkKind, string> = {
   library: "planTaskLinkLibrary",
@@ -124,239 +126,262 @@ export default function PlanPage() {
   const refYear = startDate?.getFullYear() ?? new Date().getFullYear();
 
   return (
-    <div>
-      <h1>{t("studyPlanHeading")}</h1>
-      <div className="alert">
-        <b>{t("planAlertTitle")}</b> <span dir="auto">{t("planAlertBody")}</span>
-      </div>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
-        {/* UI/UX4 3.8 — segmented week toggle: one pill track, the
-            selected segment keeps the teal selection semantics
-            (.p4-chip-selected), never violet. */}
-        <div
-          className="tw:inline-flex tw:flex-wrap tw:gap-1 tw:rounded-full tw:border tw:border-[var(--line)] tw:bg-[var(--card)] tw:p-1"
-          role="group"
-          aria-label={t("studyPlanHeading")}
-        >
-          {[3, 6, 12].map((w) => (
-            <button
-              key={w}
-              aria-pressed={weeks === w}
-              className={weeks === w ? "p4-chip p4-chip-selected" : "p4-chip"}
-              style={
-                weeks === w
-                  ? undefined
-                  : { background: "transparent", color: "var(--ink)", borderColor: "transparent" }
-              }
-              onClick={() => setWeeks(w as 3 | 6 | 12)}
-            >
-              {tf("weeksLabel", { n: w })}
-            </button>
-          ))}
-        </div>
-        <span className="muted">
-          {t(PACING_KEY[weeks])}
-          {startDate && (
-            <>
-              {" · "}
-              {tf("planCalendarSpan", {
-                study: totals.studyDays,
-                rest: totals.restDays,
-                total: totals.totalDays,
-              })}
-            </>
-          )}
-          {" · "}
-          {/* UI/UX2 M45 — fraction + label share one dir="auto" span
-              (the LTR fraction stays isolated inside it), so the gap
-              between "0/63" and "کام مکمل" cannot collapse or attach
-              to the wrong side in RTL. */}
-          <span dir="auto">
-            <span dir="ltr" className="p4-num">
-              <Counter value={doneCount} />/{totalTasks}
-            </span>{" "}
-            {t("tasksDone")}
-          </span>
-        </span>
-        <button className="secondary" onClick={generateAiPlan} disabled={busy}>
-          {t("generateAiPlan")}
-        </button>
-      </div>
-      {/* Stage 1 P2 — API privacy disclosure, shown before the AI plan
-          form: the request leaves this device for the AI providers. */}
-      <p className="muted">{t("planPrivacy")}</p>
-      {startDate && (
-        <p className="muted">
-          {tf("planStartDate", { date: lri(formatPlanDay(startDate, refYear, lang)) })}{" "}
-          <button className="secondary" onClick={resetDates}>
-            {t("planResetDates")}
-          </button>{" "}
-          {t("planResetDatesNote")}
+    <div className="tw:mx-auto tw:max-w-[820px]">
+      <Eyebrow>{t("weekPath")}</Eyebrow>
+      <h1 className="arch-display tw:mt-1">{t("studyPlanHeading")}</h1>
+
+      {/* 2-3h/day framing: quiet disclosure, wording verbatim. */}
+      <details className="arch-disclosure tw:mt-2">
+        <summary>{t("planAlertTitle")}</summary>
+        <p className="arch-body tw:m-0 tw:text-[var(--muted)]">
+          <span dir="auto">{t("planAlertBody")}</span>
         </p>
+      </details>
+
+      {/* Progress: arch-mini gauge + hairline progress + pacing meta. */}
+      <section className="arch-card-static tw:mt-4 tw:flex tw:flex-wrap tw:items-center tw:gap-5" aria-label={t("studyPlanHeading")}>
+        <ArchGauge
+          value={totalTasks ? doneCount / totalTasks : 0}
+          label={tf("tasksDoneAria", { done: doneCount, total: totalTasks })}
+          caption={t("tasksDone")}
+          size={132}
+          className="tw:flex-none"
+        />
+        <div className="tw:min-w-[220px] tw:flex-1">
+          <div
+            className="tw:inline-flex tw:flex-wrap tw:gap-1 tw:rounded-full tw:border tw:border-[var(--line)] tw:bg-[var(--surface2)] tw:p-1"
+            role="group"
+            aria-label={t("studyPlanHeading")}
+          >
+            {[3, 6, 12].map((w) => (
+              <button
+                key={w}
+                type="button"
+                aria-pressed={weeks === w}
+                className={`arch-chip tw:border-transparent ${weeks === w ? "arch-chip-selected" : "tw:bg-transparent tw:text-[var(--ink)]"}`}
+                onClick={() => setWeeks(w as 3 | 6 | 12)}
+              >
+                {tf("weeksLabel", { n: w })}
+              </button>
+            ))}
+          </div>
+          <p className="arch-small tw:mb-0 tw:mt-3 tw:text-[var(--muted)]">
+            {t(PACING_KEY[weeks])}
+            {startDate && (
+              <>
+                {" · "}
+                {tf("planCalendarSpan", {
+                  study: totals.studyDays,
+                  rest: totals.restDays,
+                  total: totals.totalDays,
+                })}
+              </>
+            )}
+            {" · "}
+            <span dir="auto">
+              <span dir="ltr" className="arch-num">
+                <Counter value={doneCount} />/{totalTasks}
+              </span>{" "}
+              {t("tasksDone")}
+            </span>
+          </p>
+          <div
+            className="arch-progress tw:mt-3"
+            role="progressbar"
+            aria-valuenow={doneCount}
+            aria-valuemin={0}
+            aria-valuemax={totalTasks}
+            aria-label={tf("tasksDoneAria", { done: doneCount, total: totalTasks })}
+          >
+            <i style={{ "--arch-progress-value": totalTasks ? doneCount / totalTasks : 0 } as CSSProperties} />
+          </div>
+          <div className="tw:mt-3 tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+            <button type="button" className="arch-btn-quiet" onClick={generateAiPlan} disabled={busy}>
+              {t("generateAiPlan")}
+            </button>
+          </div>
+          <p className="arch-small tw:mb-0 tw:mt-2 tw:text-[var(--muted)]">{t("planPrivacy")}</p>
+        </div>
+      </section>
+
+      {startDate && (
+        <div className="tw:mt-3 tw:flex tw:flex-wrap tw:items-center tw:gap-x-3 tw:gap-y-1">
+          <span className="arch-small tw:text-[var(--muted)]">
+            {tf("planStartDate", { date: lri(formatPlanDay(startDate, refYear, lang)) })}
+          </span>
+          <button type="button" className="arch-btn-quiet tw:min-h-11 tw:px-3 tw:text-[13px]" onClick={resetDates}>
+            {t("planResetDates")}
+          </button>
+          <span className="arch-small tw:text-[var(--muted)]">{t("planResetDatesNote")}</span>
+        </div>
       )}
       {weeks === 12 && (
-        <div className="alert">
-          <span dir="auto">{t("planCycle2Banner")}</span>
+        <div className="arch-note">
+          <span dir="auto" className="arch-body">{t("planCycle2Banner")}</span>
         </div>
       )}
-      {/* Step 2a — numeric progressbar semantics (was role="img"). */}
-      <div
-        className="p4-progress"
-        role="progressbar"
-        aria-valuenow={doneCount}
-        aria-valuemin={0}
-        aria-valuemax={totalTasks}
-        aria-label={tf("tasksDoneAria", { done: doneCount, total: totalTasks })}
-      >
-        <i style={{ "--p4-progress-value": totalTasks ? doneCount / totalTasks : 0 } as CSSProperties} />
-      </div>
       {aiPlan && (
-        <div className="card p4-card-static">
-          <h2 className="p4-h3">{tf("aiPlanHeading", { weeks })}</h2>
-          <p className="muted">{t("aiPlanNote")}</p>
-          {/* Localization Pass 1 (RTL) — the AI plan may be English,
-              Urdu or Arabic depending on the answer language; dir="auto"
-              follows the text's own first strong character. */}
-          <p dir="auto" style={{ whiteSpace: "pre-wrap" }}>
-            {/* Stage 2 — same bold-only renderer as the tutor chat. */}
+        <section className="arch-card-static tw:mt-4" aria-label={tf("aiPlanHeading", { weeks })}>
+          <h2 className="arch-title">{tf("aiPlanHeading", { weeks })}</h2>
+          <p className="arch-small tw:mt-1 tw:text-[var(--muted)]">{t("aiPlanNote")}</p>
+          <p dir="auto" className="arch-body tw:mb-0" style={{ whiteSpace: "pre-wrap" }}>
             <BoldText text={aiPlan} />
           </p>
-        </div>
+        </section>
       )}
-      {calendar.map((entry, entryIndex) => {
-        // UI/UX4 3.8 — today detection is presentational only: the
-        // entry whose date range contains today (mount-gated via
-        // startDate, so SSR/first render never claims a "today").
-        const now = new Date();
-        const todayKey = toLocalDateKey(now);
-        const isToday =
-          startDate !== null &&
-          toLocalDateKey(entry.startDate) <= todayKey &&
-          todayKey <= toLocalDateKey(entry.endDate);
-        const todayStyle: CSSProperties | undefined = isToday
-          ? {
-              border: "1px solid transparent",
-              background:
-                "linear-gradient(var(--card), var(--card)) padding-box, var(--p4-gradient-cta) border-box",
-            }
-          : undefined;
-        // Reveal stagger capped at the first 6 entries (A2/3.8);
-        // the rest render instantly (long list).
-        const wrap = (node: ReactNode) =>
-          entryIndex < 6 ? (
-            <Reveal key={entryIndex} delay={entryIndex * 0.04}>
-              {node}
-            </Reveal>
-          ) : (
-            node
-          );
-        if (entry.kind === "rest") {
-          return wrap(
-            <div className="card p4-card-static" key={`rest-${entryIndex}`} style={todayStyle}>
-              <h2 className="p4-h3">{t("planRestDay")}</h2>
-              {startDate && (
-                <p className="muted">
-                  <span dir="ltr">{formatPlanDay(entry.startDate, refYear, lang)}</span>
+
+      {/* Full vertical Path: dotted spine, 21 day-nodes (done = filled
+          teal + check, today = ringed/current, upcoming = hollow with
+          number), today expanded, other days collapsed with their
+          completion count in the summary. Arch.tsx PathNodes cannot
+          host expanded task lists, so the same arch-path-node classes
+          are composed here with content beside each node. Task ids,
+          links and toggle logic are unchanged. */}
+      <ol aria-label={t("weekPath")} className="tw:relative tw:m-0 tw:mt-6 tw:list-none tw:p-0">
+        <span
+          aria-hidden="true"
+          className="tw:absolute tw:bottom-4 tw:start-[16px] tw:top-4 tw:border-s-2 tw:border-dotted tw:border-[var(--line)]"
+        />
+        {calendar.map((entry, entryIndex) => {
+          const now = new Date();
+          const todayKey = toLocalDateKey(now);
+          const isToday =
+            startDate !== null &&
+            toLocalDateKey(entry.startDate) <= todayKey &&
+            todayKey <= toLocalDateKey(entry.endDate);
+          if (entry.kind === "rest") {
+            return (
+              <li key={`rest-${entryIndex}`} className="tw:relative tw:flex tw:gap-4 tw:py-2">
+                <span className={`arch-path-node ${isToday ? "current" : ""}`} aria-hidden="true">
+                  {isToday ? <span className="tw:size-2.5 tw:rounded-full tw:bg-[var(--teal)]" /> : ""}
+                </span>
+                <div className="tw:min-w-0 tw:flex-1 tw:pb-2 tw:pt-1">
+                  <h2 className="arch-heading">
+                    {t("planRestDay")}
+                    {isToday && <span className="arch-chip arch-chip-selected tw:ms-2">{t("todayWord")}</span>}
+                  </h2>
+                  {startDate && (
+                    <p className="arch-small tw:mb-0 tw:mt-0.5 tw:text-[var(--muted)]">
+                      <span dir="ltr">{formatPlanDay(entry.startDate, refYear, lang)}</span>
+                      {" · "}
+                      {t("planRestDayNote")}
+                    </p>
+                  )}
+                </div>
+              </li>
+            );
+          }
+          const day = entry.dayLabel;
+          const dayEntry = PLAN21[entry.unitIndex];
+          const dayView = resolvePlanDayLabel(dayEntry, lang);
+          const tasks = dayEntry[1];
+          const workload = tasks.reduce((s, [mins]) => s + mins, 0);
+          const dayDone = tasks.filter((task) => checked[planTaskId(day, task[0], task[1])]).length;
+          const allDone = dayDone === tasks.length;
+          return (
+            <li key={day} className="tw:relative tw:flex tw:gap-4 tw:py-2">
+              <span
+                className={`arch-path-node ${allDone ? "done" : isToday ? "current" : ""}`}
+                aria-hidden="true"
+              >
+                {allDone ? (
+                  <Check className="tw:size-4" strokeWidth={2.4} />
+                ) : isToday ? (
+                  <span className="tw:size-2.5 tw:rounded-full tw:bg-[var(--teal)]" />
+                ) : (
+                  entry.unitIndex + 1
+                )}
+              </span>
+              <details
+                id={`plan-day-${entry.unitIndex + 1}`}
+                open={isToday || undefined}
+                className={`tw:min-w-0 tw:flex-1 tw:rounded-[18px] ${
+                  isToday
+                    ? "arch-card-static tw:border-[var(--teal)]"
+                    : "tw:border-b tw:border-[var(--line2)] tw:px-1 tw:pb-2"
+                }`}
+              >
+                <summary className="tw:flex tw:min-h-11 tw:cursor-pointer tw:flex-wrap tw:items-center tw:gap-x-2 tw:gap-y-1 tw:py-1">
+                  <span className="arch-heading">
+                    <span dir="auto">{dayView.label}</span>
+                  </span>
+                  {dayView.translated && (
+                    <span
+                      dir="ltr"
+                      className="badge grey"
+                      title={t("autoTranslatedBadgeAria")}
+                      aria-label={t("autoTranslatedBadgeAria")}
+                    >
+                      [Auto-Translated]
+                    </span>
+                  )}
+                  {entry.catchUp && <span className="arch-chip arch-chip-selected">{t("planCatchUpLabel")}</span>}
+                  {isToday && <span className="arch-chip arch-chip-selected">{t("todayWord")}</span>}
+                  <span className="arch-num arch-small tw:ms-auto tw:text-[var(--muted)]">
+                    <span dir="ltr">
+                      {dayDone}/{tasks.length}
+                    </span>{" "}
+                    {t("tasksDone")}
+                  </span>
+                </summary>
+                <p className="arch-small tw:mb-0 tw:mt-1 tw:text-[var(--muted)]">
+                  {startDate && (
+                    <>
+                      <span dir="ltr">{formatPlanRange(entry.startDate, entry.endDate, refYear, lang)}</span>
+                      {" · "}
+                    </>
+                  )}
+                  {t("planWorkloadWord")}:{" "}
+                  <span dir="ltr">{tf("minsLabel", { mins: workload })}</span>
                 </p>
-              )}
-              <p className="muted">{t("planRestDayNote")}</p>
-            </div>,
+                {entry.catchUp && <p className="arch-small tw:text-[var(--muted)]">{t("planCatchUpNote")}</p>}
+                {startDate && entry.cycle2Start && entry.cycle2End && (
+                  <p className="arch-small tw:text-[var(--muted)]">
+                    <b>{t("planCycle2Label")}:</b>{" "}
+                    <span dir="ltr">{formatPlanRange(entry.cycle2Start, entry.cycle2End, refYear, lang)}</span>
+                    {" — "}
+                    {t("planCycle2Note")}
+                  </p>
+                )}
+                <div className="tw:mt-1">
+                  {tasks.map((task) => {
+                    const [mins, text] = task;
+                    const id = planTaskId(day, mins, text);
+                    const link = planTaskLink(text);
+                    const taskView = resolvePlanTaskText(task, lang);
+                    return (
+                      <label
+                        key={id}
+                        className="tw:cursor-pointer tw:rounded-[12px] tw:transition-colors tw:hover:bg-[var(--surface2)]"
+                        style={{ display: "flex", gap: 10, alignItems: "center", minHeight: 44, padding: "6px 8px" }}
+                      >
+                        <input
+                          type="checkbox"
+                          className="tw:size-5 tw:shrink-0"
+                          checked={!!checked[id]}
+                          onChange={() => toggle(id)}
+                        />
+                        <span className={`arch-body tw:min-w-0 ${checked[id] ? "tw:text-[var(--muted)] tw:line-through" : ""}`}>
+                          <b className="arch-num">
+                            <span dir="ltr">{tf("minsLabel", { mins })}</span>
+                          </b>{" "}
+                          — <span dir="auto">{taskView.text}</span>
+                          {link && (
+                            <>
+                              {" — "}
+                              <Link href={link.href}>{t(LINK_KEY[link.kind])}</Link>
+                            </>
+                          )}
+                        </span>
+                      </label>
+                    );
+                  })}
+                </div>
+              </details>
+            </li>
           );
-        }
-        const day = entry.dayLabel;
-        const dayEntry = PLAN21[entry.unitIndex];
-        const dayView = resolvePlanDayLabel(dayEntry, lang);
-        const tasks = dayEntry[1];
-        const workload = tasks.reduce((s, [mins]) => s + mins, 0);
-        return wrap(
-          <div className="card p4-card-static" key={day} id={`plan-day-${entry.unitIndex + 1}`} style={todayStyle}>
-            <h2 className="p4-h3">
-              {/* Phase 2 — day headings render in the chosen language
-                  (English source stays the id input); the badge shows
-                  only when the translated heading renders. */}
-              <span dir="auto">{dayView.label}</span>
-              {dayView.translated && (
-                <>
-                  {" "}
-                  <span
-                    dir="ltr"
-                    className="badge grey"
-                    title={t("autoTranslatedBadgeAria")}
-                    aria-label={t("autoTranslatedBadgeAria")}
-                  >
-                    [Auto-Translated]
-                  </span>
-                </>
-              )}
-              {entry.catchUp && (
-                <>
-                  {" "}
-                  <span className="badge teal">{t("planCatchUpLabel")}</span>
-                </>
-              )}
-            </h2>
-            <p className="muted">
-              {startDate && (
-                <>
-                  <span dir="ltr">{formatPlanRange(entry.startDate, entry.endDate, refYear, lang)}</span>
-                  {" · "}
-                </>
-              )}
-              {t("planWorkloadWord")}:{" "}
-              {/* Step 2a (RTL) — duration isolated. */}
-              <span dir="ltr">{tf("minsLabel", { mins: workload })}</span>
-            </p>
-            {entry.catchUp && <p className="muted">{t("planCatchUpNote")}</p>}
-            {startDate && entry.cycle2Start && entry.cycle2End && (
-              <p className="muted">
-                <b>{t("planCycle2Label")}:</b>{" "}
-                <span dir="ltr">{formatPlanRange(entry.cycle2Start, entry.cycle2End, refYear, lang)}</span>
-                {" — "}
-                {t("planCycle2Note")}
-              </p>
-            )}
-            {tasks.map((task) => {
-              const [mins, text] = task;
-              const id = planTaskId(day, mins, text);
-              const link = planTaskLink(text);
-              // Phase 2 — display text resolves into the chosen
-              // language; the id and the link still derive from the
-              // ENGLISH text above, never from the translation.
-              const taskView = resolvePlanTaskText(task, lang);
-              // UI/UX2 M46 — the whole label row is the hit area:
-              // min-height 44px with centered alignment, so a
-              // one-line task row is a 44px tap target.
-              return (
-                <label
-                  key={id}
-                  className="tw:rounded-[14px] tw:px-2 tw:transition-colors tw:hover:bg-[color-mix(in_srgb,var(--p4-violet-600)_8%,var(--card))]"
-                  style={{ display: "flex", gap: 8, alignItems: "center", minHeight: 44, padding: "6px 8px" }}
-                >
-                  <input
-                    type="checkbox"
-                    className="tw:size-5 tw:shrink-0"
-                    checked={!!checked[id]}
-                    onChange={() => toggle(id)}
-                  />
-                  <span>
-                    {/* Step 2a (RTL) — duration isolated. */}
-                    <b>
-                      <span dir="ltr">{tf("minsLabel", { mins })}</span>
-                    </b>{" "}
-                    — <span dir="auto">{taskView.text}</span>
-                    {link && (
-                      <>
-                        {" — "}
-                        <Link href={link.href}>{t(LINK_KEY[link.kind])}</Link>
-                      </>
-                    )}
-                  </span>
-                </label>
-              );
-            })}
-          </div>,
-        );
-      })}
+        })}
+      </ol>
     </div>
   );
 }

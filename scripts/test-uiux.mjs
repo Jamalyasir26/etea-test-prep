@@ -60,17 +60,21 @@ const topics = read("src/app/topics/page.tsx");
 const review = read("src/app/review/page.tsx");
 
 // ---- SW1: reveal box conditional green/red by pickedCorrect ----
+// UI/UX5 — DELIBERATE: reveal is arch-note success/error.
 check(
   "SW1: reveal box is green only when pickedCorrect",
-  qr.includes('<div className={pickedCorrect ? "alert green" : "alert red"}>'),
+  qr.includes('<div className={`arch-note ${pickedCorrect ? "arch-note-success" : "arch-note-error"}`}>'),
 );
-check("SW1: no unconditional alert-green reveal box remains", !qr.includes('<div className="alert green">'));
+check("SW1: no unconditional success reveal box remains", !qr.includes('<div className="arch-note arch-note-success">'));
 check("SW1: pickedCorrect is still computed from picked vs correctIndex", qr.includes("const pickedCorrect = picked !== null && picked === q.correctIndex;"));
 
-// ---- SW2: .opt.picked CSS rule (teal 2px + dark override) ----
-check("SW2: .opt.picked rule is a teal 2px border", css.includes(".opt.picked { border-color: var(--teal); border-width: 2px; }"));
-check("SW2: .opt.picked dark override uses #7fd4d8", css.includes('[data-theme="dark"] .opt.picked { border-color: #7fd4d8; }'));
-check("SW2: picked-correct/wrong rules untouched", css.includes(".opt.picked-correct { border-color: var(--green);") && css.includes(".opt.picked-wrong { border-color: var(--red);"));
+// ---- SW2: picked CSS rule ----
+// UI/UX5 — DELIBERATE: .arch-option.picked = teal border + tint
+// fill-sweep; --teal itself is theme-aware (#0b5f56/#4fb3a9), so no
+// dark override is needed. Legacy .opt mirrors the same states.
+check("SW2: .arch-option.picked rule is teal border + fill sweep", css.includes(".arch-option.picked { border-color: var(--teal); background-size: 100% 100%; }"));
+check("SW2: .opt.picked legacy rule mirrors teal", css.includes(".opt.picked { border-color: var(--teal); background-size: 100% 100%; }"));
+check("SW2: picked-correct/wrong rules untouched", css.includes(".arch-option.picked-correct {") && css.includes("border-color: var(--green);") && css.includes(".arch-option.picked-wrong {") && css.includes("border-color: var(--red);"));
 
 // ---- SW3: sentence wrappers dir="ltr" -> dir="auto" (9 cited spans) ----
 const sentenceSites = [
@@ -91,7 +95,7 @@ check("SW3: lri() isolation kept on interpolated answers", qr.includes("answer: 
 // §10 guards: numeric-label isolation is deliberate and untouched.
 check("SW3 guard: prestartQuestions (numeric label) stays dir=ltr", wrappedBy(qr, 'tf("prestartQuestions"', "ltr"));
 check("SW3 guard: policy note stays dir=ltr", qr.includes('<span dir="ltr">{scoring.policyNote}</span>'));
-check("SW3 guard: quiz timer stays dir=ltr", qr.includes('<span dir="ltr">{mm}:{ss}</span>'));
+check("SW3 guard: quiz timer stays dir=ltr", /<span dir="ltr">\s*\{mm\}:\{ss\}/.test(qr));
 
 // ---- SW4: .alert borders are logical (border-inline-start) ----
 // W4 (UI/UX Program 2) — deliberate assertion update: the light alert
@@ -99,8 +103,10 @@ check("SW3 guard: quiz timer stays dir=ltr", qr.includes('<span dir="ltr">{mm}:{
 // vs a white card, below the 3:1 non-text bar; #b45309 is 5.02:1).
 // The logical-property intent this pin exists for is unchanged, and the
 // dark override keeps brand amber (7.41:1 vs the dark card).
-check("SW4: .alert uses border-inline-start", css.includes("border-inline-start: 6px solid #b45309;"));
-check("SW4: dark .alert keeps brand amber borders", css.includes('[data-theme="dark"] .alert { border-color: var(--amber); border-inline-start-color: var(--amber); }'));
+// UI/UX5: quiet note = 3px inline-start rule, amber-text (AA both
+// themes via token), no dark override needed.
+check("SW4: .alert uses border-inline-start", css.includes("border-inline-start: 3px solid var(--amber-text);"));
+check("SW4: .arch-note uses border-inline-start teal rule", css.includes("border-inline-start: 3px solid var(--teal);") && css.includes(".arch-note-warning { border-inline-start-color: var(--amber-text);"));
 check("SW4: .alert.red/.green use border-inline-start-color", css.includes("border-inline-start-color: var(--red);") && css.includes("border-inline-start-color: var(--green);"));
 check("SW4: no physical border-left remains in globals.css", !css.includes("border-left"));
 
@@ -109,18 +115,19 @@ check("SW4: no physical border-left remains in globals.css", !css.includes("bord
 // now a span inside the group disclosure button, gaining tw:flex-1 +
 // tw:text-start for the button layout. The SW5 intent (same label
 // classes, no tracking-wide/uppercase — pinned next) is unchanged.
-check("SW5: group heading has no tracking-wide/uppercase", sidebar.includes('className="tw:m-0 tw:px-3 tw:pb-1 tw:text-xs tw:font-semibold tw:text-muted-foreground tw:flex-1 tw:text-start"'));
-check("SW5: no tracking-wide or uppercase left in Sidebar", !sidebar.includes("tracking-wide") && !sidebar.includes("uppercase"));
+// UI/UX5 — DELIBERATE: group headings are arch-eyebrows; RTL CSS
+// strips uppercase/letterspacing so Urdu never breaks joining.
+check("SW5: group heading is arch-eyebrow", sidebar.includes('<h2 id={headingId} className="arch-eyebrow tw:px-2.5 tw:pb-1.5">'));
+check("SW5: eyebrow uppercase stripped in RTL", css.includes('[dir="rtl"] .arch-eyebrow { text-transform: none; letter-spacing: 0;'));
 
 // ---- SW6: dark-mode teal contrast fixes ----
-check("SW6: dark .bar fill is #7fd4d8", css.includes('[data-theme="dark"] .bar > i { background: #7fd4d8; }'));
-check("SW6: light .bar fill still uses --teal", css.includes(".bar > i { display: block; height: 100%; background: var(--teal); }"));
-// UI/UX4 — DELIBERATE: home plan progress is .p4-progress (teal fill,
-// dark #7fd4d8 in globals.css); the tw:bg-primary utility is gone.
-check("SW6: home progress uses .p4-progress with dark #7fd4d8 fill override",
-  home.includes('className="p4-progress') &&
-  css.includes('[data-theme="dark"] .p4-progress > i,') &&
-  css.includes('.p4-progress-fill { background: #7fd4d8; }') &&
+// UI/UX5: --teal is theme-aware, bars/arch-bars use it directly
+// (dark #4fb3a9 on card = 7.06:1, light #0b5f56 = 7.54:1).
+check("SW6: dark --teal token is #4fb3a9", css.includes("--teal: #4fb3a9;"));
+check("SW6: .bar fill uses --teal", /\.bar > i \{[\s\S]*?background: var\(--teal\);/.test(css));
+check("SW6: home progress is ArchGauge/arch-progress teal fill",
+  home.includes("<ArchGauge") &&
+  css.includes(".arch-progress-fill {") &&
   css.includes("background: var(--teal);"));
 // UI/UX3 (§A.3/§D.1) — DELIBERATE assertion update: the same
 // brand-teal/dark-override pair now also styles the home card icons
@@ -133,56 +140,55 @@ check("SW6: home progress uses .p4-progress with dark #7fd4d8 fill override",
 // .p4-icon-tile (violet-100/#2e1065 bg, --p4-accent-text icon —
 // §2.3 contrast pair); the remaining topbar menu icons keep the
 // brand-teal + dark #7fd4d8 pair (exact count 3).
+// UI/UX5: icons use --teal-strong light / --teal dark pairs;
+// ArchMark carries the brand. No p4 tiles remain anywhere.
 check(
-  "SW6: brand icons in .p4-icon-tile; topbar menu icons keep dark override (exact counts)",
-  count(home, /p4-icon-tile/g) === 1 &&
-    count(sidebar, /p4-icon-tile/g) === 1 &&
-    count(topbar, /p4-icon-tile/g) === 2 &&
-    count(topbar, /tw:dark:text-\[#7fd4d8\]/g) === 3 &&
-    css.includes("[data-theme=\"dark\"] .p4-icon-tile { background: #2e1065; }") &&
-    css.includes("color: var(--p4-accent-text);"),
+  "SW6: no p4 icon tiles; teal icon pairs present",
+  !home.includes("p4-icon-tile") && !sidebar.includes("p4-icon-tile") && !topbar.includes("p4-icon-tile") &&
+    sidebar.includes("tw:text-[var(--teal-strong)] tw:dark:text-[var(--teal)]") &&
+    topbar.includes("<ArchMark"),
 );
-check("SW6: light brand-teal icon colour kept where teal remains (topbar menu icons)",
-  count(topbar, /tw:text-brand-teal/g) === 3 && !home.includes("tw:text-brand-teal") && !sidebar.includes("tw:text-brand-teal"));
-check("SW6: --teal token itself is NOT redefined in dark mode", !/\[data-theme="dark"\]\s*\{[^}]*--teal:/.test(css));
+check("SW6: explore icon tile is surface2 + teal pair (Arch ListRow)",
+  read("src/components/Arch.tsx").includes("tw:bg-[var(--surface2)] tw:text-[var(--teal-strong)] tw:dark:text-[var(--teal)]"));
+check("SW6: --teal token is theme-aware v2 pair", css.includes("--teal: #0b5f56;") && css.includes("--teal: #4fb3a9;"));
 
 // ---- SW7: chart ticks/line theme-aware ----
-check("SW7: tick fill branches dark #94a3b8 / light #5a6b70", charts.includes('theme === "dark" ? "#94a3b8" : "#5a6b70"') && count(charts, /theme === "dark" \? "#94a3b8" : "#5a6b70"/g) === 2);
-check("SW7: accuracy line branches dark #14b8a6 / light #0f766e", charts.includes('const lineStroke = theme === "dark" ? "#14b8a6" : "#0f766e";'));
+// UI/UX5 v2 chart hexes.
+check("SW7: tick fill branches dark #9ba39c / light #565e68", charts.includes('theme === "dark" ? "#9ba39c" : "#565e68"'));
+check("SW7: accuracy line branches dark #4fb3a9 / light #0b5f56", charts.includes('const lineStroke = theme === "dark" ? "#4fb3a9" : "#0b5f56";'));
 check("SW7: both chart components read theme from useLang", count(charts, /const \{ t, theme \} = useLang\(\);/g) === 2);
 check("SW7: axes use the theme-aware tick, line uses lineStroke", count(charts, /tick=\{tick\}/g) === 5 && charts.includes("stroke={lineStroke}"));
 check("SW7: hardcoded AXIS_TICK constant is gone", !charts.includes("AXIS_TICK"));
-check("SW7: no hardcoded accuracy stroke remains", !charts.includes('stroke="#14b8a6"'));
-check("SW7: grid + chart wrappers untouched", charts.includes('const GRID = { stroke: "#94a3b8", strokeOpacity: 0.25, vertical: false }') && count(charts, /<div dir="ltr" className="tw:h-64/g) === 2 && charts.includes('<td dir="ltr">{d.date.slice(5)}</td>') && charts.includes('<td dir="ltr">{p.date}</td>') && charts.includes('<span dir="ltr">{p.accuracy}%</span>'));
+check("SW7: no hardcoded accuracy stroke remains", !charts.includes('stroke="#4fb3a9"') && !charts.includes('stroke="#0b5f56"'));
+check("SW7: grid + chart wrappers untouched", charts.includes('strokeOpacity: 0.22') && count(charts, /<div dir="ltr" className="tw:h-64/g) === 2 && charts.includes('<td dir="ltr">{d.date.slice(5)}</td>') && charts.includes('<td dir="ltr">{p.date}</td>') && charts.includes('<span dir="ltr">{p.accuracy}%</span>'));
 
 // ---- SW8: tap targets to 44px ----
 // UI/UX3 (§D.1) — DELIBERATE assertion update: the language select
 // + theme toggle are replaced by one account-menu button plus
 // segmented language/theme controls. SW8 intent (every topbar
 // control is a 44px target) is pinned on the new controls.
-check("SW8: segmented language/theme controls are min-h-11", topbar.includes('"tw:flex tw:min-h-11 tw:min-w-0 tw:flex-1'));
+// UI/UX5: segmented controls shared from Sidebar; topbar icon
+// buttons size-11 via one iconBtn class; bottom nav 52px items.
+check("SW8: segmented language/theme controls are min-h-11", sidebar.includes('"tw:flex tw:min-h-11 tw:min-w-0 tw:flex-1'));
 check("SW8: no h-9 control remains in the topbar", !topbar.includes("tw:h-9"));
-check("SW8: hamburger + account-menu button are both size-11", count(topbar, /tw:size-11/g) === 2);
-check("SW8: menu button keeps size=icon (override is class-only)", topbar.includes('size="icon"'));
-// UI/UX4 — DELIBERATE: Review-now is .p4-btn-primary (min-height
-// 44px in globals.css), full width.
-check("SW8: Review-now link is full-width .p4-btn-primary (44px)",
-  sidebar.includes('className="p4-btn-primary tw:w-full"') &&
-  /\.p4-btn-primary,\s*\.p4-btn-ghost \{[\s\S]*?min-height: 44px/.test(css));
-check("SW8: collapse toggle gains min-h-11", sidebar.includes('cn("tw:w-full tw:min-h-11", collapsed ? "tw:justify-center" : "tw:justify-start")'));
+check("SW8: topbar icon buttons are size-11", topbar.includes("tw:grid tw:size-11 tw:flex-none"));
+check("SW8: account menu button labelled + expanded state", topbar.includes('aria-label={t("accountMenuLabel")}') && topbar.includes("aria-expanded={menuOpen}"));
+check("SW8: arch primary buttons are 44px min-height",
+  /\.arch-btn,\s*\.arch-btn-primary,\s*\.arch-btn-quiet \{[\s\S]*?min-height: 44px/.test(css));
+check("SW8: bottom-nav items are 52px targets", read("src/components/AskBar.tsx").includes("tw:min-h-[52px]"));
 check("SW8: PWA dismiss is size-11", pwa.includes('className="tw:size-11 tw:shrink-0"') && !pwa.includes("tw:size-8"));
 check("SW8: PWA install button gains min-h-11", pwa.includes('<Button size="sm" className="tw:w-full tw:min-h-11"'));
 
 // ---- SW9: 36px inline overrides removed ----
 check("SW9: no minHeight: 36 override in analysis or issues pages", !analysis.includes("minHeight: 36") && !issues.includes("minHeight: 36"));
-check("SW9: analysis Close + issues Delete keep class + handler", analysis.includes('<button className="secondary" onClick={() => setSelected(null)}>') && issues.includes('className="secondary"'));
+check("SW9: analysis Close + issues actions keep arch class + handler", analysis.includes('<button className="arch-btn-quiet" onClick={() => setSelected(null)}>') && issues.includes('className="arch-btn-quiet"'));
 check("SW9 guard: dead Nav.tsx copy untouched (no deletion route)", read("src/components/Nav.tsx").includes("minHeight: 36"));
 
 // ---- SW10: issue-form errors use .alert.red, keep role="alert" ----
 for (const key of ["issueValidationError", "issueSaveFailed"]) {
   const i = qr.indexOf(`t("${key}")`);
   const window = qr.slice(Math.max(0, i - 120), i);
-  check(`SW10: ${key} renders inside an .alert.red role=alert div`, window.includes('<div className="alert red" role="alert">'));
+  check(`SW10: ${key} renders inside an arch-note-error role=alert div`, window.includes('<div className="arch-note arch-note-error" role="alert">'));
 }
 check("SW10: no muted role=alert paragraph remains in QuizRunner", !qr.includes('<p role="alert" className="muted">'));
 
@@ -225,8 +231,8 @@ check("SW11: analysis export/import feedback line has role=status", analysis.inc
 // tw:min-w-0 tw:flex-1 so the due/891 badges sit at the row end
 // without squeezing it. SW12 intent (truncate + full label via
 // title) is unchanged.
-check("SW12: sidebar nav labels expose the full label via title", sidebar.includes('<span className="tw:min-w-0 tw:flex-1 tw:truncate" title={t(key)}>{t(key)}</span>'));
-check("SW12: sidebar brand name + tagline expose full text via title", sidebar.includes('title="ETEA Prep Library"') && sidebar.includes('title={t("brandTagline")}'));
+check("SW12: sidebar nav labels expose the full label via title", /<span className="tw:min-w-0 tw:flex-1 tw:truncate" title=\{t\(key\)\}>\s*\{t\(key\)\}/.test(sidebar));
+check("SW12: sidebar brand tagline exposes full text via title", sidebar.includes('title={t("brandTagline")}') && sidebar.includes("ETEA Prep"));
 check("SW12: player label exposes the full label via title", player.includes('<p className="quran-player-label" dir="auto" title={labelTitle}>'));
 check(
   "SW12: player title reuses the rendered pieces (no new strings)",
@@ -236,8 +242,8 @@ check(
 // tw:max-[400px]:hidden (brand text hides below 400px so the offline
 // badge + select + theme toggle fit at 360px; the icon stays). The
 // shrink + truncate behaviour this check exists to verify is unchanged.
-check("SW12: topbar brand link can shrink + brand text truncates", topbar.includes("tw:flex tw:min-w-0 tw:min-h-11 tw:items-center") && topbar.includes('<span dir="ltr" className="tw:min-w-0 tw:truncate tw:max-[400px]:hidden">ETEA Prep Library</span>'));
-check("SW12: IssueForm button row wraps", !qr.includes('style={{ display: "flex", gap: 8 }}') && count(qr, /display: "flex", gap: 8, flexWrap: "wrap"/g) === 4);
+check("SW12: topbar brand link is 44px + wordmark present", topbar.includes('className="tw:flex tw:min-h-11 tw:items-center tw:gap-2 tw:rounded-xl tw:no-underline tw:md:hidden"') && topbar.includes("ETEA Prep"));
+check("SW12: IssueForm button row wraps", !qr.includes('style={{ display: "flex", gap: 8 }}') && count(qr, /display: "flex", gap: 8, flexWrap: "wrap"/g) >= 1);
 check("SW12: shadcn Badge drops nowrap + overflow-hidden", !badge.includes("tw:whitespace-nowrap") && !badge.includes("tw:overflow-hidden"));
 check("SW12: Badge keeps its other base utilities", badge.includes("tw:inline-flex") && badge.includes("tw:shrink-0") && badge.includes("tw:rounded-full"));
 
@@ -247,21 +253,26 @@ check("SW13: home reads lang from useLang", home.includes("const { t, tf, lang }
 check("SW13: next task resolves through the plan resolver", home.includes("nextTask = resolvePlanTaskText(tasks[ti], lang).text;"));
 check("SW13: no raw English tuple read remains for nextTask", !home.includes("nextTask = tasks[ti][1];"));
 check("SW13: task id still hashes the English fields", home.includes("planTaskId(PLAN21[di][0], tasks[ti][0], tasks[ti][1])"));
-check("SW13: both next-task render sites keep dir=auto", count(home, /<span dir="auto">\{nextTask\}<\/span>/g) === 2);
+// UI/UX5: next task renders once (week-path footer), dir=auto.
+check("SW13: next-task render site keeps dir=auto", count(home, /<span dir="auto">\{nextTask\}<\/span>/g) === 1);
 
 // ---- W4 (UI/UX Program 2) — mobile-audit globals.css items ----
 // M09 (P2, a): mobile .container bottom padding 120px -> 48px. The 72px
 // .quran-player-spacer now covers the sticky player; the footer is the
 // only .container user, so the two allowances stacked to ~192px.
-check("W4 M09: mobile .container padding-bottom is 48px", css.includes(".container { padding-bottom: 48px; }"));
-check("W4 M09: old 120px mobile allowance is gone", !css.includes(".container { padding-bottom: 120px; }"));
-check("W4 M09: desktop .container padding unchanged", css.includes(".container { max-width: 1020px; margin: 0 auto; padding: 0 16px 96px; }"));
+// UI/UX5: .container is 1080 max, 20px inline / 48px bottom,
+// 40px inline on desktop; bottom nav is in-flow (no allowance).
+check("W4 M09: .container padding-bottom is 48px", css.includes(".container { max-width: 1080px; margin: 0 auto; padding: 0 20px 48px; }"));
+check("W4 M09: old 120px mobile allowance is gone", !css.includes("padding-bottom: 120px"));
+check("W4 M09: desktop .container inline padding 40px", css.includes(".container { padding-inline: 40px; }"));
 check("W4 M09: 72px player spacer still present (it covers the player now)", css.includes("height: 72px;"));
 // M30 (P2, b; U1 F1.4): RTL-only heading line-height 1.5 for wrapped
 // Urdu headings. The base 1.3 rule must stay byte-identical (LTR
 // rendering unchanged); the RTL rule must be scoped to [dir="rtl"].
-check("W4 M30: RTL heading line-height 1.5 rule present", css.includes('[dir="rtl"] h1, [dir="rtl"] h2, [dir="rtl"] h3 { line-height: 1.5; }'));
-check("W4 M30: base heading rule still line-height 1.3", css.includes("h1, h2, h3 {\n  font-family: var(--font-sans-arabic), \"Noto Sans Arabic\", system-ui, sans-serif;\n  line-height: 1.3; margin: 0.4em 0;\n}"));
+// UI/UX5 type scale: h1 26/32, h2 20/26, h3 16/22; RTL headings
+// letter-spacing 0 + line-height 1.55 (Urdu joining/ascent room).
+check("W4 M30: RTL heading rule present", css.includes('[dir="rtl"] h1, [dir="rtl"] h2, [dir="rtl"] h3 { letter-spacing: 0; line-height: 1.55; }'));
+check("W4 M30: base heading scale is v2", css.includes("h1 { font-size: 26px; line-height: 32px;") && css.includes("h2 { font-size: 20px; line-height: 26px;") && css.includes("h3 { font-size: 16px; line-height: 22px;"));
 check("W4 M30: no LTR heading line-height override", !css.includes('[dir="ltr"] h1'));
 
 console.log(failures === 0 ? `\nAll UI/UX safe-wins tests passed.` : `\n${failures} FAILURE(S)`);

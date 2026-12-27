@@ -58,10 +58,13 @@ export const metadata: Metadata = {
   robots: { index: false },
 };
 
-// Stage 4A (PWA) — browser chrome / splash colour: the site's brand
-// teal (same value as the manifest theme_color).
+// UI/UX5 v2 — browser chrome colour follows the paper/charcoal
+// surfaces (light #FAFAF8, dark #0D100E).
 export const viewport: Viewport = {
-  themeColor: "#09555E",
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#FAFAF8" },
+    { media: "(prefers-color-scheme: dark)", color: "#0D100E" },
+  ],
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {

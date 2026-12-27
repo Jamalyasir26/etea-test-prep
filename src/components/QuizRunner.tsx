@@ -43,12 +43,17 @@
 // - Mock mode: the picked option gets a neutral "picked" style (teal
 //   outline). Green is only for actually-correct options after reveal in
 //   practice mode — never for a mere pick in mock mode.
-// UI/UX Program 4 (calm polish only, DESIGN.md §3.4/§4.3): static
-// .p4-card-static surfaces, 14px option radius with padding-compensated
-// picked border (no layout shift), .p4-progress scaleX fill, press
-// scale(.99) on non-option buttons. No logic/scoring/timing change;
+// UI/UX Program 5 v2 "The Arch" (presentation only): reserved exam
+// chrome (exit/title/timer pill, answered-progress with keystone dot,
+// reserved bottom bar), .arch-option rows with letter chips, question
+// map sheet (mobile) / rail (desktop), submit confirmation dialog,
+// restart in the overflow menu (inline confirm kept), results score
+// once + subject mastery bars. No logic/scoring/timing/resume change;
 // verdict colours keep byte-identical semantics (green correct /
-// red wrong / teal picked — wrong is never green or violet).
+// red wrong / teal picked — wrong is never green). Owner-approved
+// display change: NO live mid-test score in a timed mock (the old
+// live first-pass line is gone from the running screen; scoring
+// itself is untouched and the score shows once at results).
 // - "Report an issue" saves privately on this device only (Issues inbox);
 //   the copy never implies anything was sent anywhere.
 "use client";
@@ -67,6 +72,8 @@ import {
   type Question,
   type ReviewOverrides,
 } from "@/lib/data";
+import { Check, ChevronLeft, ChevronRight, Clock, Flag, LayoutGrid, MoreVertical, X } from "lucide-react";
+import { ArchMark, Eyebrow, MasteryBar } from "@/components/Arch";
 import ProvenanceBadge from "@/components/ProvenanceBadge";
 import { ReviewStatusBadge, StatusBadge, TopicBadge } from "@/components/StatusBadges";
 import {
@@ -162,15 +169,15 @@ function IssueForm({ qid, subject }: { qid: string; subject?: string }) {
   }
   if (!open) {
     return (
-      <button className="secondary tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" onClick={() => setOpen(true)}>
+      <button type="button" className="arch-btn-quiet" onClick={() => setOpen(true)}>
         {t("reportIssue")}
       </button>
     );
   }
   return (
-    <div className="card p4-card-static">
-      <p>
-        <b>{t("reportIssue")}</b>
+    <div className="arch-card-static tw:mt-3">
+      <p className="arch-heading">
+        {t("reportIssue")}
       </p>
       <p className="muted">{t("issuePrivateNote")}</p>
       <label>
@@ -179,7 +186,7 @@ function IssueForm({ qid, subject }: { qid: string; subject?: string }) {
           aria-label={t("reasonWord")}
           value={reason}
           onChange={(e) => setReason(e.target.value as IssueReason | "")}
-          style={{ display: "block", width: "100%", margin: "4px 0 8px", minHeight: 44, borderRadius: 14 }}
+          style={{ display: "block", width: "100%", margin: "4px 0 8px", minHeight: 44, borderRadius: 12 }}
         >
           <option value="">{t("chooseReason")}</option>
           {ISSUE_REASONS.map((r) => (
@@ -197,7 +204,7 @@ function IssueForm({ qid, subject }: { qid: string; subject?: string }) {
           onChange={(e) => setCorrection(e.target.value)}
           rows={3}
           disabled={noCorrection}
-          style={{ display: "block", width: "100%", margin: "4px 0 8px", borderRadius: 14 }}
+          style={{ display: "block", width: "100%", margin: "4px 0 8px", borderRadius: 12 }}
           placeholder={t("correctionPlaceholder")}
         />
       </label>
@@ -216,23 +223,24 @@ function IssueForm({ qid, subject }: { qid: string; subject?: string }) {
           aria-label={t("sourceWord")}
           value={source}
           onChange={(e) => setSource(e.target.value)}
-          style={{ display: "block", width: "100%", margin: "4px 0 8px", minHeight: 44, borderRadius: 14 }}
+          style={{ display: "block", width: "100%", margin: "4px 0 8px", minHeight: 44, borderRadius: 12 }}
           placeholder={t("sourcePlaceholder")}
         />
       </label>
       {error && (
-        <div className="alert red" role="alert">
+        <div className="arch-note arch-note-error" role="alert">
           <p>{t("issueValidationError")}</p>
         </div>
       )}
       {saveFailed && (
-        <div className="alert red" role="alert">
+        <div className="arch-note arch-note-error" role="alert">
           <p>{t("issueSaveFailed")}</p>
         </div>
       )}
       <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
         <button
-          className="tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none"
+          type="button"
+          className="arch-btn-primary"
           onClick={() => {
             if (reason === "" || (!noCorrection && correction.trim() === "")) {
               setError(true);
@@ -257,7 +265,7 @@ function IssueForm({ qid, subject }: { qid: string; subject?: string }) {
         >
           {t("savePrivately")}
         </button>
-        <button className="secondary tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" onClick={() => setOpen(false)}>
+        <button type="button" className="arch-btn-quiet" onClick={() => setOpen(false)}>
           {t("cancel")}
         </button>
       </div>
@@ -318,6 +326,20 @@ export default function QuizRunner({
   // flags a question.
   const [flags, setFlags] = useState<Record<string, boolean>>({});
   const [mapOpen, setMapOpen] = useState(false);
+  // UI/UX5 — submit confirmation dialog + overflow (restart) menu.
+  // Presentation state only: confirming calls the same idempotent
+  // finish(); the deadline auto-submit path never opens the dialog.
+  const [submitOpen, setSubmitOpen] = useState(false);
+  const [menuOpen, setMenuOpen] = useState(false);
+  // Keyboard shortcuts (A–D select, F flag, arrows move) dispatch
+  // through a ref assigned by the running screen, so the listener is
+  // registered once and always sees the current question/handlers.
+  const keyboardRef = useRef<((e: KeyboardEvent) => void) | null>(null);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => keyboardRef.current?.(e);
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, []);
 
   // Step 3b-audit2 (F07) — the submitted attempt is only "saved" when
   // storage accepted it. When the write fails, the results screen
@@ -515,6 +537,9 @@ export default function QuizRunner({
   // can never leak into the new run. Resume restores the checked
   // session's answers, option order (optionSeed), deadline and flags.
   function beginFresh() {
+    setMenuOpen(false);
+    setSubmitOpen(false);
+    setMapOpen(false);
     clearSession(scope);
     submittedRef.current = false;
     shownAtRef.current = {};
@@ -538,6 +563,9 @@ export default function QuizRunner({
   function beginResume() {
     const s = storedCheck.session;
     if (!s) return;
+    setMenuOpen(false);
+    setSubmitOpen(false);
+    setMapOpen(false);
     submittedRef.current = false;
     shownAtRef.current = {};
     setNow(Date.now());
@@ -661,6 +689,9 @@ export default function QuizRunner({
   // then. Recorded attempts are untouched.
   function restart() {
     setRestartArmed(false);
+    setMenuOpen(false);
+    setSubmitOpen(false);
+    setMapOpen(false);
     clearSession(scope);
     submittedRef.current = false;
     shownAtRef.current = {};
@@ -682,7 +713,7 @@ export default function QuizRunner({
     setStarted(false);
   }
 
-  if (total === 0) return <p className="p4-empty">{t("noQuestions")}</p>;
+  if (total === 0) return <p className="arch-empty">{t("noQuestions")}</p>;
 
   // Step 2b — pre-start disclosure screen. Shown until the user
   // starts: subject, pattern, item count, content status, scoring
@@ -700,80 +731,89 @@ export default function QuizRunner({
       questions: "incompatReasonQuestions",
       revision: "incompatReasonRevision",
     };
+    keyboardRef.current = null;
     return (
-      <div>
-        <h2 className="p4-h2">
+      <div className="tw:mx-auto tw:max-w-[680px]">
+        <Eyebrow>{t("prestartHeading")}</Eyebrow>
+        <h2 className="arch-title tw:mt-2">
           <span dir="auto">{title}</span>
         </h2>
-        {note && <div className="alert tw:rounded-[20px] tw:shadow-[var(--p4-shadow-card)]">{note}</div>}
-        <div className="card p4-card-static">
-          <h3 className="p4-h3">{t("prestartHeading")}</h3>
-          {subject && (
-            <p>
-              <b>{t("prestartSubjectLabel")}:</b> <span dir="auto">{subject}</span>
-            </p>
-          )}
-          <p>
-            <b>{t("prestartPatternLabel")}:</b>{" "}
-            {patternLabel ? (
-              <span dir="ltr">{patternLabel}</span>
-            ) : (
-              t("prestartNoPattern")
+        {note && <div className="arch-note">{note}</div>}
+        <div className="arch-card-static tw:mt-4">
+          <dl className="tw:m-0 tw:grid tw:gap-0">
+            {subject && (
+              <div className="tw:flex tw:min-h-11 tw:items-center tw:justify-between tw:gap-4 tw:border-b tw:border-[var(--line2)] tw:py-2">
+                <dt className="arch-small tw:text-[var(--muted)]">{t("prestartSubjectLabel")}</dt>
+                <dd className="tw:m-0 tw:text-end tw:font-semibold"><span dir="auto">{subject}</span></dd>
+              </div>
             )}
-          </p>
-          <p>
-            <span dir="ltr" className="p4-num">{tf("prestartQuestions", { n: total })}</span>
-          </p>
-          <p>
-            <span dir="auto" className="p4-num">{tf("prestartReviewed", { n: reviewedCount, total })}</span>
+            <div className="tw:flex tw:min-h-11 tw:items-center tw:justify-between tw:gap-4 tw:border-b tw:border-[var(--line2)] tw:py-2">
+              <dt className="arch-small tw:text-[var(--muted)]">{t("prestartPatternLabel")}</dt>
+              <dd className="tw:m-0 tw:text-end tw:font-semibold">
+                {patternLabel ? <span dir="ltr">{patternLabel}</span> : t("prestartNoPattern")}
+              </dd>
+            </div>
+            <div className="tw:flex tw:min-h-11 tw:items-center tw:justify-between tw:gap-4 tw:border-b tw:border-[var(--line2)] tw:py-2">
+              <dt className="arch-small tw:text-[var(--muted)]">{t("questionWord")}</dt>
+              <dd className="arch-num tw:m-0 tw:text-end tw:font-semibold">
+                <span dir="ltr">{tf("prestartQuestions", { n: total })}</span>
+              </dd>
+            </div>
+            <div className="tw:flex tw:min-h-11 tw:items-center tw:justify-between tw:gap-4 tw:border-b tw:border-[var(--line2)] tw:py-2">
+              <dt className="arch-small tw:text-[var(--muted)]">{t("prestartDurationLabel")}</dt>
+              <dd className="arch-num tw:m-0 tw:text-end tw:font-semibold">
+                {minutes > 0 ? (
+                  <span dir="ltr">{tf("minsLabel", { mins: minutes })}</span>
+                ) : (
+                  t("prestartNoTimer")
+                )}
+              </dd>
+            </div>
+          </dl>
+          <p className="arch-small arch-num tw:text-[var(--muted)]">
+            <span dir="auto">{tf("prestartReviewed", { n: reviewedCount, total })}</span>
             {" · "}
-            <span dir="auto" className="p4-num">{tf("prestartProvisional", { n: provisionalCount })}</span>
+            <span dir="auto">{tf("prestartProvisional", { n: provisionalCount })}</span>
           </p>
-          <p>
+          {/* Scoring choice (mock) arrives via disclosureExtra from the
+              mock page; the label/policy wording below stays verbatim. */}
+          {disclosureExtra}
+          <p className="tw:mb-1">
             <b>{t("scoringWord")}</b> {localizedScoringLabel(scoring, lang)}
           </p>
           {/* The policy note stays English (factual precision
               statement); isolated LTR so its trailing period cannot
               jump in RTL mode. */}
-          <p className="muted">
+          <p className="muted tw:mt-0">
             <span dir="ltr">{scoring.policyNote}</span>
           </p>
           <p className="muted">
             {tf("prestartUnanswered", { marks: scoring.unansweredMarks ?? 0 })}
           </p>
-          <p>
-            <b>{t("prestartDurationLabel")}:</b>{" "}
-            {minutes > 0 ? (
-              <span dir="ltr" className="p4-num">{tf("minsLabel", { mins: minutes })}</span>
-            ) : (
-              t("prestartNoTimer")
-            )}
-          </p>
-          {disclosureExtra}
           {storedCheck.status === "compatible" && (
             <p>
               <b>{t("prestartResumeNote")}</b>
             </p>
           )}
           {storedCheck.status === "incompatible" && (
-            <div className="alert">
+            <div className="arch-note arch-note-warning">
               {tf("prestartIncompatible", {
                 reason: t(reasonKey[storedCheck.reason ?? "questions"]),
               })}
             </div>
           )}
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
+          <div className="tw:mt-5 tw:flex tw:flex-wrap tw:gap-2">
             {storedCheck.status === "compatible" ? (
               <>
-                <button className="p4-btn-primary tw:active:scale-[.99]" onClick={beginResume}>{t("resumeButton")}</button>
-                <button className="p4-btn-ghost tw:active:scale-[.99]" onClick={beginFresh}>
+                <button type="button" className="arch-btn-primary tw:min-h-12 tw:flex-1 tw:sm:flex-none tw:sm:px-8" onClick={beginResume}>{t("resumeButton")}</button>
+                <button type="button" className="arch-btn-quiet tw:min-h-12" onClick={beginFresh}>
                   {t("startFreshButton")}
                 </button>
               </>
             ) : storedCheck.status === "incompatible" ? (
-              <button className="p4-btn-primary tw:active:scale-[.99]" onClick={beginFresh}>{t("startFreshButton")}</button>
+              <button type="button" className="arch-btn-primary tw:min-h-12 tw:flex-1 tw:sm:flex-none tw:sm:px-8" onClick={beginFresh}>{t("startFreshButton")}</button>
             ) : (
-              <button className="p4-btn-primary tw:active:scale-[.99]" onClick={beginFresh}>{t("start")}</button>
+              <button type="button" className="arch-btn-primary tw:min-h-12 tw:flex-1 tw:sm:flex-none tw:sm:px-8" onClick={beginFresh}>{t("start")}</button>
             )}
           </div>
           {trustedOnly && <p className="muted">{t("trustedOnlyLine")}</p>}
@@ -783,6 +823,7 @@ export default function QuizRunner({
   }
 
   if (done) {
+    keyboardRef.current = null;
     const pct = total ? Math.round((firstPassCount / total) * 100) : 0;
     const showProvisionalBadge = !trustedOnly && !allItemsVerified;
     // Step 2b — results breakdown, each figure separate: first-pass
@@ -796,26 +837,40 @@ export default function QuizRunner({
       .map((p, i) => (flags[p.question.id] ? i + 1 : null))
       .filter((n): n is number => n !== null);
     return (
-      <div>
-        <div className="card p4-card-static">
-          <h2 className="p4-h2">
-            {/* Stage 1 P1 Tier 4 (B03) — score fractions isolated LTR so
-                they cannot reverse in RTL (Urdu) mode. */}
-            {t("score")}:{" "}
-            <span dir="ltr" className="p4-num">
-              {firstPassCount} / {total} ({pct}%)
+      <div className="tw:mx-auto tw:max-w-[680px]">
+        <div className="arch-card-static">
+          <Eyebrow>{t("score")}</Eyebrow>
+          {/* Score ONCE, big and tabular. Stage 1 P1 Tier 4 (B03) —
+              score fractions isolated LTR so they cannot reverse in
+              RTL (Urdu) mode. Raw accuracy and exam score stay two
+              separate numbers in the quiet lines below. */}
+          <p className="arch-num tw:m-0 tw:mt-2 tw:text-[44px] tw:leading-[48px] tw:font-[650] tw:tracking-[-0.03em]">
+            <span dir="ltr">
+              {firstPassCount} / {total}
+              <span className="tw:ms-3 tw:text-2xl tw:font-semibold tw:text-[var(--muted)]">{pct}%</span>
             </span>
-          </h2>
+          </p>
+          <div
+            className="arch-progress tw:mt-4"
+            role="progressbar"
+            aria-valuenow={pct}
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-label={`${pct}% ${t("correctCount")}`}
+          >
+            <i style={{ "--arch-progress-value": pct / 100 } as React.CSSProperties} />
+          </div>
           {/* Step 3b-audit2 (F07) — the save failed: say so BEFORE the
               result is lost, with retry + download. The answers above
               stay on screen either way. */}
           {attemptSaveFailed && pendingAttempt && (
-            <div className="alert red" role="alert">
+            <div className="arch-note arch-note-error" role="alert">
               <p>{t("attemptSaveFailed")}</p>
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                <button className="tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" onClick={retryAttemptSave}>{t("attemptRetrySave")}</button>
+              <div className="tw:flex tw:flex-wrap tw:gap-2">
+                <button type="button" className="arch-btn-primary" onClick={retryAttemptSave}>{t("attemptRetrySave")}</button>
                 <button
-                  className="secondary tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none"
+                  type="button"
+                  className="arch-btn-quiet"
                   onClick={() =>
                     download(
                       `etea-prep-result-${new Date().toISOString().slice(0, 10)}.json`,
@@ -838,6 +893,11 @@ export default function QuizRunner({
             </div>
           )}
           {attemptSaveRecovered && !attemptSaveFailed && <p className="muted">{t("attemptSaveRecovered")}</p>}
+          <p className="muted tw:mt-4">
+            <span dir="auto">{title}</span> ·{" "}
+            <span dir="ltr" className="arch-num">{tf("minsLabel", { mins: Math.round((Date.now() - startTs) / 60000) })}</span>
+            {trustedOnly ? ` · ${t("trustedOnlyNote")}` : ""}
+          </p>
           {/* Stage 1 P0.2 — provisional badge while the items in this quiz are not verified.
               Step 2a — semantic badges: the verified badge uses the
               REVIEWED tone, never success green (local owner review is
@@ -852,31 +912,16 @@ export default function QuizRunner({
               <StatusBadge label={t("verifiedBadge")} detail={t("verifiedBadgeDetail")} tone="reviewed" />
             </p>
           )}
-          <p className="muted">
-            {/* Localization Pass 1 (RTL) — the run title may be English
-                or translated depending on the caller; dir="auto" picks
-                the direction from its first strong character. */}
-            <span dir="auto">{title}</span> ·{" "}
-            {/* Step 2a (RTL) — duration isolated: "0 min" / "5 منٹ" must
-                not let its number jump to the wrong end in RTL mode. */}
-            <span dir="ltr" className="p4-num">{tf("minsLabel", { mins: Math.round((Date.now() - startTs) / 60000) })}</span>
-            {trustedOnly ? ` · ${t("trustedOnlyNote")}` : ""}
-          </p>
-          {/* Stage 1 P0.1 — raw accuracy and exam score are two separate numbers. */}
-          <h3 className="p4-h3">{t("rawVsExam")}</h3>
-          <p>
-            <b>
-              {t("rawAccuracyWord")}{" "}
-              <span dir="ltr" className="p4-num">
-                {firstPassCount} / {total} ({pct}%)
-              </span>
-            </b>{" "}
-            — {t("rawAccuracyNote")}
+          {/* Stage 1 P0.1 — raw accuracy (the big score above) and exam
+              score are two separate numbers. */}
+          <h3 className="arch-heading tw:mt-5">{t("rawVsExam")}</h3>
+          <p className="arch-small tw:text-[var(--muted)]">
+            {t("rawAccuracyWord")} {t("rawAccuracyNote")}
           </p>
           <p>
             <b>
               {t("examScoreWord")}{" "}
-              <span dir="ltr" className="p4-num">
+              <span dir="ltr" className="arch-num">
                 {examResult.examScore} / {examResult.examTotal}
               </span>{" "}
               {t("marksLabel")}
@@ -884,23 +929,20 @@ export default function QuizRunner({
             — {localizedScoringLabel(examResult.config, lang)}
             {examResult.floored ? t("flooredNote") : ""}
           </p>
-          {/* Localization Pass 1 (RTL) — the policy note stays English
-              (factual precision statement); isolated LTR so its
-              trailing period cannot jump in RTL mode. */}
           <p className="muted">
             <span dir="ltr">{examResult.config.policyNote}</span>
           </p>
           <p className="muted">{t("qrFirstAnswerNote")}</p>
           {retries.length > 0 && (
-            <p className="muted p4-num">{tf("retriesLine", { n: retries.length })}</p>
+            <p className="muted arch-num">{tf("retriesLine", { n: retries.length })}</p>
           )}
           {unansweredCount > 0 && (
-            <p className="muted p4-num">
+            <p className="muted arch-num">
               {t("unansweredWord")}: <b>{unansweredCount}</b>
             </p>
           )}
           {answeredCount > 0 && (
-            <p className="muted p4-num">
+            <p className="muted arch-num">
               <span dir="auto">
                 {tf("firstPassAccuracyLine", {
                   correct: firstPassCount,
@@ -910,79 +952,68 @@ export default function QuizRunner({
               </span>
             </p>
           )}
-          <p className="muted p4-num">
+          <p className="muted arch-num">
             <span dir="auto">
               {tf("provisionalContentLine", { n: provisionalCount, total })}
             </span>
           </p>
           {flaggedList.length > 0 && (
-            <p className="muted p4-num">
+            <p className="muted arch-num">
               {tf("flaggedResultsLine", {
                 list: lri(flaggedList.map((n) => `Q${n}`).join(", ")),
               })}
             </p>
           )}
-          {/* Step 2a — numeric progressbar semantics (was role="img"). */}
-          <div
-            className="bar p4-progress"
-            role="progressbar"
-            aria-valuenow={pct}
-            aria-valuemin={0}
-            aria-valuemax={100}
-            aria-label={`${pct}% ${t("correctCount")}`}
-          >
-            <i
-              className="tw:duration-200 tw:ease-linear"
-              style={{ "--p4-progress-value": pct / 100 } as React.CSSProperties}
-            />
+          <h3 className="arch-heading tw:mt-6">{t("perSubjectFirst")}</h3>
+          <div>
+            {Object.entries(perSubject).map(([s, [c, tt]]) => {
+              const subjectPct = tt ? Math.round((c / tt) * 100) : 0;
+              return (
+                <MasteryBar
+                  key={s}
+                  label={s}
+                  pct={subjectPct}
+                  weak={subjectPct < 70}
+                  action={
+                    <span dir="ltr" className="arch-num tw:flex-none tw:text-[13px] tw:text-[var(--muted)]">
+                      {c}/{tt}
+                    </span>
+                  }
+                />
+              );
+            })}
           </div>
-          <h3 className="p4-h3">{t("perSubjectFirst")}</h3>
-          {/* Step 2a (P1.1) — labelled, keyboard-accessible scoped
-              horizontal scroll region; the caption tells narrow-screen
-              readers the table scrolls. No global overflow-x hiding. */}
-          <p className="muted">{t("tableScrollHint")}</p>
-          <div className="table-scroll tw:rounded-[20px] tw:border tw:border-[var(--line)] tw:bg-[var(--card)] tw:shadow-[var(--p4-shadow-card)] tw:px-3" role="region" aria-label={t("perSubjectTableAria")} tabIndex={0}>
-          <table className="p4-num">
-            <thead>
-              <tr>
-                <th>{t("subjectWord")}</th>
-                <th>{t("correctWord")}</th>
-                <th>{t("totalWord")}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {Object.entries(perSubject).map(([s, [c, tt]]) => (
-                <tr key={s}>
-                  <td dir="ltr">{s}</td>
-                  <td>{c}</td>
-                  <td>{tt}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <div className="tw:mt-6 tw:flex tw:flex-wrap tw:gap-2">
+            {mode === "mock" ? (
+              <>
+                <Link className="arch-btn-primary" href="/mock">{t("backToMocks")}</Link>
+                <Link className="arch-btn-quiet" href="/practice">{t("practiseWord")}</Link>
+              </>
+            ) : (
+              <>
+                <Link className="arch-btn-primary" href="/practice">{t("practiseWord")}</Link>
+                <Link className="arch-btn-quiet" href="/mock">{t("mocksShort")}</Link>
+              </>
+            )}
           </div>
         </div>
-        <h3 className="p4-h3">{t("review")}</h3>
+        <h3 className="arch-heading tw:mt-8 tw:mb-3">{t("review")}</h3>
+        <div className="tw:grid tw:gap-3">
         {prepared.map((p, i) => {
           const fp = firstPass[p.question.id];
           const fin = answers[p.question.id];
           const ok = fp !== undefined && fp === p.correctIndex;
-          // Step 3b-audit2 (F02) — English mode shows the faithful
-          // English explanation; untranslated Roman Urdu text carries
-          // the honest pending label.
           const expl = displayExplanation(p.question, lang);
           return (
-            <div className="card p4-card-static" key={p.question.id}>
-              <p>
-                <span dir="ltr">
+            <div className="arch-card-static" key={p.question.id}>
+              <p className="tw:mt-0">
+                <span dir="ltr" className="arch-num">
                   <b>Q{i + 1}.</b>
                 </span>{" "}
                 <span dir="auto">{p.question.question}</span>{" "}
                 <span className={`badge ${fp === undefined ? "grey" : ok ? "green" : "red"}`}>
                   {fp === undefined ? t("badgeUnanswered") : ok ? t("badgeCorrectFirst") : t("badgeWrongFirst")}
                 </span>
-                {/* Stage 5 — same [Auto-Translated] badge as the
-                    question card; see the card comment above. */}
                 {p.translated && (
                   <>
                     {" "}
@@ -998,7 +1029,7 @@ export default function QuizRunner({
                 )}
               </p>
               {p.options.map((o, oi) => (
-                <p key={oi} style={{ margin: "4px 0" }}>
+                <p key={oi} className="tw:my-1">
                   {oi === p.correctIndex ? "✅ " : fp === oi ? "❌ " : "· "}
                   <span dir="auto">{o}</span>
                   {fp === oi ? t("yourFirstAnswer") : ""}
@@ -1011,7 +1042,7 @@ export default function QuizRunner({
                   <span dir="auto">{p.options[fin]}</span> {t("changedAnswerEnd")}
                 </p>
               )}
-              <p className="muted">
+              <div className="arch-note">
                 <span dir="auto">{expl.text}</span>
                 {expl.pendingEnglish && (
                   <>
@@ -1019,7 +1050,7 @@ export default function QuizRunner({
                     <span className="badge grey">{t("explanationPendingLabel")}</span>
                   </>
                 )}
-              </p>
+              </div>
               {p.question.pastPaperRef && (
                 <p className="muted">
                   <span dir="auto">{p.question.pastPaperRef}</span>
@@ -1037,13 +1068,18 @@ export default function QuizRunner({
             </div>
           );
         })}
+        </div>
       </div>
     );
   }
-
   const mm = Math.floor(secondsLeft / 60);
   const ss = String(secondsLeft % 60).padStart(2, "0");
   const pickedCorrect = picked !== null && picked === q.correctIndex;
+  // Answered (not position) drives the progress bar + map summary.
+  const answeredCount = total - unansweredCount;
+  const flaggedCount = prepared.filter((p) => flags[p.question.id]).length;
+  const timerState = !timed ? "normal" : secondsLeft < 60 ? "red" : secondsLeft < 300 ? "amber" : "normal";
+  const exitHref = mode === "mock" ? "/mock" : "/practice";
 
   function choose(i: number) {
     setRestartArmed(false);
@@ -1076,7 +1112,9 @@ export default function QuizRunner({
   }
 
   function next() {
-    if (idx + 1 >= total) finish();
+    // Last question: confirmation dialog first (unanswered summary);
+    // confirming calls the same idempotent finish() as before.
+    if (idx + 1 >= total) setSubmitOpen(true);
     else goTo(idx + 1);
   }
 
@@ -1086,275 +1124,632 @@ export default function QuizRunner({
   const canAdvance =
     mode === "mock" || revealed || firstPass[q.question.id] !== undefined;
 
+  // Keyboard: A–D select, F flag, arrows move (mirrored in RTL).
+  // Never hijack typing, browser shortcuts, or an open overlay
+  // (Escape closes overlays). Existing button focus/Enter/Space
+  // behaviour is untouched.
+  keyboardRef.current = (e: KeyboardEvent) => {
+    if (e.key === "Escape") {
+      if (submitOpen) setSubmitOpen(false);
+      else if (mapOpen) setMapOpen(false);
+      else if (menuOpen) {
+        setMenuOpen(false);
+        setRestartArmed(false);
+      }
+      return;
+    }
+    if (submitOpen || mapOpen || menuOpen) return;
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const target = e.target as HTMLElement | null;
+    if (
+      target &&
+      (target.tagName === "INPUT" ||
+        target.tagName === "TEXTAREA" ||
+        target.tagName === "SELECT" ||
+        target.isContentEditable)
+    ) {
+      return;
+    }
+    const key = e.key.toUpperCase();
+    const optionIndex = ["A", "B", "C", "D"].indexOf(key);
+    if (optionIndex >= 0 && optionIndex < q.options.length) {
+      choose(optionIndex);
+    } else if (key === "F") {
+      toggleFlag(q.question.id);
+    } else if (e.key === "ArrowRight" || e.key === "ArrowLeft") {
+      const forward = lang === "ur" ? e.key === "ArrowLeft" : e.key === "ArrowRight";
+      if (forward) {
+        if (canAdvance) next();
+      } else if (idx > 0) {
+        goTo(idx - 1);
+      }
+    }
+  };
+
+  const mapCells = (cellClass: string) =>
+    prepared.map((p, i) => {
+      const id = p.question.id;
+      const isCurrent = i === idx;
+      const isAnswered = answers[id] !== undefined;
+      const isFlagged = !!flags[id];
+      const stateWords = [
+        isCurrent ? t("questionMapCurrent") : "",
+        isAnswered ? t("questionMapAnswered") : t("questionMapUnanswered"),
+        isFlagged ? t("questionMapFlagged") : "",
+      ]
+        .filter(Boolean)
+        .join(", ");
+      return (
+        <button
+          key={id}
+          type="button"
+          className={`arch-num tw:relative tw:grid tw:place-items-center tw:rounded-[10px] tw:border-0 tw:font-[inherit] tw:text-[13px] tw:transition-[background-color,color,transform] tw:duration-150 tw:active:scale-95 tw:motion-reduce:transition-none ${cellClass} ${
+            isAnswered
+              ? "tw:bg-[var(--teal)] tw:font-[650] tw:text-[var(--on-teal)]"
+              : "tw:bg-[var(--surface2)] tw:font-medium tw:text-[var(--muted)]"
+          }`}
+          style={
+            isCurrent
+              ? {
+                  boxShadow: isAnswered
+                    ? "0 0 0 2px var(--card), 0 0 0 4px var(--teal)"
+                    : "inset 0 0 0 2px var(--teal)",
+                  color: isAnswered ? undefined : "var(--ink)",
+                  fontWeight: 700,
+                }
+              : undefined
+          }
+          aria-label={`${t("questionWord")} ${i + 1}: ${stateWords}`}
+          aria-current={isCurrent ? "true" : undefined}
+          onClick={() => {
+            goTo(i);
+            setMapOpen(false);
+          }}
+        >
+          <span dir="ltr">{i + 1}</span>
+          {isFlagged && (
+            <span
+              aria-hidden="true"
+              className="tw:absolute tw:end-1 tw:top-1 tw:size-[7px] tw:rounded-full tw:bg-[var(--amber)] tw:shadow-[0_0_0_1.5px_var(--card)]"
+            />
+          )}
+        </button>
+      );
+    });
+
+  const mapLegend = (
+    <div aria-hidden="true" className="tw:mt-4 tw:grid tw:grid-cols-2 tw:gap-x-3.5 tw:gap-y-2">
+      <span className="tw:flex tw:items-center tw:gap-2 tw:text-xs tw:text-[var(--muted)]">
+        <i className="tw:size-4 tw:flex-none tw:rounded-[5px] tw:bg-[var(--teal)]" />
+        {t("questionMapAnswered")}
+      </span>
+      <span className="tw:flex tw:items-center tw:gap-2 tw:text-xs tw:text-[var(--muted)]">
+        <i className="tw:size-4 tw:flex-none tw:rounded-[5px] tw:bg-[var(--card)] tw:shadow-[inset_0_0_0_2px_var(--teal)]" />
+        {t("questionMapCurrent")}
+      </span>
+      <span className="tw:flex tw:items-center tw:gap-2 tw:text-xs tw:text-[var(--muted)]">
+        <i className="tw:relative tw:size-4 tw:flex-none tw:rounded-[5px] tw:bg-[var(--surface2)]">
+          <i className="tw:absolute tw:end-[2px] tw:top-[2px] tw:size-1.5 tw:rounded-full tw:bg-[var(--amber)]" />
+        </i>
+        {t("questionMapFlagged")}
+      </span>
+      <span className="tw:flex tw:items-center tw:gap-2 tw:text-xs tw:text-[var(--muted)]">
+        <i className="tw:size-4 tw:flex-none tw:rounded-[5px] tw:bg-[var(--surface2)]" />
+        {t("questionMapUnanswered")}
+      </span>
+    </div>
+  );
+
+  const mapSummary = (
+    <div className="tw:mt-4 tw:flex tw:overflow-hidden tw:rounded-[14px] tw:border tw:border-[var(--line2)]">
+      {(
+        [
+          [answeredCount, t("questionMapAnswered")],
+          [flaggedCount, t("questionMapFlagged")],
+          [unansweredCount, t("questionMapUnanswered")],
+        ] as [number, string][]
+      ).map(([value, label], i) => (
+        <div
+          key={label}
+          className={`tw:flex-1 tw:px-1 tw:py-3 tw:text-center ${i > 0 ? "tw:border-s tw:border-[var(--line2)]" : ""}`}
+        >
+          <div className="arch-num tw:text-xl tw:leading-6 tw:font-[650]">{value}</div>
+          <div className="tw:mt-0.5 tw:text-[11px] tw:leading-[14px] tw:text-[var(--muted)]">{label}</div>
+        </div>
+      ))}
+    </div>
+  );
+
   return (
     <div>
-      <h2 className="p4-h2">
-        <span dir="auto">{title}</span>
-      </h2>
-      {note && <div className="alert tw:rounded-[20px] tw:shadow-[var(--p4-shadow-card)]">{note}</div>}
-      {trustedOnly && <p className="muted">{t("trustedOnlyLine")}</p>}
-      <p className="muted p4-num">
-        {/* Stage 1 P1 Tier 4 (B03) — the timer stays isolated LTR so
-            it cannot reverse in RTL (Urdu) mode. The question
-            counter renders through the ofCount key (Phase 2) with
-            per-number lri() isolation instead of a phrase-level
-            LTR span, so the localized wording flows correctly. */}
-        {t("questionWord")}{" "}
-        {/* Phase 2 — the counter renders through the ofCount key so
-            Urdu/Roman modes show the localized wording; the numbers
-            stay bidi-isolated via lri(). */}
-        {tf("ofCount", { a: lri(String(idx + 1)), b: lri(String(total)) })}
-        {timed && (
-          <>
-            {" · "}⏱ <span dir="ltr">{mm}:{ss}</span> {t("timeLeft")}
-          </>
-        )}
-        {mode === "mock" && (
-          <>
-            {" · "}
-            {t("practiceMockNote")}
-          </>
-        )}
-      </p>
-      {/* Step 2a — numeric progressbar semantics (was role="img"). */}
-      <div
-        className="bar p4-progress"
-        role="progressbar"
-        aria-valuenow={idx + 1}
-        aria-valuemin={0}
-        aria-valuemax={total}
-        aria-label={`${t("questionWord")} ${tf("ofCount", { a: String(idx + 1), b: String(total) })}`}
-      >
-        <i
-          className="tw:duration-200 tw:ease-linear"
-          style={{ "--p4-progress-value": (idx + 1) / total } as React.CSSProperties}
-        />
-      </div>
-      {/* Step 2b — question map + flag-for-review. The map is a grid of
-          real buttons (keyboard accessible); each button's label names
-          its state in words, never by colour alone. Flags persist in
-          the session (version 3). The map is a plain wrapping grid,
-          not a scroll region (the 2a single-scroll-region count for
-          this component is unchanged). */}
-      <p>
-        <button
-          className="secondary tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none"
-          aria-expanded={mapOpen}
-          onClick={() => setMapOpen(!mapOpen)}
-        >
-          {t("questionMapToggle")}
-        </button>
-      </p>
-      {mapOpen && (
-        <div
-          role="group"
-          aria-label={t("questionMapLabel")}
-          style={{ display: "flex", gap: 6, flexWrap: "wrap", marginBottom: 12 }}
-        >
-          {prepared.map((p, i) => {
-            const id = p.question.id;
-            const isCurrent = i === idx;
-            const isAnswered = answers[id] !== undefined;
-            const isFlagged = !!flags[id];
-            const stateWords = [
-              isCurrent ? t("questionMapCurrent") : "",
-              isAnswered ? t("questionMapAnswered") : t("questionMapUnanswered"),
-              isFlagged ? t("questionMapFlagged") : "",
-            ]
-              .filter(Boolean)
-              .join(", ");
-            return (
-              <button
-                key={id}
-                className="secondary tw:rounded-[14px] tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none"
-                style={{
-                  minWidth: 44,
-                  minHeight: 44,
-                  // UI/UX4: padding compensates the 2px current border
-                  // (1+6=2+5, 1+8=2+7) so the grid never shifts.
-                  padding: isCurrent ? "5px 7px" : "6px 8px",
-                  borderColor: isCurrent ? "var(--teal)" : undefined,
-                  borderWidth: isCurrent ? 2 : undefined,
-                  fontWeight: isCurrent ? "bold" : undefined,
-                }}
-                aria-label={`${t("questionWord")} ${i + 1}: ${stateWords}`}
-                aria-current={isCurrent ? "true" : undefined}
-                onClick={() => goTo(i)}
-              >
-                <span dir="ltr">
-                  {i + 1}
-                  {isFlagged ? " ⚑" : ""}
-                  {isAnswered ? " ✓" : ""}
-                </span>
-              </button>
-            );
-          })}
+      {/* Reserved top chrome: exit, title, timer pill, overflow.
+          Sticky under the shell top bar (h-14); in-flow, so content
+          never underlaps it. */}
+      <div className="tw:sticky tw:top-14 tw:z-20 tw:-mx-5 tw:border-b tw:border-[var(--line)] tw:bg-[var(--card)] tw:px-5 tw:md:-mx-10 tw:md:px-10">
+        <div className="tw:mx-auto tw:flex tw:h-[60px] tw:max-w-[1012px] tw:items-center tw:gap-2.5">
+          <Link
+            href={exitHref}
+            aria-label={t("exitLabel")}
+            className="tw:grid tw:size-11 tw:flex-none tw:place-items-center tw:rounded-xl tw:text-[var(--muted)] tw:no-underline tw:transition-[background-color,color,transform] tw:duration-150 tw:hover:bg-[var(--surface2)] tw:hover:text-[var(--ink)] tw:active:scale-95 tw:motion-reduce:transition-none"
+          >
+            <X className="tw:size-5" strokeWidth={1.8} aria-hidden="true" />
+          </Link>
+          <span aria-hidden="true" className="tw:h-7 tw:w-px tw:flex-none tw:bg-[var(--line)]" />
+          <ArchMark size={24} className="tw:flex-none tw:text-[var(--teal)]" />
+          <div className="tw:min-w-0 tw:flex-1">
+            <p className="tw:m-0 tw:truncate tw:text-[15px] tw:leading-5 tw:font-[650] tw:tracking-[-0.01em]">
+              <span dir="auto">{title}</span>
+            </p>
+            <p className="arch-num tw:m-0 tw:truncate tw:text-xs tw:leading-4 tw:text-[var(--muted)]">
+              {tf("ofCount", { a: lri(String(answeredCount)), b: lri(String(total)) })}{" "}
+              {t("questionMapAnswered")}
+            </p>
+          </div>
+          {timed && (
+            <span
+              role="timer"
+              aria-label={`${mm}:${ss} ${t("timeLeft")}`}
+              className="arch-num tw:flex tw:h-[38px] tw:flex-none tw:items-center tw:gap-1.5 tw:rounded-full tw:border tw:px-3.5 tw:text-[15px] tw:font-[650] tw:transition-[background-color,color,border-color] tw:duration-300 tw:motion-reduce:transition-none"
+              style={
+                timerState === "red"
+                  ? {
+                      background: "var(--status-error-bg)",
+                      borderColor: "var(--red)",
+                      color: "var(--status-error-text)",
+                    }
+                  : timerState === "amber"
+                    ? {
+                        background: "var(--amber-tint)",
+                        borderColor: "var(--amber)",
+                        color: "var(--amber-text)",
+                      }
+                    : {
+                        background: "var(--surface2)",
+                        borderColor: "var(--line)",
+                        color: "var(--ink)",
+                      }
+              }
+            >
+              <Clock className="tw:size-[17px]" strokeWidth={1.8} aria-hidden="true" />
+              <span dir="ltr">
+                {mm}:{ss}
+              </span>
+            </span>
+          )}
+          <div className="tw:relative tw:flex-none">
+            <button
+              type="button"
+              aria-haspopup="menu"
+              aria-expanded={menuOpen}
+              aria-label={t("more")}
+              onClick={() => setMenuOpen(!menuOpen)}
+              className="tw:grid tw:size-11 tw:place-items-center tw:rounded-xl tw:border-0 tw:bg-transparent tw:text-[var(--muted)] tw:transition-[background-color,color,transform] tw:duration-150 tw:hover:bg-[var(--surface2)] tw:hover:text-[var(--ink)] tw:active:scale-95 tw:motion-reduce:transition-none"
+            >
+              <MoreVertical className="tw:size-5" strokeWidth={1.8} aria-hidden="true" />
+            </button>
+            {menuOpen && (
+              <>
+                <div
+                  aria-hidden="true"
+                  className="tw:fixed tw:inset-0 tw:z-30"
+                  onClick={() => {
+                    setMenuOpen(false);
+                    setRestartArmed(false);
+                  }}
+                />
+                <div
+                  role="menu"
+                  className="tw:absolute tw:end-0 tw:top-full tw:z-40 tw:mt-2 tw:w-[min(320px,calc(100vw-40px))] tw:rounded-[18px] tw:border tw:border-[var(--line)] tw:bg-[var(--card)] tw:p-4 tw:shadow-[var(--shadow-sheet)]"
+                >
+                  {restartArmed ? (
+                    <>
+                      <p role="alert" className="arch-small tw:mt-0">
+                        {t("restartConfirm")}
+                      </p>
+                      <div className="tw:flex tw:flex-wrap tw:gap-2">
+                        <button type="button" className="arch-btn-quiet" onClick={restart}>
+                          {t("restartConfirmAction")}
+                        </button>
+                        <button
+                          type="button"
+                          className="arch-btn-quiet"
+                          onClick={() => setRestartArmed(false)}
+                        >
+                          {t("cancel")}
+                        </button>
+                      </div>
+                    </>
+                  ) : (
+                    <button
+                      type="button"
+                      role="menuitem"
+                      className="arch-row tw:min-h-11 tw:border-0 tw:px-2"
+                      onClick={() => setRestartArmed(true)}
+                    >
+                      {t("restartButton")}
+                    </button>
+                  )}
+                  <p className="muted tw:mb-0">
+                    {t("scoringWord")} {localizedScoringLabel(scoring, lang)}
+                  </p>
+                  {timed && <p className="muted tw:mb-0">{t("timerNote")}</p>}
+                </div>
+              </>
+            )}
+          </div>
         </div>
-      )}
-      <div className="card p4-card-static">
-        <p>
-          <span dir="ltr" className="p4-num">
-            <b>Q{idx + 1}.</b>
-          </span>{" "}
-          <span dir="auto">{q.question.question}</span>{" "}
-          <span dir="ltr" className="badge grey">
-            {q.question.subject}
-          </span>
-          {/* Stage 5 — literal "[Auto-Translated]" badge on translated
-              items (same literal in all languages; accessible label
-              via i18n). Latin literal isolated LTR so it cannot jump
-              in RTL (Urdu) mode. Never renders on fallback English. */}
-          {q.translated && (
-            <>
-              {" "}
+        {/* Answered-progress: hairline track, teal fill, amber
+            keystone dot at the head. Answered count, not position. */}
+        <div
+          className="tw:relative tw:h-[3px] tw:bg-[var(--line2)]"
+          role="progressbar"
+          aria-valuenow={answeredCount}
+          aria-valuemin={0}
+          aria-valuemax={total}
+          aria-label={`${tf("ofCount", { a: String(answeredCount), b: String(total) })} ${t("questionMapAnswered")}`}
+        >
+          <div
+            className="tw:relative tw:h-full tw:rounded-e-full tw:bg-[var(--teal)] tw:transition-[width] tw:duration-500 tw:motion-reduce:transition-none"
+            style={{ width: `${total ? (answeredCount / total) * 100 : 0}%` }}
+          >
+            <span
+              aria-hidden="true"
+              className="tw:absolute tw:-end-[3px] tw:top-1/2 tw:size-[7px] tw:-translate-y-1/2 tw:rounded-full tw:bg-[var(--amber)] tw:shadow-[0_0_0_2px_var(--card)]"
+            />
+          </div>
+        </div>
+      </div>
+
+      <div className="tw:mx-auto tw:grid tw:max-w-[1012px] tw:gap-8 tw:py-6 tw:lg:grid-cols-[minmax(0,680px)_300px] tw:lg:justify-center tw:lg:py-9">
+        <section aria-label={`${t("questionWord")} ${idx + 1}`} className="tw:min-w-0">
+          <div className="tw:flex tw:items-center tw:gap-3">
+            <div className="tw:min-w-0 tw:flex-1">
+              <Eyebrow>
+                {t("questionWord")}{" "}
+                <span dir="ltr" className="arch-num">
+                  {idx + 1}
+                </span>{" "}
+                · <span dir="ltr">{q.question.subject}</span>
+              </Eyebrow>
+              <p className="arch-num tw:m-0 tw:mt-1 tw:text-[13px] tw:text-[var(--muted)]">
+                {tf("ofCount", { a: lri(String(idx + 1)), b: lri(String(total)) })}
+              </p>
+            </div>
+            <button
+              type="button"
+              aria-pressed={!!flags[q.question.id]}
+              onClick={() => toggleFlag(q.question.id)}
+              className="tw:flex tw:h-11 tw:max-w-[58%] tw:flex-none tw:items-center tw:gap-1.5 tw:rounded-full tw:border tw:px-3.5 tw:text-[13px] tw:font-semibold tw:transition-[background-color,color,border-color,transform] tw:duration-150 tw:active:scale-[.97] tw:motion-reduce:transition-none"
+              style={
+                flags[q.question.id]
+                  ? {
+                      background: "var(--amber-tint)",
+                      borderColor: "var(--amber)",
+                      color: "var(--amber-text)",
+                    }
+                  : {
+                      background: "var(--card)",
+                      borderColor: "var(--line)",
+                      color: "var(--muted)",
+                    }
+              }
+            >
+              <Flag
+                className="tw:size-4"
+                strokeWidth={1.8}
+                fill={flags[q.question.id] ? "var(--amber)" : "none"}
+                aria-hidden="true"
+              />
+              <span className="tw:truncate">{flags[q.question.id] ? t("flaggedButton") : t("flagButton")}</span>
+            </button>
+          </div>
+
+          <h2 className="arch-title tw:mt-6 tw:text-[20px] tw:leading-[30px]">
+            <span dir="auto">{q.question.question}</span>
+          </h2>
+
+          <div className="tw:mt-6 tw:grid tw:gap-3" role="group" aria-label={t("questionWord")}>
+            {q.options.map((o, i) => {
+              let cls = "arch-option tw:m-0";
+              if (mode === "practice" && revealed) {
+                // Verdict colours only after reveal in practice; green
+                // only for the actually-correct option. A wrong pick
+                // is red, never green. Timed mocks never reveal here.
+                if (i === q.correctIndex) cls += " picked-correct";
+                else if (i === picked) cls += " picked-wrong";
+              } else if (picked === i) {
+                cls += " picked";
+              }
+              const isPicked = picked === i;
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  className={cls}
+                  aria-pressed={isPicked}
+                  onClick={() => choose(i)}
+                  disabled={mode === "practice" && revealed}
+                >
+                  <span dir="ltr" className="arch-option-letter" aria-hidden="true">
+                    {String.fromCharCode(65 + i)}
+                  </span>
+                  <span dir="auto" className="tw:min-w-0 tw:flex-1">
+                    {o}
+                  </span>
+                  {mode === "practice" && revealed && i === q.correctIndex ? (
+                    <Check className="tw:size-[22px] tw:flex-none tw:text-[var(--green)]" strokeWidth={2.2} aria-hidden="true" />
+                  ) : mode === "practice" && revealed && isPicked ? (
+                    <X className="tw:size-[22px] tw:flex-none tw:text-[var(--red)]" strokeWidth={2.2} aria-hidden="true" />
+                  ) : isPicked ? (
+                    <Check className="tw:size-[22px] tw:flex-none tw:text-[var(--teal)]" strokeWidth={2.2} aria-hidden="true" />
+                  ) : null}
+                </button>
+              );
+            })}
+          </div>
+
+          {mode === "practice" && revealed && (
+            <div className={`arch-note ${pickedCorrect ? "arch-note-success" : "arch-note-error"}`}>
+              {/* Step 2b — retrieval-first reveal sequence: the user's
+                  own answer (or blank) FIRST, then the correct answer,
+                  then the short reason, then the source + note link,
+                  then Report issue. */}
+              <p className="arch-heading tw:mt-0">
+                {pickedCorrect ? t("correct") : t("wrong")}
+              </p>
+              <p>
+                {picked !== null ? (
+                  <span dir="auto">
+                    {tf("yourAnswerLine", { answer: lri(q.options[picked]) })}
+                  </span>
+                ) : (
+                  t("yourBlankLine")
+                )}
+              </p>
+              <p>
+                <span dir="auto">
+                  {tf("correctAnswerLine", { answer: lri(q.options[q.correctIndex]) })}
+                </span>
+              </p>
+              <p>
+                <b>{t("revealReasonLabel")}:</b>{" "}
+                <span dir="auto">{currentExpl?.text ?? q.question.explanation}</span>
+                {currentExpl?.pendingEnglish && (
+                  <>
+                    {" "}
+                    <span className="badge grey">{t("explanationPendingLabel")}</span>
+                  </>
+                )}
+              </p>
+              <p className="muted">
+                {t("sourceLabel")} <span dir="auto">{q.question.source}</span>
+                {" — "}
+                <Link
+                  href={`/library?subject=${encodeURIComponent(libraryScopeForSubjectLabel(q.question.subject))}&q=${encodeURIComponent(q.question.topic)}`}
+                >
+                  {t("sourceNoteLink")}
+                </Link>
+              </p>
+              <IssueForm qid={q.question.id} subject={q.question.subject} />
+            </div>
+          )}
+
+          {/* Provenance/status, quiet: one disclosure, wording verbatim. */}
+          <details className="arch-disclosure tw:mt-6">
+            <summary>{t("aboutThisPattern")}</summary>
+            <div>
+              {note && <div className="arch-note tw:mt-0">{note}</div>}
+              {trustedOnly && <p className="muted">{t("trustedOnlyLine")}</p>}
+              {mode === "mock" && <p className="muted">{t("practiceMockNote")}</p>}
+              <p className="tw:flex tw:flex-wrap tw:items-center tw:gap-1.5">
+                {q.translated && (
+                  <span
+                    dir="ltr"
+                    className="badge grey"
+                    title={t("autoTranslatedBadgeAria")}
+                    aria-label={t("autoTranslatedBadgeAria")}
+                  >
+                    [Auto-Translated]
+                  </span>
+                )}
+                <ReviewStatusBadge status={effectiveReviewStatus(q.question, overrides)} />
+                <TopicBadge pastPaperRef={q.question.pastPaperRef} />
+                <ProvenanceBadge source={q.question.source} sourceKind={q.question.sourceKind} syllabusClause={q.question.syllabusClause} />
+              </p>
+            </div>
+          </details>
+        </section>
+
+        {/* Desktop rail: map + summary + submit (mobile uses the sheet). */}
+        <aside
+          aria-label={t("questionMapLabel")}
+          className="tw:sticky tw:top-[132px] tw:hidden tw:self-start tw:rounded-[18px] tw:border tw:border-[var(--line)] tw:bg-[var(--card)] tw:p-5 tw:shadow-[var(--shadow-card)] tw:lg:block"
+        >
+          {timed && (
+            <div className="tw:flex tw:items-baseline tw:justify-between tw:gap-3">
+              <span className="arch-eyebrow">{t("timeLeft")}</span>
               <span
                 dir="ltr"
-                className="badge grey"
-                title={t("autoTranslatedBadgeAria")}
-                aria-label={t("autoTranslatedBadgeAria")}
+                className="arch-num tw:text-[28px] tw:leading-8 tw:font-[650] tw:tracking-[-0.01em]"
+                style={{
+                  color:
+                    timerState === "red"
+                      ? "var(--status-error-text)"
+                      : timerState === "amber"
+                        ? "var(--amber-text)"
+                        : "var(--ink)",
+                }}
               >
-                [Auto-Translated]
+                {mm}:{ss}
               </span>
-            </>
+            </div>
           )}
-          {/* Step 2a — semantic badges: review status (effective: bank
-              status + this device's /review decisions), topic-inspired
-              disclosure for past-paper-topic items, and provenance.
-              The old plain "Original"/"Reworded" badge is replaced by
-              the TopicBadge, which always leads with "Topic-inspired". */}
-          <ReviewStatusBadge status={effectiveReviewStatus(q.question, overrides)} />
-          <TopicBadge pastPaperRef={q.question.pastPaperRef} />
-          {/* Stage 1 P2 — provenance badge (renders only when the item
-              carries a sourceKind). */}
-          <ProvenanceBadge source={q.question.source} sourceKind={q.question.sourceKind} syllabusClause={q.question.syllabusClause} />
-        </p>
-        {q.options.map((o, i) => {
-          // UI/UX4 calm polish: 14px radius; padding compensates the
-          // picked state's 2px border so picking never shifts layout
-          // (border-box: 1px+7px = 2px+6px vertically, 1px+15px =
-          // 2px+14px horizontally; content offset and height fixed).
-          let cls = "opt tw:rounded-[14px] tw:[padding:7px_15px]";
-          if (mode === "practice" && revealed) {
-            // Green only for the actually-correct option after reveal.
-            if (i === q.correctIndex) cls += " picked-correct";
-            else if (i === picked) cls += " picked-wrong";
-          } else if (picked === i) {
-            // Neutral "picked" style in both modes before reveal: a pick is
-            // not a correct answer, so it must never look green.
-            cls += " picked";
-            cls = cls.replace("tw:[padding:7px_15px]", "tw:[padding:6px_14px]");
-          }
-          const isPicked = picked === i;
-          return (
-            <button
-              key={i}
-              className={cls}
-              aria-pressed={isPicked}
-              onClick={() => choose(i)}
-              disabled={mode === "practice" && revealed}
-            >
-              {/* Localization Pass 1 (RTL) — the option letter is an
-                  LTR identifier; the option text is content (dir="auto"
-                  so English and future Urdu/Arabic options both render
-                  with their punctuation on the right side). */}
-              <span dir="ltr">{String.fromCharCode(65 + i)}.</span>{" "}
-              <span dir="auto">{o}</span>
-            </button>
-          );
-        })}
-        {mode === "practice" && revealed && (
-          <div className={pickedCorrect ? "alert green" : "alert red"}>
-            {/* Step 2b — retrieval-first reveal sequence: the user's
-                own answer (or blank) FIRST, then the correct answer,
-                then the short reason, then the source + note link,
-                then Report issue. The verdict word stays at the top
-                (existing behaviour); the sequence below it is new. */}
-            <p>
-              <b>{pickedCorrect ? t("correct") : t("wrong")}</b>
-            </p>
-            <p>
-              {picked !== null ? (
-                <span dir="auto">
-                  {tf("yourAnswerLine", { answer: lri(q.options[picked]) })}
-                </span>
-              ) : (
-                t("yourBlankLine")
-              )}
-            </p>
-            <p>
-              <span dir="auto">
-                {tf("correctAnswerLine", { answer: lri(q.options[q.correctIndex]) })}
-              </span>
-            </p>
-            <p>
-              <b>{t("revealReasonLabel")}:</b>{" "}
-              <span dir="auto">{currentExpl?.text ?? q.question.explanation}</span>
-              {currentExpl?.pendingEnglish && (
-                <>
-                  {" "}
-                  <span className="badge grey">{t("explanationPendingLabel")}</span>
-                </>
-              )}
-            </p>
-            <p className="muted">
-              {t("sourceLabel")} <span dir="auto">{q.question.source}</span>
-              {" — "}
-              <Link
-                href={`/library?subject=${encodeURIComponent(libraryScopeForSubjectLabel(q.question.subject))}&q=${encodeURIComponent(q.question.topic)}`}
-              >
-                {t("sourceNoteLink")}
-              </Link>
-            </p>
-            <IssueForm qid={q.question.id} subject={q.question.subject} />
-          </div>
-        )}
-      </div>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <button className="secondary tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" disabled={idx === 0} onClick={() => goTo(idx - 1)}>
-          {t("back")}
-        </button>
-        {mode === "practice" ? (
-          <button className="tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" disabled={!canAdvance} onClick={next}>
-            {idx + 1 >= total ? t("submit") : t("next")}
-          </button>
-        ) : (
-          <button className="tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" onClick={next}>{idx + 1 >= total ? t("submit") : t("next")}</button>
-        )}
-        <button
-          className="secondary tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none"
-          aria-pressed={!!flags[q.question.id]}
-          onClick={() => toggleFlag(q.question.id)}
-        >
-          {flags[q.question.id] ? t("flaggedButton") : t("flagButton")}
-        </button>
-        {restartArmed ? (
-          <>
-            <span role="alert" style={{ flexBasis: "100%" }}>
-              {t("restartConfirm")}
+          <div className="tw:mt-4 tw:flex tw:items-center tw:gap-2">
+            <ArchMark size={18} className="tw:flex-none tw:text-[var(--teal)]" />
+            <h3 className="arch-heading tw:flex-1 tw:text-sm">{t("questionMapToggle")}</h3>
+            <span dir="ltr" className="arch-num tw:text-[13px] tw:text-[var(--muted)]">
+              {answeredCount}/{total}
             </span>
-            <button className="secondary" onClick={restart}>
-              {t("restartConfirmAction")}
-            </button>
-            <button className="secondary tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" onClick={() => setRestartArmed(false)}>
-              {t("cancel")}
-            </button>
-          </>
-        ) : (
-          <button className="secondary tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" onClick={() => setRestartArmed(true)}>
-            {t("restartButton")}
+          </div>
+          {mapSummary}
+          <div
+            role="group"
+            aria-label={t("questionMapLabel")}
+            className="tw:mt-4 tw:grid tw:grid-cols-6 tw:gap-1.5"
+          >
+            {mapCells("tw:min-h-11")}
+          </div>
+          {mapLegend}
+          <button
+            type="button"
+            className="arch-btn-primary tw:mt-5 tw:min-h-[50px] tw:w-full"
+            onClick={() => setSubmitOpen(true)}
+          >
+            {t("submit")}
           </button>
-        )}
+          <p className="arch-num tw:mb-0 tw:mt-2.5 tw:text-center tw:text-xs tw:text-[var(--muted)]">
+            {t("unansweredWord")}: {unansweredCount}
+          </p>
+        </aside>
       </div>
-      <p className="muted p4-num">
-        {t("firstPassSoFar")} {firstPassCount} {t("correctCount")}
-        {retries.length > 0
-          ? ` · ${retries.length === 1 ? tf("retriesNotCountedOne", { n: retries.length }) : tf("retriesNotCounted", { n: retries.length })}`
-          : ""}
-        {timed ? ` · ${t("timerNote")}` : ""}
-      </p>
-      <p className="muted">
-        {t("scoringWord")} {localizedScoringLabel(scoring, lang)}
-      </p>
+
+      {/* Reserved bottom bar: Previous · Map answered/total · Next.
+          Sticky in-flow with safe-area padding; content never underlaps. */}
+      <div className="tw:sticky tw:bottom-0 tw:z-20 tw:-mx-5 tw:border-t tw:border-[var(--line)] tw:bg-[var(--card)] tw:px-5 tw:pb-[env(safe-area-inset-bottom)] tw:md:-mx-10 tw:md:px-10">
+        <div className="tw:mx-auto tw:flex tw:h-[72px] tw:max-w-[1012px] tw:items-center tw:gap-3">
+          <button
+            type="button"
+            className="arch-btn-quiet tw:min-h-[50px] tw:flex-none tw:px-4"
+            disabled={idx === 0}
+            onClick={() => goTo(idx - 1)}
+          >
+            <ChevronLeft className="shell-flip-rtl tw:size-[18px]" strokeWidth={1.8} aria-hidden="true" />
+            {t("back")}
+          </button>
+          <button
+            type="button"
+            aria-haspopup="dialog"
+            aria-expanded={mapOpen}
+            onClick={() => setMapOpen(true)}
+            className="arch-num tw:flex tw:h-[50px] tw:min-w-0 tw:flex-1 tw:items-center tw:justify-center tw:gap-2 tw:rounded-xl tw:border-0 tw:bg-[var(--surface2)] tw:px-3 tw:text-sm tw:font-semibold tw:text-[var(--ink)] tw:transition-[background-color,transform] tw:duration-150 tw:active:scale-[.98] tw:motion-reduce:transition-none tw:lg:hidden"
+          >
+            <LayoutGrid className="tw:size-[18px] tw:flex-none tw:text-[var(--muted)]" strokeWidth={1.8} aria-hidden="true" />
+            <span className="tw:truncate">{t("questionMapToggle")}</span>
+            <span aria-hidden="true" className="tw:text-[var(--muted)]">·</span>
+            <span dir="ltr">
+              {answeredCount}/{total}
+            </span>
+          </button>
+          <p className="arch-num tw:m-0 tw:hidden tw:flex-1 tw:text-center tw:text-[13px] tw:text-[var(--muted)] tw:lg:block">
+            {tf("ofCount", { a: lri(String(answeredCount)), b: lri(String(total)) })}{" "}
+            {t("questionMapAnswered")}
+          </p>
+          <button
+            type="button"
+            className="arch-btn-primary tw:min-h-[50px] tw:flex-none tw:px-6"
+            disabled={!canAdvance}
+            onClick={next}
+          >
+            {idx + 1 >= total ? t("submit") : t("next")}
+            <ChevronRight className="shell-flip-rtl tw:size-[18px]" strokeWidth={1.8} aria-hidden="true" />
+          </button>
+        </div>
+      </div>
+
+      {/* Mobile question-map sheet. */}
+      {mapOpen && (
+        <>
+          <div className="arch-scrim" onClick={() => setMapOpen(false)} aria-hidden="true" />
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-label={t("questionMapLabel")}
+            className="arch-sheet tw:lg:hidden"
+          >
+            <div className="arch-sheet-handle" aria-hidden="true" />
+            <div className="tw:flex tw:items-center tw:gap-2.5">
+              <ArchMark size={22} className="tw:flex-none tw:text-[var(--teal)]" />
+              <h3 className="arch-heading tw:flex-1 tw:text-[17px]">{t("questionMapToggle")}</h3>
+              <button
+                type="button"
+                aria-label={t("close")}
+                onClick={() => setMapOpen(false)}
+                className="tw:grid tw:size-11 tw:flex-none tw:place-items-center tw:rounded-xl tw:border-0 tw:bg-[var(--surface2)] tw:text-[var(--muted)] tw:transition-transform tw:duration-150 tw:active:scale-95 tw:motion-reduce:transition-none"
+              >
+                <X className="tw:size-5" strokeWidth={1.8} aria-hidden="true" />
+              </button>
+            </div>
+            {mapSummary}
+            <div
+              role="group"
+              aria-label={t("questionMapLabel")}
+              className="tw:mt-4 tw:grid tw:grid-cols-5 tw:gap-2 tw:sm:grid-cols-6"
+            >
+              {mapCells("tw:min-h-12")}
+            </div>
+            {mapLegend}
+            <button
+              type="button"
+              className="arch-btn-primary tw:mt-5 tw:min-h-[50px] tw:w-full"
+              onClick={() => {
+                setMapOpen(false);
+                setSubmitOpen(true);
+              }}
+            >
+              {t("submit")}
+            </button>
+            <p className="arch-num tw:mb-0 tw:mt-2.5 tw:text-center tw:text-xs tw:text-[var(--muted)]">
+              {t("unansweredWord")}: {unansweredCount}
+            </p>
+          </section>
+        </>
+      )}
+
+      {/* Submit confirmation: unanswered summary, then finish(). */}
+      {submitOpen && (
+        <>
+          <div className="arch-scrim" onClick={() => setSubmitOpen(false)} aria-hidden="true" />
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="quiz-submit-title"
+            className="tw:fixed tw:start-1/2 tw:top-1/2 tw:z-[51] tw:w-[min(400px,calc(100vw-40px))] tw:-translate-x-1/2 tw:-translate-y-1/2 tw:rounded-[18px] tw:border tw:border-[var(--line)] tw:bg-[var(--card)] tw:p-6 tw:shadow-[var(--shadow-sheet)] tw:rtl:translate-x-1/2"
+          >
+            <h3 id="quiz-submit-title" className="arch-heading tw:text-lg">
+              {t("submitConfirmTitle")}
+            </h3>
+            {mapSummary}
+            {timed && (
+              <p className="arch-num tw:mt-4 tw:flex tw:items-center tw:justify-between tw:text-sm tw:text-[var(--muted)]">
+                <span>{t("timeLeft")}</span>
+                <b dir="ltr" className="tw:text-[var(--ink)]">
+                  {mm}:{ss}
+                </b>
+              </p>
+            )}
+            <div className="tw:mt-6 tw:flex tw:gap-3">
+              <button
+                type="button"
+                autoFocus
+                className="arch-btn-quiet tw:min-h-[50px] tw:flex-1"
+                onClick={() => setSubmitOpen(false)}
+              >
+                {t("keepWorking")}
+              </button>
+              <button
+                type="button"
+                className="arch-btn-primary tw:min-h-[50px] tw:flex-1"
+                onClick={() => {
+                  setSubmitOpen(false);
+                  finish();
+                }}
+              >
+                {t("submit")}
+              </button>
+            </div>
+          </section>
+        </>
+      )}
     </div>
   );
 }

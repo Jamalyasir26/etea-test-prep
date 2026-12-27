@@ -98,7 +98,8 @@ check("css has NO preflight import", !css.includes("tailwindcss/preflight"));
 check("css imports carry prefix(tw)", css.includes("prefix(tw)"));
 check("css declares layer order theme,base,components,utilities", css.includes("@layer theme, base, components, utilities;"));
 check("css wraps legacy rules in @layer base", css.includes("@layer base {"));
-for (const token of ["#09555e", "#fdfbf1", "#f5a10b", "#1b272b"]) {
+// UI/UX5 v2 brand tokens (SPEC-v2 §2).
+for (const token of ["#0b5f56", "#fafaf8", "#e8a33d", "#16191d"]) {
   check(`@theme brand token ${token}`, css.toLowerCase().includes(token));
 }
 check("@theme font-sans references next/font variable", css.includes("--font-sans: var(--font-sans-arabic)"));
@@ -112,7 +113,7 @@ check("legacy --muted NOT redefined as a surface", !css.includes("--muted: #efec
 for (const rule of [".topbar", ".card", ".badge", ".flashcard", ".nav-toggle"]) {
   check(`legacy rule survives: ${rule}`, css.includes(rule));
 }
-check("legacy .container max-width 1020px", css.includes("max-width: 1020px"));
+check("legacy .container max-width 1080px (v2 content max)", css.includes(".container { max-width: 1080px;"));
 check("shell flip helper present", css.includes('[dir="rtl"] .shell-flip-rtl'));
 check("skip-link helper present", css.includes(".shell-skip-link"));
 
@@ -167,20 +168,25 @@ for (const href of [
   check(`sidebar link ${href}`, sidebar.includes(`href: "${href}"`));
 }
 check("sidebar imports lucide icons", sidebar.includes('from "lucide-react"'));
-check("sidebar uses Button", sidebar.includes("./ui/button"));
-check("sidebar uses Card", sidebar.includes("./ui/card"));
-check("sidebar uses Badge", sidebar.includes("./ui/badge"));
-check("sidebar uses Input", sidebar.includes("./ui/input"));
-check("sidebar uses Skeleton", sidebar.includes("./ui/skeleton"));
+// UI/UX5 — DELIBERATE: sidebar is the opaque desktop rail (ArchMark,
+// search button opening Ask palette, grouped NavList, quiet due
+// line, PwaInstall, shared LanguageThemeControls). Mobile nav is
+// bottom nav + More sheet (AskBar) with sheet Escape/focus-trap.
+const askBarSrc = read("src/components/AskBar.tsx");
+check("sidebar uses ArchMark", sidebar.includes('import { ArchMark } from "./Arch";'));
+check("sidebar renders PwaInstall + LanguageThemeControls", sidebar.includes("<PwaInstall />") && sidebar.includes("<LanguageThemeControls />"));
+check("sidebar search button opens Ask (aria-haspopup dialog)", sidebar.includes("onOpenAsk") && sidebar.includes('aria-haspopup="dialog"'));
+check("sidebar due line is quiet meta, not a badge", sidebar.includes('tf("navDueBadge", { n: due })') && !sidebar.includes("badge teal"));
+check("sidebar skeleton due placeholder", sidebar.includes('className="arch-skeleton tw:h-4 tw:w-24"'));
 check("sidebar uses countDueFlashcards + FLASHCARDS", sidebar.includes("countDueFlashcards") && sidebar.includes("FLASHCARDS"));
-check("sidebar has aria-expanded + aria-controls", sidebar.includes("aria-expanded") && sidebar.includes("aria-controls"));
+check("more sheet has aria-expanded + dialog semantics", askBarSrc.includes("aria-expanded={moreOpen}") && askBarSrc.includes('role="dialog"') && askBarSrc.includes('aria-modal="true"'));
 check("sidebar has aria-current for active link", sidebar.includes('aria-current={active ? "page" : undefined}'));
-check("sidebar Escape handler", sidebar.includes('"Escape"') && sidebar.includes('addEventListener("keydown"'));
-check("sidebar returns focus to hamburger on Escape", sidebar.includes("returnFocusRef.current?.focus()"));
-check("sidebar uses logical start-0", sidebar.includes("tw:start-0"));
-check("sidebar uses logical border-e", sidebar.includes("tw:border-e"));
-check("sidebar RTL off-canvas direction by lang", sidebar.includes('lang === "ur" ? "tw:translate-x-full" : "tw:-translate-x-full"'));
-check("sidebar collapse chevron flips in RTL", sidebar.includes("shell-flip-rtl"));
+check("sheet Escape handler (useSheet)", askBarSrc.includes('e.key === "Escape"') && askBarSrc.includes('document.addEventListener("keydown", onKeyDown)'));
+check("sheet returns focus to opener on close", askBarSrc.includes("target.focus()") && askBarSrc.includes("returnFocusRef"));
+check("sidebar is 248px opaque rail, desktop only", sidebar.includes("tw:w-[248px]") && sidebar.includes("arch-sidebar") && sidebar.includes("tw:hidden") && sidebar.includes("tw:md:flex"));
+check("sidebar uses logical border-inline-end (css)", css.includes(".arch-sidebar") && css.includes("border-inline-end: 1px solid var(--line);"));
+check("bottom nav is in-flow reserved space (sticky, safe-area)", css.includes(".arch-bottomnav") && css.includes("position: sticky; bottom: 0;") && css.includes("env(safe-area-inset-bottom)"));
+check("list-row chevron flips in RTL", read("src/components/Arch.tsx").includes("shell-flip-rtl"));
 
 // ---- 9. AppShell (part 2: shell on EVERY page) ----
 // Foundation asserted a pathname switch (shell on home, legacy Nav
@@ -200,9 +206,11 @@ const topbar = read("src/components/ShellTopbar.tsx");
 // into the account menu in the same file; theme now calls
 // setThemePref (light/dark/system). Pin the exact call sites, not
 // substrings ("setTheme" alone would match setThemePref).
-check("topbar account menu calls setLang", topbar.includes("onClick={() => setLang(o.value)}"));
-check("topbar account menu calls setThemePref", topbar.includes("onClick={() => setThemePref(value)}"));
-check("topbar hamburger controls app-sidebar", topbar.includes('aria-controls="app-sidebar"'));
+// UI/UX5 — DELIBERATE: language/theme controls are shared
+// (Sidebar.tsx LanguageThemeControls) across sidebar/topbar/More.
+check("account menu controls call setLang (shared controls)", sidebar.includes("onClick={() => setLang(o.value)}") && topbar.includes("<LanguageThemeControls />"));
+check("account menu controls call setThemePref (shared controls)", sidebar.includes("onClick={() => setThemePref(value)}"));
+check("topbar search + account buttons are 44px dialog/menu triggers", topbar.includes('aria-haspopup="dialog"') && topbar.includes('aria-haspopup="true"') && topbar.includes("tw:size-11"));
 check("topbar uses logical ms-auto", topbar.includes("tw:ms-auto"));
 
 // ---- 11. layout.tsx composition ----
@@ -241,7 +249,8 @@ check("PageFade is an entrance-only fade (no AnimatePresence exit)", motionSrc.i
 check("AppShell wraps pages in PageFade keyed by pathname, calm on exam routes",
   (() => { const shell = read("src/components/AppShell.tsx");
     return shell.includes("<PageFade") && shell.includes("key={pathname}") &&
-      shell.includes('pathname === "/practice" || pathname.startsWith("/mock/")'); })());
+      shell.includes('pathname === "/practice"') && shell.includes('pathname.startsWith("/mock/")') &&
+      shell.includes('pathname === "/flashcards"'); })());
 
 // ---- 12b. 3D flashcard flip ----
 const flashSrc = read("src/app/flashcards/page.tsx");
@@ -273,14 +282,13 @@ check("analysis page loads stored flash state for the forecast (read-only)", ana
 
 // ---- 12d. Command Center (home) ----
 const homeSrc = read("src/app/page.tsx");
-check("home stats use shadcn Cards with staggered entrance", homeSrc.includes("FadeIn") && homeSrc.includes("<Card"));
-// UI/UX4 — DELIBERATE: icon tile is violet .p4-icon-tile (was
-// tw:text-brand-teal on a hardcoded tile).
-check("home quick actions use lucide icons in Cards (.p4-icon-tile)",
-  homeSrc.includes("q.Icon") && homeSrc.includes('className="p4-icon-tile"') && !homeSrc.includes("tw:text-brand-teal"));
-// UI/UX4 — DELIBERATE: plan progress is .p4-progress (was tw:bg-primary fill).
-check("home plan card has a progress bar (planDone / 63, .p4-progress)",
-  homeSrc.includes("planDone / 63") && homeSrc.includes('className="p4-progress'));
+// UI/UX5 — DELIBERATE: dashboard viz (ArchGauge hero, today strip,
+// mastery/forecast/week-path, explore ListRows), staggered FadeIn.
+check("home dashboard uses arch cards with staggered entrance", homeSrc.includes("FadeIn") && homeSrc.includes("arch-card-static") && homeSrc.includes("<ArchGauge"));
+check("home explore rows use lucide icons in ListRows",
+  homeSrc.includes("EXPLORE_ICONS[row.href]") && homeSrc.includes("<ListRow") && !homeSrc.includes("p4-icon-tile"));
+check("home gauge lines carry planDone / 63 + mocks attempted",
+  homeSrc.includes("value: `${planDone} / 63`") && homeSrc.includes("value: `${mocksAttempted} / ${VISIBLE_COUNTS.mocks}`"));
 check("home counts still come from COUNTS via homeIntro", homeSrc.includes('tf("homeIntro"') && homeSrc.includes("COUNTS.total") && homeSrc.includes("COUNTS.notes") && homeSrc.includes("COUNTS.cards"));
 
 // ---- 13. Built CSS (requires npm run build) ----
@@ -293,9 +301,9 @@ if (builtCss.length === 0) {
 } else {
   const built = builtCss.map((f) => fs.readFileSync(f, "utf8")).join("\n");
   check("built CSS contains prefixed utility .tw:flex", built.includes(".tw\\:flex"));
-  check("built CSS contains brand token --tw-color-brand-teal", built.includes("--tw-color-brand-teal:#09555e"));
+  check("built CSS contains brand token --tw-color-brand-teal", built.includes("--tw-color-brand-teal:#0b5f56"));
   check("built CSS contains font variable --font-sans-arabic", built.includes("--font-sans-arabic"));
-  check("built CSS contains legacy .container rule", built.includes("max-width:1020px"));
+  check("built CSS contains legacy .container rule", built.includes("max-width:1080px"));
   check("built CSS has NO preflight heading reset", !built.includes("font-size:inherit;font-weight:inherit"));
   check("built CSS has NO preflight universal border reset", !built.includes("border:0 solid"));
   check("built CSS contains logical utility .tw:start-0", built.includes(".tw\\:start-0"));
@@ -358,10 +366,11 @@ check("AppShell keeps the persisted collapse preference", shellSrc.includes("ete
 
 // ---- 17. DARK MODE + TYPOGRAPHY (polish) ----
 const cssSrc = read("src/app/globals.css");
-check("dark theme defines --muted-surface (not --muted as a surface)", cssSrc.includes("--muted-surface: #223236") && cssSrc.includes("--muted-surface: #efece2"));
+// UI/UX5: --muted-surface aliases --surface2 in both themes.
+check("both themes define --muted-surface (not --muted as a surface)", (cssSrc.match(/--muted-surface: var\(--surface2\);/g) ?? []).length === 2);
 check(
   "legacy --muted keeps its TEXT colours; the surface mapping uses --muted-surface",
-  cssSrc.includes("--muted: #5a6b70") && cssSrc.includes("--muted: #9fb3b5") && cssSrc.includes("--color-muted: var(--muted-surface)"),
+  cssSrc.includes("--muted: #565e68;") && cssSrc.includes("--muted: #9ba39c;") && cssSrc.includes("--color-muted: var(--muted-surface)"),
 );
 // UI/UX2 (W3 scope addition) — DELIBERATE assertion update: the old pin
 // required the hardcoded fill "#F5A10B" (light 2.10:1 vs the white card,
@@ -369,7 +378,9 @@ check(
 // (5.02:1) / dark #f5a10b (7.41:1), matching the --chart-2 token W4
 // fixed — so the pin now requires both theme-aware fills. The "#14b8a6"
 // half (dark accuracy line) is unchanged.
-check("charts use theme-safe series colours (readable on both themes)", chartsSrc.includes('"#b45309"') && chartsSrc.includes('"#f5a10b"') && chartsSrc.includes('"#14b8a6"'));
+// UI/UX5 v2 chart hexes: due amber #9a6206/#f0b24a, accuracy teal
+// #0b5f56/#4fb3a9, questions neutral #8a919b/#9ba39c.
+check("charts use theme-safe series colours (readable on both themes)", chartsSrc.includes('theme === "dark" ? "#f0b24a" : "#9a6206"') && chartsSrc.includes('theme === "dark" ? "#4fb3a9" : "#0b5f56"') && chartsSrc.includes('theme === "dark" ? "#9ba39c" : "#8a919b"'));
 check("new part-2 i18n keys exist with ur", ["planProgressLabel", "chartDueForecast", "chartAccuracyTrend", "chartNoData", "chartDueWord", "chartAccuracyWord", "chartQuestionsWord"].every((k) => {
   const i18n = read("src/lib/i18n.tsx");
   return i18n.includes(`${k}: {`) && i18n.includes("ur:");

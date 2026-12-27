@@ -1,70 +1,34 @@
-// ShellTopbar — Stage 3 foundation. The sticky top bar of the new
-// shell: mobile hamburger, mobile brand, offline badge, and the
-// account-style menu.
-//
-// UI/UX3 §C.4/§D.1 — the language <select> + theme toggle are
-// replaced by one account menu (CircleUserRound button + hand-rolled
-// disclosure panel; no Radix in the project). There is no account in
-// this app, so the panel header shows the brand + tagline only — no
-// name/email is invented — and the footer states progress is stored
-// in this browser only. Language/theme are segmented controls calling
-// the existing setLang / setThemePref; the menu stays open on change
-// so the user sees the RTL/theme flip. It is a plain disclosure,
-// not a menu: segmented buttons are not menuitems, so no menu
-// semantics are faked — Tab moves naturally, Escape closes and
-// returns focus to the menu button, pointerdown outside closes, and
-// the Plan/Analysis links close on click.
-//
-// UI/UX Program 4 (DESIGN.md §3.1): the bar and the account panel are
-// .p4-glass (blur budget: topbar + AskBar pill in steady state), the
-// panel gains the .p4-panel entrance + 24px radius, and the segmented
-// selected pill becomes the CTA gradient (white text, AA at every
-// stop). No bell, no avatar, no invented name/email — unchanged.
+// ShellTopbar — UI/UX5 v2. Mobile: opaque top bar (arch mark +
+// wordmark, search icon opening the Ask sheet, account/settings
+// menu). Desktop: slim bar with offline badge + account menu only
+// (brand/search/nav live in the sidebar). The account panel is a
+// plain disclosure (no menu semantics faked): Escape closes and
+// returns focus, pointerdown outside closes, language/theme rows
+// are shared with the sidebar/More sheet.
 "use client";
 
 import Link from "next/link";
-import { useEffect, useRef, useState, type RefObject } from "react";
-import {
-  BarChart3,
-  BookOpen,
-  CalendarDays,
-  CircleUserRound,
-  Languages,
-  Menu,
-  Monitor,
-  Moon,
-  Sun,
-  WifiOff,
-  type LucideIcon,
-} from "lucide-react";
-import { useLang, type Lang, type ThemePref } from "@/lib/i18n";
-import { cn } from "@/lib/utils";
-import { Button } from "./ui/button";
+import { useEffect, useRef, useState } from "react";
+import { BarChart3, CalendarDays, CircleUserRound, Search, WifiOff } from "lucide-react";
+import { useLang } from "@/lib/i18n";
+import { ArchMark } from "./Arch";
+import { LanguageThemeControls } from "./Sidebar";
 import { usePwa } from "./PwaProvider";
 
-type ShellTopbarProps = {
-  onOpenMobile: () => void;
-  mobileOpen: boolean;
-  toggleRef: RefObject<HTMLButtonElement | null>;
-};
-
-// Same literal option labels as the retired language <select>.
-const LANG_OPTIONS: { value: Lang; label: string }[] = [
-  { value: "en", label: "English" },
-  { value: "roman", label: "Roman Urdu" },
-  { value: "ur", label: "اردو" },
-];
-
-export default function ShellTopbar({ onOpenMobile, mobileOpen, toggleRef }: ShellTopbarProps) {
-  const { t, lang, setLang, themePref, setThemePref } = useLang();
+export default function ShellTopbar({
+  onOpenAsk,
+  askHidden = false,
+}: {
+  onOpenAsk: () => void;
+  /** Exam/session surfaces: no Ask entry point anywhere. */
+  askHidden?: boolean;
+}) {
+  const { t } = useLang();
   const { mounted, online } = usePwa();
   const [menuOpen, setMenuOpen] = useState(false);
   const menuWrapRef = useRef<HTMLDivElement>(null);
   const menuBtnRef = useRef<HTMLButtonElement>(null);
 
-  // Disclosure dismissal: Escape closes + focus returns to the menu
-  // button; pointerdown outside the wrapper closes (focus is left
-  // where the pointer put it).
   useEffect(() => {
     if (!menuOpen) return;
     function onKeyDown(e: KeyboardEvent) {
@@ -85,145 +49,86 @@ export default function ShellTopbar({ onOpenMobile, mobileOpen, toggleRef }: She
     };
   }, [menuOpen]);
 
-  const themeOptions: { value: ThemePref; label: string; Icon: LucideIcon }[] = [
-    { value: "light", label: t("light"), Icon: Sun },
-    { value: "dark", label: t("dark"), Icon: Moon },
-    { value: "system", label: t("themeSystem"), Icon: Monitor },
-  ];
-
-  // Segmented pill (UI/UX Program 4): selected = CTA gradient pill
-  // (white text 7.10:1 worst stop light / 5.70:1 dark, DESIGN.md
-  // §2.3), unselected = transparent + muted text, violet-tint hover.
-  const segmentClass = (selected: boolean) =>
-    cn(
-      "tw:flex tw:min-h-11 tw:min-w-0 tw:flex-1 tw:items-center tw:justify-center tw:gap-1 tw:rounded-full tw:px-2 tw:text-sm tw:font-medium tw:whitespace-nowrap tw:transition-[color,background-color,transform] tw:duration-150 tw:active:scale-[.98] tw:motion-reduce:transition-none",
-      selected
-        ? "tw:bg-[image:var(--p4-gradient-cta)] tw:text-white tw:shadow-[var(--p4-shadow-card)]"
-        : "tw:bg-transparent tw:text-muted-foreground tw:hover:bg-[var(--p4-violet-100)] tw:hover:text-foreground tw:dark:hover:bg-[#2e1065]",
-    );
+  const iconBtn =
+    "tw:grid tw:size-11 tw:flex-none tw:place-items-center tw:rounded-xl tw:border-0 tw:bg-transparent tw:text-[var(--muted)] tw:transition-[color,background-color,transform] tw:duration-150 tw:hover:bg-[var(--surface2)] tw:hover:text-[var(--ink)] tw:active:scale-[.98] tw:motion-reduce:transition-none";
 
   return (
-    <header className="p4-glass tw:sticky tw:top-0 tw:z-20 tw:border-x-0 tw:border-t-0">
-      <div className="tw:flex tw:h-14 tw:items-center tw:gap-2 tw:px-3 tw:md:px-4">
-        <Button
-          ref={toggleRef}
-          variant="ghost"
-          size="icon"
-          // Step 2a — 44px touch target (icon size is 36px).
-          className="tw:size-11 tw:md:hidden"
-          aria-expanded={mobileOpen}
-          aria-controls="app-sidebar"
-          aria-label={t("navMenuLabel")}
-          onClick={onOpenMobile}
-        >
-          <Menu aria-hidden="true" />
-        </Button>
+    <header className="arch-topbar">
+      <div className="tw:flex tw:h-14 tw:items-center tw:gap-1.5 tw:px-4 tw:md:px-10">
         <Link
           href="/"
-          className="tw:flex tw:min-w-0 tw:min-h-11 tw:items-center tw:gap-2 tw:font-semibold tw:text-foreground tw:no-underline tw:md:hidden"
+          className="tw:flex tw:min-h-11 tw:items-center tw:gap-2 tw:rounded-xl tw:no-underline tw:md:hidden"
         >
-          <span className="p4-icon-tile tw:size-9" aria-hidden="true">
-            <BookOpen className="tw:size-5" aria-hidden="true" />
+          <ArchMark size={25} className="tw:flex-none tw:text-[var(--teal)]" />
+          <span dir="ltr" className="tw:text-base tw:font-semibold tw:tracking-[-0.02em] tw:text-[var(--ink)]">
+            ETEA Prep
           </span>
-          <span dir="ltr" className="tw:min-w-0 tw:truncate tw:max-[400px]:hidden">ETEA Prep Library</span>
         </Link>
-        <div className="tw:ms-auto tw:flex tw:items-center tw:gap-2">
-          {/* Stage 4A (PWA) — honest offline badge, mount-gated so the
-              server render never claims a state it cannot know. */}
+        <div className="tw:ms-auto tw:flex tw:items-center tw:gap-1.5">
           {mounted && !online && (
             <span
               role="status"
-              className="tw:flex tw:items-center tw:gap-1.5 tw:rounded-full tw:border tw:border-border tw:px-2 tw:py-1 tw:text-xs tw:font-medium tw:text-muted-foreground"
+              className="tw:flex tw:items-center tw:gap-1.5 tw:rounded-full tw:border tw:border-[var(--line)] tw:px-2.5 tw:py-1 tw:text-xs tw:font-medium tw:text-[var(--muted)]"
             >
               <WifiOff className="tw:size-3.5" aria-hidden="true" />
               {t("pwaOfflineBadge")}
             </span>
           )}
+          {!askHidden && (
+            <button
+              type="button"
+              onClick={onOpenAsk}
+              aria-haspopup="dialog"
+              aria-label={t("askSearchLabel")}
+              className={`${iconBtn} tw:md:hidden`}
+            >
+              <Search className="tw:size-5" strokeWidth={1.8} aria-hidden="true" />
+            </button>
+          )}
           <div ref={menuWrapRef} className="tw:relative">
-            <Button
+            <button
               ref={menuBtnRef}
-              variant="ghost"
-              size="icon"
-              // Step 2a pattern — 44px touch target (icon size is 36px).
-              className="tw:size-11"
+              type="button"
+              className={iconBtn}
               aria-haspopup="true"
               aria-expanded={menuOpen}
               aria-label={t("accountMenuLabel")}
               onClick={() => setMenuOpen((open) => !open)}
             >
-              <CircleUserRound aria-hidden="true" />
-            </Button>
+              <CircleUserRound className="tw:size-5" strokeWidth={1.8} aria-hidden="true" />
+            </button>
             {menuOpen && (
-              <div className="p4-glass p4-panel tw:absolute tw:end-0 tw:top-full tw:z-50 tw:mt-2 tw:flex tw:w-72 tw:max-w-[calc(100vw-24px)] tw:flex-col tw:gap-4 tw:rounded-3xl tw:p-4 tw:shadow-[var(--p4-shadow-pop)]">
-                <div className="tw:flex tw:min-w-0 tw:items-center tw:gap-2">
-                  <span className="p4-icon-tile" aria-hidden="true">
-                    <BookOpen className="tw:size-5" aria-hidden="true" />
-                  </span>
+              <div className="tw:absolute tw:end-0 tw:top-full tw:z-50 tw:mt-2 tw:flex tw:w-72 tw:max-w-[calc(100vw-24px)] tw:flex-col tw:gap-4 tw:rounded-[18px] tw:border tw:border-[var(--line)] tw:bg-[var(--card)] tw:p-4 tw:shadow-[var(--shadow-sheet)]">
+                <div className="tw:flex tw:min-w-0 tw:items-center tw:gap-2.5">
+                  <ArchMark size={24} className="tw:flex-none tw:text-[var(--teal)]" />
                   <div className="tw:min-w-0">
-                    <span dir="ltr" className="tw:block tw:truncate tw:text-sm tw:font-semibold">
-                      ETEA Prep Library
+                    <span dir="ltr" className="tw:block tw:truncate tw:text-sm tw:font-semibold tw:text-[var(--ink)]">
+                      ETEA Prep
                     </span>
-                    <p className="tw:m-0 tw:truncate tw:text-xs tw:text-muted-foreground">
-                      {t("brandTagline")}
-                    </p>
+                    <p className="tw:m-0 tw:truncate tw:text-xs tw:text-[var(--muted)]">{t("brandTagline")}</p>
                   </div>
                 </div>
-                <div>
-                  <p className="tw:m-0 tw:mb-2 tw:flex tw:items-center tw:gap-2 tw:text-sm tw:font-medium">
-                    <Languages className="tw:size-4 tw:shrink-0 tw:text-brand-teal tw:dark:text-[#7fd4d8]" aria-hidden="true" />
-                    {t("languageLabel")}
-                  </p>
-                  <div className="tw:flex tw:gap-1 tw:rounded-full tw:border tw:border-border tw:p-1">
-                    {LANG_OPTIONS.map((o) => (
-                      <button
-                        key={o.value}
-                        type="button"
-                        aria-pressed={lang === o.value}
-                        className={segmentClass(lang === o.value)}
-                        onClick={() => setLang(o.value)}
-                      >
-                        {o.label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div>
-                  <p className="tw:m-0 tw:mb-2 tw:text-sm tw:font-medium">{t("themeLabel")}</p>
-                  <div className="tw:flex tw:gap-1 tw:rounded-full tw:border tw:border-border tw:p-1">
-                    {themeOptions.map(({ value, label, Icon }) => (
-                      <button
-                        key={value}
-                        type="button"
-                        aria-pressed={themePref === value}
-                        className={segmentClass(themePref === value)}
-                        onClick={() => setThemePref(value)}
-                      >
-                        <Icon className="tw:size-4 tw:shrink-0" aria-hidden="true" />
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-                <div className="tw:border-t tw:border-border" aria-hidden="true" />
+                <LanguageThemeControls />
+                <div className="tw:border-t tw:border-[var(--line2)]" aria-hidden="true" />
                 <div className="tw:flex tw:flex-col">
                   <Link
                     href="/plan"
                     onClick={() => setMenuOpen(false)}
-                    className="tw:flex tw:min-h-11 tw:items-center tw:gap-3 tw:rounded-xl tw:px-3 tw:text-sm tw:font-medium tw:text-foreground tw:no-underline tw:transition-colors tw:hover:bg-[var(--p4-violet-100)] tw:hover:text-foreground tw:dark:hover:bg-[#2e1065] tw:motion-reduce:transition-none"
+                    className="tw:flex tw:min-h-11 tw:items-center tw:gap-3 tw:rounded-xl tw:px-3 tw:text-sm tw:font-medium tw:text-[var(--ink)] tw:no-underline tw:transition-colors tw:hover:bg-[var(--surface2)] tw:motion-reduce:transition-none"
                   >
-                    <CalendarDays className="tw:size-5 tw:shrink-0 tw:text-brand-teal tw:dark:text-[#7fd4d8]" aria-hidden="true" />
+                    <CalendarDays className="tw:size-5 tw:flex-none tw:text-[var(--teal-strong)] tw:dark:text-[var(--teal)]" strokeWidth={1.8} aria-hidden="true" />
                     {t("plan")}
                   </Link>
                   <Link
                     href="/analysis"
                     onClick={() => setMenuOpen(false)}
-                    className="tw:flex tw:min-h-11 tw:items-center tw:gap-3 tw:rounded-xl tw:px-3 tw:text-sm tw:font-medium tw:text-foreground tw:no-underline tw:transition-colors tw:hover:bg-[var(--p4-violet-100)] tw:hover:text-foreground tw:dark:hover:bg-[#2e1065] tw:motion-reduce:transition-none"
+                    className="tw:flex tw:min-h-11 tw:items-center tw:gap-3 tw:rounded-xl tw:px-3 tw:text-sm tw:font-medium tw:text-[var(--ink)] tw:no-underline tw:transition-colors tw:hover:bg-[var(--surface2)] tw:motion-reduce:transition-none"
                   >
-                    <BarChart3 className="tw:size-5 tw:shrink-0 tw:text-brand-teal tw:dark:text-[#7fd4d8]" aria-hidden="true" />
+                    <BarChart3 className="tw:size-5 tw:flex-none tw:text-[var(--teal-strong)] tw:dark:text-[var(--teal)]" strokeWidth={1.8} aria-hidden="true" />
                     {t("analysis")}
                   </Link>
                 </div>
-                <p className="tw:m-0 tw:text-xs tw:text-muted-foreground">{t("menuLocalNote")}</p>
+                <p className="tw:m-0 tw:text-xs tw:text-[var(--muted)]">{t("menuLocalNote")}</p>
               </div>
             )}
           </div>

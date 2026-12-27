@@ -13,11 +13,10 @@ function Card({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="card"
       className={cn(
-        // UI/UX Program 4 (DESIGN.md §3.2): 20px radius + layered p4
-        // shadow. Border stays the --line hairline (via border-border
-        // mapping). No hover lift here — opt in with .p4-card at the
-        // call site where the whole card is interactive.
-        "tw:bg-card tw:text-card-foreground tw:flex tw:flex-col tw:gap-6 tw:rounded-[20px] tw:border tw:border-border tw:py-6 tw:shadow-[var(--p4-shadow-card)]",
+        // UI/UX5 v2: 18px radius, hairline border, shadow-card token
+        // (none in dark). No hover lift here — opt in with .arch-card
+        // at the call site where the whole card is interactive.
+        "tw:bg-card tw:text-card-foreground tw:flex tw:flex-col tw:gap-4 tw:rounded-[18px] tw:border tw:border-border tw:py-5 tw:shadow-[var(--shadow-card)]",
         className,
       )}
       {...props}
@@ -30,7 +29,7 @@ function CardHeader({ className, ...props }: React.ComponentProps<"div">) {
     <div
       data-slot="card-header"
       className={cn(
-        "tw:@container/card-header tw:grid tw:auto-rows-min tw:grid-rows-[auto_auto] tw:items-start tw:gap-1.5 tw:px-6 tw:has-data-[slot=card-action]:tw:grid-cols-[1fr_auto] tw:[.border-b]:tw:pb-6",
+        "tw:@container/card-header tw:grid tw:auto-rows-min tw:grid-rows-[auto_auto] tw:items-start tw:gap-1.5 tw:px-5 tw:has-data-[slot=card-action]:tw:grid-cols-[1fr_auto] tw:[.border-b]:tw:pb-6",
         className,
       )}
       {...props}
@@ -57,11 +56,11 @@ function CardAction({ className, ...props }: React.ComponentProps<"div">) {
 }
 
 function CardContent({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="card-content" className={cn("tw:px-6", className)} {...props} />;
+  return <div data-slot="card-content" className={cn("tw:px-5", className)} {...props} />;
 }
 
 function CardFooter({ className, ...props }: React.ComponentProps<"div">) {
-  return <div data-slot="card-footer" className={cn("tw:flex tw:items-center tw:px-6 tw:[.border-t]:tw:pt-6", className)} {...props} />;
+  return <div data-slot="card-footer" className={cn("tw:flex tw:items-center tw:px-5 tw:[.border-t]:tw:pt-5", className)} {...props} />;
 }
 
 export { Card, CardHeader, CardFooter, CardTitle, CardAction, CardDescription, CardContent };

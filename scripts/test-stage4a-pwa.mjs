@@ -31,14 +31,15 @@ check("4A manifest short_name", manifest.short_name === "ETEA Prep", manifest.sh
 check("4A manifest start_url + scope root", manifest.start_url === "/" && manifest.scope === "/");
 check("4A manifest display standalone", manifest.display === "standalone", manifest.display);
 const css = read("src/app/globals.css");
+// UI/UX5 v2 — brand tokens + manifest colours are v2 #0b5f56/#fafaf8.
 check(
-  "4A manifest theme_color matches the site brand teal",
-  manifest.theme_color === "#09555E" && css.includes("--color-brand-teal: #09555e"),
+  "4A brand teal token + manifest theme_color are v2 #0B5F56",
+  manifest.theme_color === "#0B5F56" && css.includes("--color-brand-teal: #0b5f56"),
   manifest.theme_color,
 );
 check(
-  "4A manifest background_color matches the site paper",
-  manifest.background_color === "#FDFBF1" && css.includes("--color-brand-paper: #fdfbf1"),
+  "4A paper token + manifest background_color are v2 #FAFAF8",
+  manifest.background_color === "#FAFAF8" && css.includes("--color-brand-paper: #fafaf8"),
   manifest.background_color,
 );
 const icons = manifest.icons || [];
@@ -177,14 +178,18 @@ const layout = read("src/app/layout.tsx");
 check("4A layout links the manifest", layout.includes('manifest: "/manifest.webmanifest"'));
 check("4A layout sets iOS web-app metadata", layout.includes("appleWebApp") && layout.includes('title: "ETEA Prep"'));
 check("4A layout declares PNG + apple touch icons", layout.includes("/icons/icon-192.png") && layout.includes("/icons/icon-512.png"));
-check("4A layout viewport themeColor matches the manifest", layout.includes('themeColor: "#09555E"'));
+// UI/UX5 — DELIBERATE: viewport themeColor follows paper/charcoal
+// per colour scheme (light #FAFAF8, dark #0D100E).
+check("4A layout viewport themeColor is v2 paper/charcoal", layout.includes('color: "#FAFAF8"') && layout.includes('color: "#0D100E"') && layout.includes('media: "(prefers-color-scheme: light)"') && layout.includes('media: "(prefers-color-scheme: dark)"'));
 const shell = read("src/components/AppShell.tsx");
 check("4A AppShell wraps the shell in PwaProvider", shell.includes("<PwaProvider>") && shell.includes("</PwaProvider>"));
 check("4A AppShell renders the update banner", shell.includes("<PwaUpdateBanner />"));
 const topbar = read("src/components/ShellTopbar.tsx");
 check("4A topbar renders the offline badge", topbar.includes('t("pwaOfflineBadge")') && topbar.includes("WifiOff") && topbar.includes("mounted && !online"));
 const sidebar = read("src/components/Sidebar.tsx");
-check("4A sidebar renders the install section when expanded", sidebar.includes("{!collapsed && <PwaInstall />}"));
+// UI/UX5 — DELIBERATE: no collapse rail; install section renders
+// in the desktop sidebar footer AND the mobile More sheet.
+check("4A sidebar + More sheet render the install section", sidebar.includes("<PwaInstall />") && read("src/components/AskBar.tsx").includes("<PwaInstall />"));
 const tutor = read("src/app/tutor/page.tsx");
 check("4A tutor shows a needs-internet state when offline", tutor.includes('t("pwaOfflineTutor")') && tutor.includes("mounted && !online"));
 const provider = read("src/components/PwaProvider.tsx");

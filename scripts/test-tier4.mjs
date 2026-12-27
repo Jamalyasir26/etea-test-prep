@@ -39,8 +39,10 @@ const review = read("src/app/review/page.tsx");
 // (t("askLabel") / t("explainIdLabel")); the minWidth assertions below
 // anchor on the translated attribute instead of the old English
 // literals. Intent unchanged: the inputs must still shrink at 360px.
-check("B01: tutor ask-row input has minWidth 0", /aria-label=\{t\("askLabel"\)\}[\s\S]{0,500}minWidth: 0/.test(tutor));
-check("B01: tutor explain-row input has flex:1 + minWidth 0", /aria-label=\{t\("explainIdLabel"\)\}[\s\S]{0,500}flex: 1, minWidth: 0/.test(tutor));
+// UI/UX5 — DELIBERATE: inputs shrink via tw:min-w-0 tw:flex-1
+// (reserved composer + explain row), same B01 intent.
+check("B01: tutor ask-row input shrinks (tw:min-w-0 tw:flex-1)", /aria-label=\{t\("askLabel"\)\}[\s\S]{0,200}tw:min-w-0 tw:flex-1/.test(tutor) || /tw:min-w-0 tw:flex-1"[\s\S]{0,200}aria-label=\{t\("askLabel"\)\}/.test(tutor));
+check("B01: tutor explain-row input shrinks (tw:min-w-0 tw:flex-1)", tutor.includes('className="tw:min-h-11 tw:min-w-0 tw:flex-1 tw:rounded-[12px]"'));
 check("B01: .msg wraps long URLs", /\.msg \{[\s\S]*?overflow-wrap: break-word/.test(css));
 check("B01: .card wraps long unbroken strings", /\.card \{[\s\S]*?overflow-wrap: break-word/.test(css));
 check("B01: .table-scroll is a horizontal-scroll region", /\.table-scroll \{[^}]*overflow-x: auto/.test(css));
@@ -55,11 +57,14 @@ check(
 );
 // UI/UX4 §3.5 — DELIBERATE: mode row is a segmented chip group
 // (tw:flex tw:flex-wrap), buttons aria-pressed.
-check("B01: mock mode buttons row wraps (segmented chips)",
+// UI/UX5 — DELIBERATE: mode chips are .arch-chip (44px as buttons
+// in globals.css) in a wrapping group.
+check("B01: mock mode buttons row wraps (arch chips)",
   /role="group"\s+aria-label=\{t\("mockModeGroup"\)\}/.test(mockList) &&
-  mockList.includes("tw:mb-4 tw:flex tw:flex-wrap") &&
+  mockList.includes("tw:mt-4 tw:flex tw:flex-wrap tw:gap-2") &&
   mockList.includes('aria-pressed={mode === "provisional"}') &&
-  mockList.includes('aria-pressed={mode === "trusted"}'));
+  mockList.includes('aria-pressed={mode === "trusted"}') &&
+  mockList.includes('selected ? "arch-chip arch-chip-selected" : "arch-chip"'));
 
 // No fixed width above 360px anywhere (widths that would force
 // horizontal overflow on a 360px phone). max-width is exempt: it only
@@ -100,18 +105,21 @@ check(
     (nav.match(/<Link /g) ?? []).length === 4, // brand + map + issues + review
 );
 check("B02: language selector + theme toggle untouched", nav.includes('aria-label={t("languageLabel")}') && nav.includes('aria-label={t("toggleDarkLabel")}'));
-check("B02: focus-visible style exists (keyboard focus visible)", /:focus-visible \{ outline: 2px solid var\(--focus-ring\)/.test(css) && /\.topbar :focus-visible \{ outline-color: #fff; \}/.test(css));
+// UI/UX5 — DELIBERATE: one focus ring (2px teal token, offset 2px)
+// everywhere; the legacy dark-topbar white override is gone with
+// the opaque v2 chrome.
+check("B02: focus-visible style exists (keyboard focus visible)", /:focus-visible \{ outline: 2px solid var\(--focus-ring\); outline-offset: 2px; \}/.test(css));
 
 // ---------------------------------------------------------------- B03
 function countDirLtr(src) {
   return (src.match(/dir="ltr"/g) ?? []).length;
 }
-// UI/UX4 — DELIBERATE: numerator is Counter in dir=ltr p4-num span.
+// UI/UX5 — DELIBERATE: numerator is Counter in dir=ltr arch-num span.
 check("B03: plan progress fraction isolated (Counter numerator)",
-  plan.includes('<span dir="ltr" className="p4-num">') &&
+  plan.includes('<span dir="ltr" className="arch-num">') &&
   plan.includes("<Counter value={doneCount} />/{totalTasks}"));
 check("B03: quiz score + raw accuracy + exam score isolated", countDirLtr(quizRunner) >= 4);
-check("B03: quiz question counter + timer isolated", quizRunner.includes('tf("ofCount", { a: lri(String(idx + 1)), b: lri(String(total)) })') && quizRunner.includes('<span dir="ltr">{mm}:{ss}</span>'));
+check("B03: quiz question counter + timer isolated", quizRunner.includes('tf("ofCount", { a: lri(String(idx + 1)), b: lri(String(total)) })') && /<span dir="ltr">\s*\{mm\}:\{ss\}/.test(quizRunner));
 check("B03: mock list trusted count isolated", mockList.includes('<span dir="ltr">') && mockList.includes('tf("ofCount", { a: lri(String(trusted)), b: lri(String(m.total)) })'));
 check("B03: mock runner note counts isolated", countDirLtr(mockRun) >= 2 && quizRunner.includes("note?: ReactNode"));
 check("B03: review progress + showing + show-more isolated", countDirLtr(review) >= 3);
@@ -154,17 +162,20 @@ function contrast(a, b) {
   return (hi + 0.05) / (lo + 0.05);
 }
 // Pairs mirror globals.css exactly (badge backgrounds + text colours).
+// UI/UX5 v2 badge pairs (globals.css .badge*): default = amber-tint
+// bg + amber-text (dark tint composited over card #151916 =
+// #342e1d); teal = --teal + --on-teal; grey = surface2 + muted.
 const badgePairs = [
-  ["light", "default (amber)", "#F5A10B", "#1B272B"],
-  ["light", "teal", "#09555E", "#FFFFFF"],
+  ["light", "default (amber tint)", "#FBF3E2", "#9A6206"],
+  ["light", "teal", "#0B5F56", "#FFFFFF"],
   ["light", "red", "#B3261E", "#FFFFFF"],
   ["light", "green", "#1E7D46", "#FFFFFF"],
-  ["light", "grey", "#E3E8E7", "#333344"],
-  ["dark", "default (amber)", "#F5A10B", "#1B272B"],
-  ["dark", "teal", "#09555E", "#FFFFFF"],
+  ["light", "grey", "#F4F4F0", "#565E68"],
+  ["dark", "default (amber tint)", "#342E1D", "#F0B24A"],
+  ["dark", "teal", "#4FB3A9", "#06231F"],
   ["dark", "red", "#FF8A80", "#3D0A06"],
   ["dark", "green", "#4CC38A", "#06231A"],
-  ["dark", "grey", "#2C3F42", "#CFE0E0"],
+  ["dark", "grey", "#1C211D", "#9BA39C"],
 ];
 for (const [theme, name, bg, fg] of badgePairs) {
   const r = contrast(bg, fg);
@@ -175,10 +186,13 @@ check(
   Math.abs(contrast("#4CC38A", "#FFFFFF") - 2.22) < 0.02,
   contrast("#4CC38A", "#FFFFFF").toFixed(2),
 );
+// UI/UX5: dark badge text overrides remain (bg from --green/--red).
 check(
   "B04: dark-mode overrides exist in globals.css with the fixed colours",
-  css.includes('[data-theme="dark"] .badge.green { background: var(--green); color: #06231a; }') &&
-    css.includes('[data-theme="dark"] .badge.red { background: var(--red); color: #3d0a06; }'),
+  css.includes('[data-theme="dark"] .badge.green { color: #06231a; }') &&
+    css.includes('[data-theme="dark"] .badge.red { color: #3d0a06; }') &&
+    css.includes(".badge.green { background: var(--green); color: #ffffff; }") &&
+    css.includes(".badge.red { background: var(--red); color: #ffffff; }"),
 );
 
 // ---------------------------------------------------------------- B05
@@ -194,19 +208,20 @@ check(
   // button + type + flip handler + aria-pressed are all still present.
   // UI/UX4 — class gained p4-card-static, style is shared cardStyle
   // (textAlign start preserved, pinned in test-uiux2 M33).
-  /<button type="button" className="card flashcard p4-card-static" style=\{cardStyle\} onClick=\{\(\) => setFlipped\(!flipped\)\} aria-pressed=\{flipped\}>/.test(flashcards),
+  /<button type="button" className="card flashcard arch-card-static tw:m-0" style=\{cardStyle\} onClick=\{\(\) => setFlipped\(!flipped\)\} aria-pressed=\{flipped\}>/.test(flashcards),
 );
 check(
   "B05: 3D flip surface is a native motion.button with type=button + flip handler",
-  /<motion\.button\n?\s*type="button"\n?\s*className="card flashcard flip-inner p4-card-static"\n?\s*style=\{cardStyle\}\n?\s*onClick=\{\(\) => setFlipped\(!flipped\)\}\n?\s*aria-pressed=\{flipped\}/.test(flashcards),
+  /<motion\.button\n?\s*type="button"\n?\s*className="card flashcard flip-inner arch-card-static tw:m-0"\n?\s*style=\{cardStyle\}\n?\s*onClick=\{\(\) => setFlipped\(!flipped\)\}\n?\s*aria-pressed=\{flipped\}/.test(flashcards),
 );
 check("B05: no role=button/tabIndex hack left on the card", !flashcards.includes('role="button"') && !flashcards.includes("tabIndex={0}"));
-// UI/UX4 — Flip button gained press-feedback classes.
+// UI/UX5 — Flip is the reserved grade-bar primary button.
 check("B05: native Flip card button preserved",
-  /<button className="tw:transition-transform[^"]*" onClick=\{\(\) => setFlipped\(true\)\}>\s*\{t\("flipCard"\)\}\s*<\/button>/.test(flashcards));
+  /<button type="button" className="arch-btn-primary tw:mb-2 tw:w-full" onClick=\{\(\) => setFlipped\(true\)\}>\s*\{t\("flipCard"\)\}\s*<\/button>/.test(flashcards));
 check("B05: no aria-label hiding the card text (content is the name)", !/className="card flashcard[^"]*"[\s\S]{0,120}aria-label/.test(flashcards));
 check("B05: .flashcard sets ink text colour (button rule sets white)", /\.flashcard \{[\s\S]*?color: var\(--ink\)/.test(css));
-check("B05: grade buttons untouched", flashcards.includes('grade("again")') && flashcards.includes('grade("easy")'));
+// UI/UX5 — grade bar maps the four grades through gradeWithWash.
+check("B05: grade buttons untouched", flashcards.includes('(["again", "hard", "good", "easy"] as FlashGrade[]).map((g)') && flashcards.includes("onClick={() => gradeWithWash(g)}"));
 
 console.log(failures === 0 ? "\nAll Tier 4 tests passed." : `\n${failures} Tier 4 test(s) failed.`);
 process.exit(failures === 0 ? 0 : 1);

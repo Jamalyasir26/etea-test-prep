@@ -9,10 +9,13 @@
 // label where no translation exists; related MCQ / flashcard / plan
 // deep links on every note.
 //
-// UI/UX4 §7 — note bodies load lazily (loadNotes chunk) with a
-// skeleton/status state and a failure/retry state; subjects and counts
-// come from the generated meta in the shell bundle. Rendering after
-// load is identical to the old synchronous NOTES page.
+// Note bodies load lazily (loadNotes chunk) with a skeleton/status
+// state and a failure/retry state; subjects and counts come from the
+// generated meta in the shell bundle.
+//
+// UI/UX5 v2 — chip subject selector, note list rows, and a 680px
+// reading panel per expanded note (annotation field lives in the
+// reading panel only; audio examples stay visible on the row).
 "use client";
 
 import { Suspense, useEffect, useMemo, useState } from "react";
@@ -31,7 +34,8 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { planDayForSubject } from "@/lib/plan";
 import { lri, useLang } from "@/lib/i18n";
-import { ChevronDown } from "lucide-react";
+import { ChevronDown, Search } from "lucide-react";
+import { Eyebrow } from "@/components/Arch";
 import { toast } from "@/components/Toast";
 import NoteAudioExamples from "@/components/NoteAudioExamples";
 import ProvenanceBadge from "@/components/ProvenanceBadge";
@@ -49,7 +53,7 @@ const ALL_SUBJECTS = "all";
 function LibraryInner() {
   const { lang, t, tf } = useLang();
   const params = useSearchParams();
-  // UI/UX4 §7 — subjects/counts come from the generated meta in the
+  // Subjects/counts come from the generated meta in the
   // shell bundle; the note bodies are a lazy chunk (loadNotes below),
   // so the deep-link scope validates synchronously exactly as before.
   const subjects = useMemo(() => [...NOTE_SUBJECTS].sort(), []);
@@ -77,7 +81,7 @@ function LibraryInner() {
   }, []);
   const [drafts, setDrafts] = useState<Record<string, string>>({});
 
-  // UI/UX4 §7 — lazy notes chunk (banks.ts pattern): skeleton +
+  // Lazy notes chunk (banks.ts pattern): skeleton +
   // role=status while loading, failure/retry state if the chunk cannot
   // load (e.g. offline before the first online library visit — the
   // chunk is service-worker cached after that first fetch). Subject
@@ -139,61 +143,83 @@ function LibraryInner() {
     const text = drafts[key] ?? annotations[key] ?? "";
     saveAnnotation(key, text);
     setAnnotations(loadAnnotations());
-    // UI/UX4 3.7/6.2 — save feedback is the toast ONLY (the old inline
-    // "saved" span is removed; feedback must not appear twice).
+    // Save feedback is the toast ONLY (no inline "saved" span;
+    // feedback must not appear twice).
     toast(t("annotationSaved"));
   }
 
   return (
     <div>
-      <h1>{t("libraryTitle")}</h1>
-      <p className="muted">
+      <Eyebrow>{t("library")}</Eyebrow>
+      <h1 className="arch-display tw:mt-1">{t("libraryTitle")}</h1>
+      <p className="muted tw:mt-2">
         {t("libraryIntro1")} <b>{t("recallFirst")}</b> {t("libraryIntro2")}
       </p>
-      <div className="card p4-card-static">
-        <label style={{ display: "block" }}>
+      {/* Annotation opt-in: a quiet note, not a card. The checkbox row
+          is a 44px target; wording verbatim. */}
+      <div className="arch-note">
+        <label className="tw:flex tw:min-h-11 tw:items-center tw:gap-2">
           <input
             type="checkbox"
+            className="tw:size-5 tw:shrink-0"
             checked={optIn}
             onChange={(e) => toggleOptIn(e.target.checked)}
-          />{" "}
+          />
           <b>{t("optInLabel")}</b>
         </label>
-        <p className="muted">{t("optInDesc")}</p>
+        <p className="muted tw:mb-0">{t("optInDesc")}</p>
       </div>
-      {/* Step 2a (P1.1) — the search input shrinks inside the viewport
-          (flex:1 + min-width:0); the select is capped by the global
-          `select { max-width: 100% }` rule. */}
-      {/* UI/UX4 3.7 — opaque .p4-card filter bar (no backdrop blur:
-          the topbar already spends the blur budget on this route). */}
-      <div className="card p4-card-static" style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <select className="tw:min-h-11 tw:rounded-[14px]" aria-label={t("subjectWord")} value={subject} onChange={(e) => setSubject(e.target.value)}>
-          <option value={ALL_SUBJECTS}>{t("searchAllSubjects")}</option>
-          {subjects.map((s) => (
-            <option key={s} value={s}>
-              {s} ({NOTE_COUNTS[s]})
-            </option>
-          ))}
-        </select>
+      {/* UI/UX5 v2 — chip subject selector (same setSubject state and
+          ?subject= URL sync as the old select; counts tabular) plus a
+          full-width search field. Chips wrap, so nothing is hidden
+          off-screen at 360px. */}
+      <div role="group" aria-label={t("subjectWord")} className="tw:mt-5 tw:flex tw:flex-wrap tw:gap-2">
+        <button
+          type="button"
+          aria-pressed={subject === ALL_SUBJECTS}
+          className={`arch-chip${subject === ALL_SUBJECTS ? " arch-chip-selected" : ""}`}
+          onClick={() => setSubject(ALL_SUBJECTS)}
+        >
+          {t("searchAllSubjects")}
+        </button>
+        {subjects.map((s) => (
+          <button
+            key={s}
+            type="button"
+            aria-pressed={subject === s}
+            className={`arch-chip${subject === s ? " arch-chip-selected" : ""}`}
+            onClick={() => setSubject(s)}
+          >
+            <span dir="ltr">
+              {s} · <span className="arch-num">{NOTE_COUNTS[s]}</span>
+            </span>
+          </button>
+        ))}
+      </div>
+      <div className="tw:relative tw:mt-3">
+        <Search
+          size={18}
+          aria-hidden="true"
+          className="tw:pointer-events-none tw:absolute tw:start-3 tw:top-1/2 tw:-translate-y-1/2 tw:text-[var(--muted)]"
+        />
         <input
           type="text"
           placeholder={t("searchNotesPlaceholder")}
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           aria-label={t("searchNotesLabel")}
-          className="tw:min-h-11 tw:rounded-[14px]"
-          style={{ flex: 1, minWidth: 0 }}
+          className="tw:min-h-11 tw:w-full tw:rounded-xl tw:ps-10"
         />
       </div>
-      {/* UI/UX4 §7 — notes chunk states. Loading: status text +
-          skeleton cards (aria-hidden; the status line announces).
-          Failure: alert + retry (loadNotes evicts its failed promise,
-          so retry really re-fetches), with the dedicated
+      {/* Notes chunk states. Loading: status text + skeleton cards
+          (aria-hidden; the status line announces). Failure: quiet
+          error note + retry (loadNotes evicts its failed promise, so
+          retry really re-fetches), with the dedicated
           notesLoadFailed / notesLoadFailedOffline strings. */}
       {loadError !== null ? (
-        <div className="alert" role="alert">
+        <div className="arch-note arch-note-error" role="alert">
           <p>{t(loadError === "offline" ? "notesLoadFailedOffline" : "notesLoadFailed")}</p>
-          <button className="secondary" onClick={() => setRetryNonce((n) => n + 1)}>
+          <button className="arch-btn-quiet" onClick={() => setRetryNonce((n) => n + 1)}>
             {t("retryButton")}
           </button>
         </div>
@@ -201,7 +227,7 @@ function LibraryInner() {
         <div role="status">
           <p className="muted">{t("loadingNotes")}</p>
           {[0, 1, 2].map((i) => (
-            <div className="card p4-card-static" key={i} aria-hidden="true">
+            <div className="arch-card-static tw:my-3" key={i} aria-hidden="true">
               <Skeleton className="tw:h-6 tw:w-2/3" />
               <Skeleton className="tw:mt-3 tw:h-4 tw:w-full" />
               <Skeleton className="tw:mt-2 tw:h-4 tw:w-1/2" />
@@ -212,7 +238,7 @@ function LibraryInner() {
         <>
       {/* Step 2b — matching count, always shown: the scoped total when
           no query is typed, the match count + query when searching. */}
-      <p className="muted p4-num">
+      <p className="muted arch-num tw:mt-4">
         {query.trim() ? (
           <span dir="auto">{tf("libraryMatchCountQuery", { n: notes.length, q: lri(query.trim()) })}</span>
         ) : (
@@ -223,10 +249,10 @@ function LibraryInner() {
           query and broaden to all subjects (the existing
           searchAllSubjects string — no new wording). */}
       {notes.length === 0 && (
-        <div className="p4-empty">
+        <div className="arch-empty tw:my-3">
           <p>{t("noNotesMatch")}</p>
           <button
-            className="secondary"
+            className="arch-btn-quiet"
             onClick={() => {
               setQuery("");
               setSubject(ALL_SUBJECTS);
@@ -236,6 +262,7 @@ function LibraryInner() {
           </button>
         </div>
       )}
+      <ul className="arch-list">
       {notes.map((e, noteIndex) => {
         const n = e.note;
         const isHidden = hidden[e.key] ?? true;
@@ -260,115 +287,129 @@ function LibraryInner() {
         const flashCategory = flashcardCategoryForNote(e.subject);
         const planDay = planDayForSubject(e.subject);
         return (
-          <div className="card p4-card-static" key={e.key}>
-            {/* UI/UX4 3.7/8 — note titles are h2 (was h1->h3 skip). */}
-            <h2 dir="auto" className="p4-h2">{shown.title}</h2>
-            {/* Stage 1 P2 — provenance badge (renders only when the note
-                carries a sourceKind, e.g. the 15 concept-extracted notes). */}
-            <ProvenanceBadge source={n.source} sourceKind={n.sourceKind} syllabusClause={n.syllabusClause} />
-            {/* Step 2b — translation status: in Urdu/Roman mode, notes
-                without a translation for that language are labelled as
-                English source text, so the English is never mistaken
-                for a missing translation. Stage 5 — translated notes
-                carry the literal "[Auto-Translated]" badge instead
-                (same literal in all languages; accessible label via
-                i18n; Latin literal isolated LTR for RTL mode). */}
-            {lang !== "en" && !shown.translated && (
-              <p>
-                <span className="badge grey">{t("englishSourceText")}</span>
-              </p>
-            )}
-            {shown.translated && (
-              <p>
-                <span
-                  dir="ltr"
-                  className="badge grey"
-                  title={t("autoTranslatedBadgeAria")}
-                  aria-label={t("autoTranslatedBadgeAria")}
-                >
-                  [Auto-Translated]
-                </span>
-              </p>
-            )}
-            {n.source && (
-              <p className="muted">
-                <span dir="auto">{n.source}</span>
-              </p>
-            )}
-            {/* Step 2a — ONE reveal control with aria-expanded +
-                aria-controls; the body is always rendered and hidden
-                with the `hidden` attribute (was a conditional render
-                with two different buttons, invisible to assistive
-                tech). Layout is unchanged: a hidden <p> takes no space. */}
-            <p dir="auto" id={bodyId} hidden={isHidden}>
-              {shown.body}
-            </p>
-            <button
-              className="secondary tw:inline-flex tw:items-center tw:gap-1.5"
-              aria-expanded={!isHidden}
-              aria-controls={bodyId}
-              onClick={() => setHidden((h) => ({ ...h, [e.key]: !isHidden }))}
-            >
-              {isHidden ? t("recallReveal") : t("hideAgain")}
-              <ChevronDown
-                size={16}
-                aria-hidden="true"
-                className="tw:transition-transform tw:duration-200 tw:motion-reduce:transition-none"
-                style={{ transform: isHidden ? undefined : "rotate(180deg)" }}
-              />
-            </button>
-            {/* Stage 4B (Quran audio) — approved example ayahs with
-                Play buttons, on Tajweed notes only (keyed by the
-                ORIGINAL English title; renders nothing elsewhere).
-                Always visible, below the recall-gated body, so the
-                audio is reachable without revealing the note text. */}
-            <NoteAudioExamples title={n.title} />
-            <p className="muted">
-              {t("relatedLabel")}{" "}
-              {bankKey && (
-                <>
-                  <Link href={`/practice?subject=${encodeURIComponent(bankKey)}`}>{t("relatedPractice")}</Link>
-                  {" · "}
-                </>
-              )}
-              <Link
-                href={
-                  flashCategory
-                    ? `/flashcards?category=${encodeURIComponent(flashCategory)}`
-                    : "/flashcards"
-                }
-              >
-                {t("relatedFlashcards")}
-              </Link>
-              {planDay !== null && (
-                <>
-                  {" · "}
-                  <Link href={`/plan#plan-day-${planDay}`}>{t("relatedPlan")}</Link>
-                </>
-              )}
-            </p>
-            <div style={{ marginTop: 12 }}>
-              <label>
-                <span className="muted">{t("annotationLabel")}</span>
-                <textarea
-                  aria-label={tf("annotationAria", { title: lri(n.title) })}
-                  value={draft}
-                  onChange={(e2) => setDrafts((d) => ({ ...d, [e.key]: e2.target.value }))}
-                  rows={2}
-                  style={{ display: "block", width: "100%", marginTop: 4, borderRadius: 14, boxSizing: "border-box" }}
-                  placeholder={t("annotationPlaceholder")}
-                />
-              </label>
-              {/* Step 2a (P1.1) — the save row wraps at 360px. */}
-              <div style={{ display: "flex", gap: 8, marginTop: 6, alignItems: "center", flexWrap: "wrap" }}>
-                <button className="secondary" onClick={() => saveNoteAnnotation(e.key)}>
-                  {t("saveAnnotation")}
-                </button>
+          <li key={e.key} className="tw:border-b tw:border-[var(--line2)] tw:py-4">
+            <div className="tw:flex tw:items-start tw:justify-between tw:gap-3">
+              <div className="tw:min-w-0 tw:flex-1">
+                {/* Note titles are h2 (page h1 -> note h2). */}
+                <h2 dir="auto" className="arch-heading">{shown.title}</h2>
+                {/* Meta row: subject (all-subjects scope only), source
+                    as a quiet line, and at most two quiet badges —
+                    provenance + translation status. */}
+                <p className="muted tw:mt-1 tw:flex tw:flex-wrap tw:items-center tw:gap-x-2 tw:gap-y-1">
+                  {subject === ALL_SUBJECTS && <span dir="ltr">{e.subject}</span>}
+                  {n.source && <span dir="auto">{n.source}</span>}
+                  {/* Provenance badge (renders only when the note
+                      carries a sourceKind, e.g. the 15
+                      concept-extracted notes). */}
+                  <ProvenanceBadge source={n.source} sourceKind={n.sourceKind} syllabusClause={n.syllabusClause} />
+                  {/* Translation status: in Urdu/Roman mode, notes
+                      without a translation for that language are
+                      labelled as English source text, so the English
+                      is never mistaken for a missing translation.
+                      Translated notes carry the literal
+                      "[Auto-Translated]" badge instead (same literal
+                      in all languages; accessible label via i18n;
+                      Latin literal isolated LTR for RTL mode). */}
+                  {lang !== "en" && !shown.translated && (
+                    <span className="badge grey">{t("englishSourceText")}</span>
+                  )}
+                  {shown.translated && (
+                    <span
+                      dir="ltr"
+                      className="badge grey"
+                      title={t("autoTranslatedBadgeAria")}
+                      aria-label={t("autoTranslatedBadgeAria")}
+                    >
+                      [Auto-Translated]
+                    </span>
+                  )}
+                </p>
               </div>
+              {/* ONE reveal control with aria-expanded + aria-controls;
+                  the body is always rendered and hidden with the
+                  `hidden` attribute. */}
+              <button
+                className="arch-btn-quiet tw:shrink-0"
+                aria-expanded={!isHidden}
+                aria-controls={bodyId}
+                onClick={() => setHidden((h) => ({ ...h, [e.key]: !isHidden }))}
+              >
+                {isHidden ? t("recallReveal") : t("hideAgain")}
+                <ChevronDown
+                  size={16}
+                  aria-hidden="true"
+                  className="tw:transition-transform tw:duration-200 tw:motion-reduce:transition-none"
+                  style={{ transform: isHidden ? undefined : "rotate(180deg)" }}
+                />
+              </button>
             </div>
-          </div>
+            {/* Reading panel (680px measure): body, related links and
+                the annotation field live here, shown only when the
+                note is expanded. Drafts stay in parent state, so
+                hiding a note never loses typed text. */}
+            <div className="tw:max-w-[680px]">
+              <p dir="auto" id={bodyId} hidden={isHidden} className="arch-body tw:mt-3">
+                {shown.body}
+              </p>
+              {/* Quran audio — approved example ayahs with Play
+                  buttons, on Tajweed notes only (keyed by the
+                  ORIGINAL English title; renders nothing elsewhere).
+                  Always visible on the row, below the recall-gated
+                  body, so the audio is reachable without revealing
+                  the note text. */}
+              <NoteAudioExamples title={n.title} />
+              {!isHidden && (
+                <>
+                  <p className="muted tw:mt-3 tw:flex tw:flex-wrap tw:items-center tw:gap-x-2">
+                    {t("relatedLabel")}{" "}
+                    {bankKey && (
+                      <>
+                        <Link className="tw:inline-flex tw:min-h-11 tw:items-center" href={`/practice?subject=${encodeURIComponent(bankKey)}`}>{t("relatedPractice")}</Link>
+                        {" · "}
+                      </>
+                    )}
+                    <Link
+                      className="tw:inline-flex tw:min-h-11 tw:items-center"
+                      href={
+                        flashCategory
+                          ? `/flashcards?category=${encodeURIComponent(flashCategory)}`
+                          : "/flashcards"
+                      }
+                    >
+                      {t("relatedFlashcards")}
+                    </Link>
+                    {planDay !== null && (
+                      <>
+                        {" · "}
+                        <Link className="tw:inline-flex tw:min-h-11 tw:items-center" href={`/plan#plan-day-${planDay}`}>{t("relatedPlan")}</Link>
+                      </>
+                    )}
+                  </p>
+                  <div className="tw:mt-2">
+                    <label>
+                      <span className="muted">{t("annotationLabel")}</span>
+                      <textarea
+                        aria-label={tf("annotationAria", { title: lri(n.title) })}
+                        value={draft}
+                        onChange={(e2) => setDrafts((d) => ({ ...d, [e.key]: e2.target.value }))}
+                        rows={2}
+                        className="tw:mt-1 tw:block tw:w-full tw:rounded-xl"
+                        placeholder={t("annotationPlaceholder")}
+                      />
+                    </label>
+                    <div className="tw:mt-2 tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+                      <button className="arch-btn-quiet" onClick={() => saveNoteAnnotation(e.key)}>
+                        {t("saveAnnotation")}
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          </li>
         );
       })}
+      </ul>
         </>
       )}
     </div>

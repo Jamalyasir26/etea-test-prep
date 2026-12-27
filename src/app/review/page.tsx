@@ -36,6 +36,7 @@ import {
 } from "@/lib/tracking";
 import ProvenanceBadge from "@/components/ProvenanceBadge";
 import { Skeleton } from "@/components/ui/skeleton";
+import { ArchGauge, Eyebrow } from "@/components/Arch";
 
 type StructuralStatus = "pass" | "needs-review" | "problem";
 const STRUCTURAL: Record<string, { status: StructuralStatus; issues: string[] }> =
@@ -248,10 +249,11 @@ export default function ReviewDashboard() {
   if (bankError !== null) {
     return (
       <div>
-        <h1>{t("reviewTitle")}</h1>
-        <div className="alert">
+        <Eyebrow>{t("review")}</Eyebrow>
+        <h1 className="arch-display tw:mt-1">{t("reviewTitle")}</h1>
+        <div className="arch-note arch-note-error" role="alert">
           <p>{t(bankError === "offline" ? "bankLoadFailedOffline" : "bankLoadFailed")}</p>
-          <button className="secondary" onClick={() => setRetryNonce((n) => n + 1)}>
+          <button className="arch-btn-quiet" onClick={() => setRetryNonce((n) => n + 1)}>
             {t("retryButton")}
           </button>
         </div>
@@ -261,12 +263,13 @@ export default function ReviewDashboard() {
   if (allQuestions === null) {
     return (
       <div>
-        <h1>{t("reviewTitle")}</h1>
-        {/* UI/UX4 3.9 — skeleton loading, status text retained. */}
+        <Eyebrow>{t("review")}</Eyebrow>
+        <h1 className="arch-display tw:mt-1">{t("reviewTitle")}</h1>
+        {/* Skeleton loading, status text retained. */}
         <div role="status">
           <p className="muted">{t("loading")}</p>
           {[0, 1, 2].map((i) => (
-            <div className="card p4-card-static" key={i} aria-hidden="true">
+            <div className="arch-card-static tw:my-3" key={i} aria-hidden="true">
               <Skeleton className="tw:h-6 tw:w-2/3" />
               <Skeleton className="tw:mt-3 tw:h-4 tw:w-full" />
               <Skeleton className="tw:mt-2 tw:h-4 tw:w-1/2" />
@@ -279,100 +282,109 @@ export default function ReviewDashboard() {
 
   return (
     <div>
-      <h1>{t("reviewTitle")}</h1>
-      <div className="alert">
+      <Eyebrow>{t("review")}</Eyebrow>
+      <h1 className="arch-display tw:mt-1">{t("reviewTitle")}</h1>
+      {/* Owner-verification instruction: quiet note, wording verbatim.
+          Nothing here marks anything verified — only the owner's own
+          actions below do. */}
+      <div className="arch-note">
         <b>{t("reviewAlertTitle")}</b> {t("reviewAlertBody1")} <b>{t("draftWord")}</b>{" "}
         {t("reviewAlertBody2")}
       </div>
-      <div className="card p4-card-static">
-        <p>
-          <b>
+      {/* Calm work-queue progress: arch-mini gauge + the exact
+          "verified / total" caption and counts line, verbatim. */}
+      <div className="arch-card-static tw:my-3 tw:flex tw:flex-wrap tw:items-center tw:gap-6">
+        <ArchGauge
+          size={132}
+          value={zamProgress.total > 0 ? zamProgress.verified / zamProgress.total : 0}
+          label={t("zamProgressLabel")}
+          caption={t("verifiedWord")}
+        />
+        <div className="tw:min-w-[220px] tw:flex-1">
+          <p className="arch-heading">
             {t("zamProgressLabel")}{" "}
-            {/* Stage 1 P1 Tier 4 (B03) — progress fraction isolated LTR. */}
-            <span dir="ltr" className="p4-num">
+            {/* Progress fraction isolated LTR. */}
+            <span dir="ltr" className="arch-num">
               {zamProgress.verified} / {zamProgress.total}
             </span>{" "}
             {t("verifiedWord")}
-          </b>
-          {zamProgress.verified === 0 ? ` — ${t("zamProgressNone")}` : ` — ${t("zamProgressSome")}`}
-        </p>
-        <p className="muted p4-num">
-          {/* Stage 3 part 2 — LIVE DEFECT (b) ROOT CAUSE: the template
-              uses {sneeds} (lowercase) but the call used to pass
-              `sNeeds` (camelCase). replaceVars() is case-sensitive, so
-              vars["sneeds"] was undefined and rendered as "" — the
-              middle count showed blank ("186 pass · needs review ·
-              0 problem."). Fixed by matching the template name exactly
-              below. */}
-          {tf("countsLine", {
-            total: counts.total,
-            draft: counts.draft,
-            needs: counts.needsReview,
-            disputed: counts.disputed,
-            verified: counts.verified,
-            pass: counts.structuralPass,
-            sneeds: counts.structuralNeeds,
-            prob: counts.structuralProblem,
-          })}
-        </p>
+            {zamProgress.verified === 0 ? ` — ${t("zamProgressNone")}` : ` — ${t("zamProgressSome")}`}
+          </p>
+          <p className="muted arch-num tw:mt-2">
+            {/* LIVE DEFECT (b) ROOT CAUSE (fixed earlier): the template
+                uses {sneeds} (lowercase); replaceVars() is
+                case-sensitive, so the call must match exactly. */}
+            {tf("countsLine", {
+              total: counts.total,
+              draft: counts.draft,
+              needs: counts.needsReview,
+              disputed: counts.disputed,
+              verified: counts.verified,
+              pass: counts.structuralPass,
+              sneeds: counts.structuralNeeds,
+              prob: counts.structuralProblem,
+            })}
+          </p>
+        </div>
       </div>
       {/* Step 3b-audit2 (F12) — durable flags. Mount-gated: the list
           comes from localStorage, so it renders only after mount to
           keep the first render identical to the server HTML. */}
       {mounted && (
-        <div className="card p4-card-static">
-          <h2 className="p4-h2">{t("flagsHeading")}</h2>
+        <div className="arch-card-static tw:my-3">
+          <h2 className="arch-heading">{t("flagsHeading")}</h2>
           <p className="muted">{t("flagsIntro")}</p>
           {flags.length === 0 ? (
-            <div className="p4-empty">
+            <div className="arch-empty tw:my-3">
               <p>{t("flagsEmpty")}</p>
             </div>
           ) : (
             <>
-              {flags.map((f) => {
-                const q = byId.get(f.qid);
-                return (
-                  <p key={f.qid} style={{ margin: "8px 0" }}>
-                    <b>
-                      <span dir="ltr">{f.qid}</span>
-                    </b>{" "}
-                    {q && (
-                      <>
-                        <span dir="ltr" className="badge grey">
-                          {q.subject}
-                        </span>{" "}
-                        <span dir="ltr" className="badge grey">
-                          {q.topic}
-                        </span>{" "}
-                        <span dir="auto">{q.question}</span>{" "}
-                      </>
-                    )}
-                    <span className="muted">
-                      · {f.source === "mock" ? t("flagsFromMock") : t("flagsFromPractice")} ·{" "}
-                      <span dir="auto">{f.title}</span> ·{" "}
-                      {tf("flagsFlaggedOn", { date: formatAppDateTime(new Date(f.flaggedAt), lang) })}
-                    </span>{" "}
-                    <button className="secondary" onClick={() => unflag(f.qid)}>
-                      {t("flagsRemove")}
-                    </button>
-                  </p>
-                );
-              })}
-              <button className="secondary" onClick={unflagAll}>
+              <ul className="arch-list">
+                {flags.map((f) => {
+                  const q = byId.get(f.qid);
+                  return (
+                    <li key={f.qid} className="tw:border-b tw:border-[var(--line2)] tw:py-3">
+                      <div className="tw:flex tw:flex-wrap tw:items-center tw:justify-between tw:gap-3">
+                        <div className="tw:min-w-[220px] tw:flex-1">
+                          <p>
+                            <b>
+                              <span dir="ltr">{f.qid}</span>
+                            </b>{" "}
+                            {q && <span dir="auto">{q.question}</span>}
+                          </p>
+                          {/* Subject/topic as quiet meta text, not badges. */}
+                          <p className="muted tw:mt-1">
+                            {q && (
+                              <>
+                                <span dir="ltr">{q.subject}</span> · <span dir="ltr">{q.topic}</span> ·{" "}
+                              </>
+                            )}
+                            {f.source === "mock" ? t("flagsFromMock") : t("flagsFromPractice")} ·{" "}
+                            <span dir="auto">{f.title}</span> ·{" "}
+                            {tf("flagsFlaggedOn", { date: formatAppDateTime(new Date(f.flaggedAt), lang) })}
+                          </p>
+                        </div>
+                        <button className="arch-btn-quiet" onClick={() => unflag(f.qid)}>
+                          {t("flagsRemove")}
+                        </button>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ul>
+              <button className="arch-btn-quiet tw:mt-3" onClick={unflagAll}>
                 {t("flagsClearAll")}
               </button>
             </>
           )}
         </div>
       )}
-      {/* UI/UX4 3.9 — filter bar card (opaque, no blur). */}
-      <div
-        className="card p4-card-static"
-        style={{ display: "flex", gap: 8, flexWrap: "wrap", marginBottom: 16 }}
-      >
+      {/* Filter bar: quiet arch card. */}
+      <div className="arch-card-static tw:my-3 tw:flex tw:flex-wrap tw:gap-3">
         <label>
           {t("mockFilterLabel")}{" "}
-          <select className="tw:min-h-11 tw:rounded-[14px]" aria-label={t("mockFilterLabel")} value={mockFilter} onChange={(e) => { setMockFilter(e.target.value); setVisible(25); }}>
+          <select className="tw:min-h-11 tw:rounded-xl" aria-label={t("mockFilterLabel")} value={mockFilter} onChange={(e) => { setMockFilter(e.target.value); setVisible(25); }}>
             {mockFilters.map((f) => (
               <option key={f.value} value={f.value}>{f.label}</option>
             ))}
@@ -380,7 +392,7 @@ export default function ReviewDashboard() {
         </label>
         <label>
           {t("postFilterLabel")}{" "}
-          <select className="tw:min-h-11 tw:rounded-[14px]" aria-label={t("postFilterLabel")} value={postFilter} onChange={(e) => { setPostFilter(e.target.value); setVisible(25); }}>
+          <select className="tw:min-h-11 tw:rounded-xl" aria-label={t("postFilterLabel")} value={postFilter} onChange={(e) => { setPostFilter(e.target.value); setVisible(25); }}>
             <option value="all">{t("allPosts")}</option>
             <option value="tt">{t("postTTFirst")}</option>
             <option value="qari">{t("postQariFirst")}</option>
@@ -388,7 +400,7 @@ export default function ReviewDashboard() {
         </label>
         <label>
           {t("statusFilterLabel")}{" "}
-          <select className="tw:min-h-11 tw:rounded-[14px]" aria-label={t("statusFilterLabel")} value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setVisible(25); }}>
+          <select className="tw:min-h-11 tw:rounded-xl" aria-label={t("statusFilterLabel")} value={statusFilter} onChange={(e) => { setStatusFilter(e.target.value); setVisible(25); }}>
             {STATUS_FILTERS.map((f) => (
               <option key={f.value} value={f.value}>{t(f.labelKey)}</option>
             ))}
@@ -396,7 +408,7 @@ export default function ReviewDashboard() {
         </label>
         <label>
           {t("structuralFilterLabel")}{" "}
-          <select className="tw:min-h-11 tw:rounded-[14px]" aria-label={t("structuralFilterLabel")} value={structuralFilter} onChange={(e) => { setStructuralFilter(e.target.value); setVisible(25); }}>
+          <select className="tw:min-h-11 tw:rounded-xl" aria-label={t("structuralFilterLabel")} value={structuralFilter} onChange={(e) => { setStructuralFilter(e.target.value); setVisible(25); }}>
             <option value="all">{t("allWord")}</option>
             <option value="pass">{t("passWord")}</option>
             <option value="needs-review">{t("statusNeedsReview")}</option>
@@ -404,13 +416,13 @@ export default function ReviewDashboard() {
           </select>
         </label>
       </div>
-      <p className="muted p4-num">
+      <p className="muted arch-num tw:mt-4">
         {t("showingWord")}{" "}
         {tf("ofCount", { a: lri(String(shown.length)), b: lri(String(filtered.length)) })}{" "}
         {t("showingRest")}
       </p>
       {shown.length === 0 && (
-        <div className="p4-empty">
+        <div className="arch-empty tw:my-3">
           <p>{t("noItemsMatch")}</p>
         </div>
       )}
@@ -427,29 +439,30 @@ export default function ReviewDashboard() {
         // reading only the localStorage map rendered them "unreviewed").
         const { by, at } = reviewAttribution(q, reviews[q.id]);
         return (
-          <div className="card p4-card-static" key={q.id}>
-            <p>
-              <b>
-                <span dir="ltr">{q.id}</span>
-              </b>{" "}
-              · <span dir="auto">{q.question}</span>{" "}
-              <span dir="ltr" className="badge grey">
-                {q.subject}
-              </span>{" "}
-              <span dir="ltr" className="badge grey">
-                {q.topic}
-              </span>{" "}
-              {/* Stage 1 P2 — provenance badge (renders only when the item
-                  carries a sourceKind). */}
+          <div className="arch-card-static tw:my-3" key={q.id}>
+            <p className="tw:flex tw:flex-wrap tw:items-baseline tw:gap-x-2">
+              <span dir="ltr" className="arch-chip">
+                {q.id}
+              </span>
+              <span dir="auto" className="arch-heading tw:min-w-[200px] tw:flex-1">{q.question}</span>
+            </p>
+            {/* Subject/topic as quiet meta; provenance is the one
+                badge on the card. */}
+            <p className="muted tw:mt-2 tw:flex tw:flex-wrap tw:items-center tw:gap-x-2 tw:gap-y-1">
+              <span dir="ltr">{q.subject}</span> · <span dir="ltr">{q.topic}</span>
+              {/* Provenance badge (renders only when the item carries
+                  a sourceKind). */}
               <ProvenanceBadge source={q.source} sourceKind={q.sourceKind} syllabusClause={q.syllabusClause} />
             </p>
-            {q.options.map((o, i) => (
-              <p key={i} style={{ margin: "4px 0" }}>
-                {i === q.correctIndex ? "✅ " : "· "}
-                <span dir="auto">{o}</span>
-              </p>
-            ))}
-            <p className="muted">
+            <ul className="arch-list tw:mt-2">
+              {q.options.map((o, i) => (
+                <li key={i} className="arch-row">
+                  <span aria-hidden="true">{i === q.correctIndex ? "✅" : "·"}</span>
+                  <span dir="auto" className="tw:min-w-0">{o}</span>
+                </li>
+              ))}
+            </ul>
+            <p className="muted tw:mt-3">
               <span dir="auto">{expl.text}</span>
               {expl.pendingEnglish && (
                 <>
@@ -460,11 +473,11 @@ export default function ReviewDashboard() {
             </p>
             <p className="muted">
               {t("statusWord")}: <b>{t(STATUS_DISPLAY_KEY[status])}</b>
-              {/* Stage 1 P2 (B07) — the timestamp renders only after
-                  mount: toLocaleString() is timezone-dependent, so
-                  rendering it during SSR/hydration mismatched. Before
-                  mount, only the reviewer name shows (identical on
-                  server and client). */}
+              {/* The timestamp renders only after mount:
+                  toLocaleString() is timezone-dependent, so rendering
+                  it during SSR/hydration mismatched. Before mount,
+                  only the reviewer name shows (identical on server
+                  and client). */}
               {by && at ? (
                 mounted ? (
                   <>
@@ -492,22 +505,25 @@ export default function ReviewDashboard() {
                 ""
               )}
             </p>
-            <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-              <button className="tw:rounded-[14px] tw:transition-transform tw:active:scale-[.98] tw:motion-reduce:transition-none" onClick={() => act(q.id, "owner-reviewed")}>
+            {/* Review actions preserved exactly: verify / approve
+                (only when owner-reviewed) / needs-review / disputed /
+                reset to draft. */}
+            <div className="tw:flex tw:flex-wrap tw:gap-2">
+              <button className="arch-btn-primary" onClick={() => act(q.id, "owner-reviewed")}>
                 {t("verifyAction")}
               </button>
               {status === "owner-reviewed" && (
-                <button className="tw:rounded-[14px] tw:transition-transform tw:active:scale-[.98] tw:motion-reduce:transition-none" onClick={() => act(q.id, "approved")}>
+                <button className="arch-btn-primary" onClick={() => act(q.id, "approved")}>
                   {t("approveAction")}
                 </button>
               )}
-              <button className="secondary tw:rounded-[14px] tw:transition-transform tw:active:scale-[.98] tw:motion-reduce:transition-none" onClick={() => act(q.id, "needs-review")}>
+              <button className="arch-btn-quiet" onClick={() => act(q.id, "needs-review")}>
                 {t("needsReviewAction")}
               </button>
-              <button className="secondary tw:rounded-[14px] tw:transition-transform tw:active:scale-[.98] tw:motion-reduce:transition-none" onClick={() => act(q.id, "disputed")}>
+              <button className="arch-btn-quiet" onClick={() => act(q.id, "disputed")}>
                 {t("disputedAction")}
               </button>
-              <button className="secondary tw:rounded-[14px] tw:transition-transform tw:active:scale-[.98] tw:motion-reduce:transition-none" onClick={() => act(q.id, "draft")}>
+              <button className="arch-btn-quiet" onClick={() => act(q.id, "draft")}>
                 {t("resetDraftAction")}
               </button>
             </div>
@@ -515,7 +531,7 @@ export default function ReviewDashboard() {
         );
       })}
       {visible < filtered.length && (
-        <button className="secondary tw:rounded-[14px] tw:transition-transform tw:active:scale-[.98] tw:motion-reduce:transition-none" onClick={() => setVisible((v) => v + 25)}>
+        <button className="arch-btn-quiet" onClick={() => setVisible((v) => v + 25)}>
           {t("showMore")}{" "}
           <span dir="ltr">{tf("leftCount", { left: filtered.length - visible })}</span>
         </button>

@@ -18,11 +18,11 @@ const badgeVariants = cva(
   {
     variants: {
       variant: {
-        default: "tw:border-transparent tw:bg-primary tw:text-primary-foreground tw:[a&]:hover:bg-primary/90",
-        secondary: "tw:border-transparent tw:bg-secondary tw:text-secondary-foreground tw:[a&]:hover:bg-secondary/90",
+        default: "tw:border-transparent tw:bg-primary tw:text-primary-foreground tw:[a&]:hover:opacity-90",
+        secondary: "tw:border-transparent tw:bg-secondary tw:text-muted-foreground tw:[a&]:hover:bg-[var(--teal-tint)]",
         destructive:
           "tw:border-transparent tw:bg-destructive tw:text-destructive-foreground tw:[a&]:hover:bg-destructive/90 tw:focus-visible:ring-destructive/20",
-        outline: "tw:border-border tw:text-foreground tw:[a&]:hover:bg-accent tw:[a&]:hover:text-accent-foreground",
+        outline: "tw:border-border tw:text-muted-foreground tw:[a&]:hover:bg-[var(--surface2)]",
       },
     },
     defaultVariants: {

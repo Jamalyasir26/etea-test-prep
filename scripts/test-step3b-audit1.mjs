@@ -302,7 +302,9 @@ for (const lang of ["en", "roman", "ur"]) {
   check(`counts: quickTracksDesc ${lang} has no hardcoded 19`, !/\b19\b/.test(tEntry), tEntry);
 }
 const home = read("src/app/page.tsx");
-check("counts: mocks card derives from VISIBLE_COUNTS.mocks", /descParams: \{ mocks: VISIBLE_COUNTS\.mocks \}/.test(home));
+// UI/UX5 — DELIBERATE: QUICK cards became explore ListRows; meta
+// strings still derive from VISIBLE_COUNTS, never hardcoded.
+check("counts: mocks row derives from VISIBLE_COUNTS.mocks", /meta: tf\("quickMocksDesc", \{ mocks: VISIBLE_COUNTS\.mocks \}\)/.test(home));
 // UI/UX3 (§A.2) — DELIBERATE assertion update: the Tracks card
 // leaves the home grid by design (8 tasked cards; Tracks stays in
 // the sidebar, the counts line, and /tracks). The intent — the
@@ -311,8 +313,8 @@ check("counts: mocks card derives from VISIBLE_COUNTS.mocks", /descParams: \{ mo
 // card's absence from QUICK is pinned so it cannot silently return
 // with a stale subtitle.
 check("counts: counts line derives tracks from VISIBLE_COUNTS.tracks", /tracks: VISIBLE_COUNTS\.tracks/.test(home));
-check("counts: no Tracks card in home QUICK (UI/UX3 grid)", !/descParams: \{ tracks:/.test(home));
-check("counts: cards render tf() when params exist", /q\.descParams \? tf\(q\.descKey, q\.descParams\) : t\(q\.descKey\)/.test(home));
+check("counts: no Tracks row in home explore list (UI/UX3 grid)", !/href: "\/tracks"/.test(home));
+check("counts: explore rows render derived meta via ListRow", home.includes("meta={row.meta}") && home.includes("notes: VISIBLE_COUNTS.notes") && home.includes("VISIBLE_COUNTS.total.toLocaleString"));
 check("counts: no '20 timed mocks' literal remains in src", !/20 timed mocks/.test(read("src/lib/i18n.tsx")) && !/20 timed mocks/.test(home));
 check("counts: no '19 post tracks' literal remains in src", !/19 post tracks/.test(read("src/lib/i18n.tsx")) && !/19 post tracks/.test(home));
 

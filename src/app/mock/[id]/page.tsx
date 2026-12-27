@@ -27,6 +27,7 @@ import { buildMockQuestions, isTrusted, resolveMockView, VISIBLE_MOCKS, trustedO
 import { lri, useLang } from "@/lib/i18n";
 import { loadReviews, loadSession } from "@/lib/tracking";
 import { localizedScoringLabel, resolveScoring } from "@/lib/scoring";
+import { Eyebrow } from "@/components/Arch";
 import QuizRunner from "@/components/QuizRunner";
 
 function MockRunInner() {
@@ -46,12 +47,28 @@ function MockRunInner() {
   const [reviews] = useState(() => loadReviews());
   const overrides: Record<string, string> = {};
   for (const [qid, r] of Object.entries(reviews)) overrides[qid] = r.reviewStatus;
-  // Stage 1 P0.1 — the mock page's ?penalty= override ("zero" / "0.25"),
-  // resolved against this mock's own config (or the zero-penalty default).
+  // Stage 1 P0.1 — per-run scoring override ("zero" / "0.25"),
+  // resolved against this mock's own config (or the zero-penalty
+  // default). UI/UX5: the choice lives on the pre-start disclosure
+  // (moved from the mock list cards); it still travels in the
+  // ?penalty= URL param, synced on change so reload/share preserve
+  // it. Scoring semantics are unchanged.
+  const [penaltyChoice, setPenaltyChoice] = useState<string>(() => {
+    const p = search.get("penalty");
+    return p === "zero" || p === "0.25" ? p : "default";
+  });
   const { config: scoring, source: scoringSource } = resolveScoring(
     mock?.scoring,
-    search.get("penalty"),
+    penaltyChoice === "default" ? null : penaltyChoice,
   );
+  function choosePenalty(value: string) {
+    setPenaltyChoice(value);
+    const params = new URLSearchParams(window.location.search);
+    if (value === "default") params.delete("penalty");
+    else params.set("penalty", value);
+    const qs = params.toString();
+    window.history.replaceState(null, "", `${window.location.pathname}${qs ? `?${qs}` : ""}`);
+  }
 
   const [questionSeed] = useState(() => {
     const live = loadSession(scope);
@@ -100,9 +117,9 @@ function MockRunInner() {
   if (!mock) {
     return (
       <div>
-        <h1 className="p4-h1">{t("mockNotFound")}</h1>
+        <h1 className="arch-display">{t("mockNotFound")}</h1>
         <p>
-          <Link className="tw:inline-flex tw:min-h-11 tw:items-center tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" href="/mock">
+          <Link className="arch-btn-quiet" href="/mock">
             {t("backToMocks")}
           </Link>
         </p>
@@ -129,14 +146,6 @@ function MockRunInner() {
   ) : (
     <span dir="auto">{view.note}</span>
   );
-  const scoringNote = (
-    <>
-      {t("scoringForRun")} {localizedScoringLabel(scoring, lang)}
-      {scoringSource === "override-zero" || scoringSource === "override-penalty" ? t("overrideSuffix") : ""}
-      {" "}
-      <span dir="ltr">{scoring.policyNote}</span>
-    </>
-  );
   // Step 2b — pre-start disclosure extras: the ACTUAL subject
   // allocation of the built question set (grouped from the real
   // questions, in bank order), shown on QuizRunner's disclosure
@@ -150,15 +159,15 @@ function MockRunInner() {
   if (bankError !== null) {
     return (
       <div>
-        <h1 className="p4-h1">{view.title}</h1>
-        <div className="alert tw:rounded-[20px] tw:shadow-[var(--p4-shadow-card)]">
+        <h1 className="arch-display"><span dir="auto">{view.title}</span></h1>
+        <div className="arch-note arch-note-error" role="alert">
           <p>{t(bankError === "offline" ? "bankLoadFailedOffline" : "bankLoadFailed")}</p>
-          <button className="secondary tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" onClick={() => setRetryNonce((n) => n + 1)}>
+          <button type="button" className="arch-btn-quiet" onClick={() => setRetryNonce((n) => n + 1)}>
             {t("retryButton")}
           </button>
         </div>
         <p>
-          <Link className="tw:inline-flex tw:min-h-11 tw:items-center tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" href="/mock">
+          <Link className="arch-btn-quiet" href="/mock">
             {t("backToMocks")}
           </Link>
         </p>
@@ -168,14 +177,14 @@ function MockRunInner() {
   if (questions === null) {
     return (
       <div>
-        <h1 className="p4-h1">{view.title}</h1>
+        <h1 className="arch-display"><span dir="auto">{view.title}</span></h1>
         {/* UI/UX4: skeleton card near disclosure geometry; status
             text is the announcement, blocks are decorative. */}
-        <div className="card p4-card-static">
+        <div className="arch-card-static tw:mt-4">
           <p className="muted" role="status">{t("loading")}</p>
-          <div aria-hidden="true" className="p4-skeleton tw:mb-3 tw:h-6 tw:w-3/4" />
-          <div aria-hidden="true" className="p4-skeleton tw:mb-2 tw:h-11" />
-          <div aria-hidden="true" className="p4-skeleton tw:h-11" />
+          <div aria-hidden="true" className="arch-skeleton tw:mb-3 tw:h-6 tw:w-3/4" />
+          <div aria-hidden="true" className="arch-skeleton tw:mb-2 tw:h-11" />
+          <div aria-hidden="true" className="arch-skeleton tw:h-11" />
         </div>
       </div>
     );
@@ -186,11 +195,11 @@ function MockRunInner() {
   if (questions.length === 0) {
     return (
       <div>
-        <h1 className="p4-h1">{view.title}</h1>
-        <div className="p4-empty">
+        <h1 className="arch-display"><span dir="auto">{view.title}</span></h1>
+        <div className="arch-empty tw:mt-4">
           <p>{t("noQuestions")}</p>
           <p>
-            <Link className="tw:inline-flex tw:min-h-11 tw:items-center tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" href="/mock">
+            <Link className="arch-btn-quiet" href="/mock">
               {t("backToMocks")}
             </Link>
           </p>
@@ -200,14 +209,35 @@ function MockRunInner() {
   }
   const disclosureExtra = (
     <>
-      <p>
+      <label className="tw:my-3 tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+        <span className="arch-small tw:font-semibold">{t("scoringForRun")}</span>
+        <select
+          className="tw:min-h-11 tw:min-w-0 tw:max-w-full tw:rounded-xl tw:border tw:border-[var(--border)] tw:bg-[var(--card)] tw:px-3 tw:text-[var(--ink)]"
+          aria-label={tf("scoringForAria", { title: lri(view.title) })}
+          value={penaltyChoice}
+          onChange={(e) => choosePenalty(e.target.value)}
+        >
+          <option value="default">
+            {tf("scoringDefaultOption", { label: localizedScoringLabel(resolveScoring(mock.scoring, null).config, lang) })}
+          </option>
+          <option value="zero">{t("scoringZeroOption")}</option>
+          <option value="0.25">{t("scoringPenaltyOption")}</option>
+        </select>
+        {(scoringSource === "override-zero" || scoringSource === "override-penalty") && (
+          <span className="muted">{t("overrideSuffix")}</span>
+        )}
+      </label>
+      <p className="tw:mb-1">
         <b>{t("prestartAllocation")}:</b>
       </p>
-      <ul style={{ marginTop: 0 }}>
+      <ul className="arch-list">
         {allocation.map(([s, n]) => (
-          <li key={s}>
-            <span dir="ltr">{s}</span>:{" "}
-            <span dir="ltr" className="p4-num">{tf("prestartQuestions", { n })}</span>
+          <li
+            key={s}
+            className="tw:flex tw:min-h-9 tw:items-center tw:justify-between tw:gap-3 tw:border-b tw:border-[var(--line2)] tw:py-1"
+          >
+            <span dir="ltr">{s}</span>
+            <span dir="ltr" className="arch-num tw:font-semibold">{tf("prestartQuestions", { n })}</span>
           </li>
         ))}
       </ul>
@@ -219,7 +249,7 @@ function MockRunInner() {
   return (
     <div>
       <p>
-        <Link className="tw:inline-flex tw:min-h-11 tw:items-center tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" href="/mock">
+        <Link className="arch-btn-quiet" href="/mock">
           {t("backToMocks")}
         </Link>
       </p>
@@ -231,11 +261,7 @@ function MockRunInner() {
         mode="mock"
         mockId={mock.id}
         trackId={mock.track}
-        note={
-          <>
-            {note} {scoringNote}
-          </>
-        }
+        note={note}
         trustedOnly={trustedOnly}
         scoring={scoring}
         allItemsVerified={allItemsVerified}

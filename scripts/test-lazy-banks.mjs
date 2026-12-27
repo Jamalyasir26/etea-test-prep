@@ -121,7 +121,8 @@ check(
 // chunk, so byte-identity no longer holds by design). Pin instead:
 // CACHE_VERSION v4, the honest lazy-notes comment, and that the SW
 // caching logic markers are unchanged.
-check('SW CACHE_VERSION bumped to "etea-prep-v4" (UI/UX4 content split)', swSrc.includes('const CACHE_VERSION = "etea-prep-v4";'));
+// UI/UX5 v2 — DELIBERATE: shell changed again, v4 -> v5.
+check('SW CACHE_VERSION bumped to "etea-prep-v5" (UI/UX5 Arch shell)', swSrc.includes('const CACHE_VERSION = "etea-prep-v5";'));
 check("SW header honestly documents lazy notes chunk + offline contract",
   swSrc.includes("generated/notes.json via") &&
   swSrc.includes("loadNotes() in src/lib/data.ts") &&
@@ -559,7 +560,10 @@ check(
 
 // ---------- (h) bug regressions: source level ----------
 const homeSrc = fs.readFileSync(join(ROOT, "src/app/page.tsx"), "utf8");
-check("home drill links use drillHref (bank key), not the display label", homeSrc.includes("drillHref(w.subject)") && !homeSrc.includes("?subject=${encodeURIComponent(w.subject)}"));
+// UI/UX5 — DELIBERATE: weak-area list folded into subject mastery;
+// drillHref now feeds the next-action weakest href AND the mastery
+// Practise link, both bank-key based, never the display label.
+check("home drill links use drillHref (bank key), not the display label", homeSrc.includes("drillHref(weakest.subject)") && homeSrc.includes("drillHref(row.subject)") && !homeSrc.includes("?subject=${encodeURIComponent(w.subject)}") && !homeSrc.includes("?subject=${encodeURIComponent(row.subject)}"));
 check("home drillHref falls back to /practice for unmapped/non-bank labels (never a guessed subject)", homeSrc.includes('(BANK_KEYS as readonly string[]).includes(key)') && homeSrc.includes('return "/practice"'));
 check("home resumeAction still uses the stored bank key untouched", homeSrc.includes("parts[1]"));
 const runnerCount = (topicsSrc.match(/<QuizRunner/g) || []).length;

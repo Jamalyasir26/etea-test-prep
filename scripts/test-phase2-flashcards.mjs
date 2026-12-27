@@ -193,12 +193,15 @@ check(
 );
 
 // ---- §4 page wiring (source patterns) ----
-// The filter keeps English keys: the select value + startSession arg
-// are the English category; only the option LABEL resolves.
+// The filter keeps English keys: the category state + startSession
+// arg are the English category; only the row LABEL resolves.
+// UI/UX5 — DELIBERATE: the <select> became disclosure ListRows; the
+// English key still flows to setCategory/startSession unchanged.
 const page = fs.readFileSync(join(ROOT, "src/app/flashcards/page.tsx"), "utf8");
 check(
-  "flashcards page: option values stay English, labels resolve",
-  page.includes('value={c}') && page.includes("flashcardCategoryLabel(c, lang)"),
+  "flashcards page: category keys stay English, labels resolve",
+  page.includes("setCategory(c);") && page.includes("startSession(c, cram, state);") &&
+    page.includes('title={c === "All" ? t("allWord") : flashcardCategoryLabel(c, lang)}'),
 );
 check(
   "flashcards page: card face renders the resolved view",

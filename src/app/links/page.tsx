@@ -10,32 +10,39 @@ import { ExternalLink } from "lucide-react";
 import { OFFICIAL_LINKS } from "@/lib/data";
 import { useLang } from "@/lib/i18n";
 import { FadeIn } from "@/components/motion";
+import { Eyebrow } from "@/components/Arch";
 
 export default function Links() {
   const { t } = useLang();
   return (
     <div>
-      <h1>{t("links")}</h1>
-      <p className="muted">{t("linksIntro")}</p>
-      {OFFICIAL_LINKS.map(([name, url, note], i) => (
-        /* UI/UX4 3.7 — cards lift; stagger capped at 8 (A2). The
-           external-link icon is decorative (aria-hidden) and replaces
-           the old ↗ text glyph, so the accessible name is the link
-           name itself, unchanged in meaning. h3->h2 (8). */
-        <FadeIn key={url} delay={i < 8 ? i * 0.04 : 0}>
-          <div className="card p4-card">
-            <h2 className="p4-h3">
-              <a dir="ltr" href={url} target="_blank" rel="noreferrer" className="tw:inline-flex tw:min-h-11 tw:min-w-0 tw:items-center tw:gap-2">
-                <span className="tw:min-w-0 tw:break-words">{name}</span>
-                <ExternalLink size={16} aria-hidden="true" className="tw:shrink-0" />
+      <Eyebrow>{t("brandTagline")}</Eyebrow>
+      <h1 className="arch-display tw:mt-1">{t("links")}</h1>
+      <p className="muted tw:mt-2">{t("linksIntro")}</p>
+      {/* UI/UX5 v2 — one list-row language: the whole row is the
+          external link (44px+ target), name + note, external icon.
+          Stagger capped at 8. Link names/notes stay English content
+          and are bidi-isolated. */}
+      <ul className="arch-list tw:mt-2">
+        {OFFICIAL_LINKS.map(([name, url, note], i) => (
+          <FadeIn key={url} delay={i < 8 ? i * 0.04 : 0}>
+            <li>
+              <a
+                href={url}
+                target="_blank"
+                rel="noreferrer"
+                className="arch-row tw:min-h-16"
+              >
+                <span className="tw:min-w-0 tw:flex-1">
+                  <span dir="ltr" className="arch-heading tw:block tw:break-words">{name}</span>
+                  <span dir="auto" className="muted tw:mt-0.5 tw:block">{note}</span>
+                </span>
+                <ExternalLink size={18} aria-hidden="true" className="tw:shrink-0 tw:text-[var(--muted)]" />
               </a>
-            </h2>
-            <p className="muted">
-              <span dir="auto">{note}</span>
-            </p>
-          </div>
-        </FadeIn>
-      ))}
+            </li>
+          </FadeIn>
+        ))}
+      </ul>
     </div>
   );
 }

@@ -1957,6 +1957,53 @@ const STRINGS: Record<string, StrEntry> = {
     roman: "Aap offline hain aur notes abhi is device par save nahi hain. Inhein load karne ke liye aik dafa internet connect karein.",
     ur: "آپ آف لائن ہیں اور نوٹس ابھی اس ڈیوائس پر محفوظ نہیں ہیں۔ انہیں لوڈ کرنے کے لیے ایک دفعہ انٹرنیٹ سے جڑیں۔",
   },
+
+  // ---- UI/UX5 v2 "The Arch" (W1 foundation + shell) ----
+  // Reused, not duplicated: overall preparation = overallProgress,
+  // short Ask label = askButton (پوچھیں), question map =
+  // questionMapToggle, close = close. Glossary pins held:
+  // تدریسیات، موک ٹیسٹ، مشق، جائزہ/دہرائی، نمبر، سورت، وضاحت، آپ.
+  more: { en: "More", roman: "Mazeed", ur: "مزید" },
+  mocksShort: { en: "Mocks", roman: "Mock", ur: "موک ٹیسٹ" },
+  askTitle: { en: "Ask or search", roman: "Poochhein ya talash karein", ur: "پوچھیں یا تلاش کریں" },
+  explore: { en: "Explore", roman: "Dekhein", ur: "دیکھیں" },
+  overallPreparation: { en: "Overall preparation", roman: "Majmooi tayyari", ur: "مجموعی تیاری" },
+  subjectMastery: { en: "Subject mastery", roman: "Mazameen mein maharat", ur: "مضامین میں مہارت" },
+  revisionForecast: { en: "Revision forecast", roman: "Aane wali dohraai", ur: "آئندہ دہرائی" },
+  weekPath: { en: "Your week on the path", roman: "Raste par aap ka hafta", ur: "راستے پر آپ کا ہفتہ" },
+  todayWord: { en: "Today", roman: "Aaj", ur: "آج" },
+  practiseWord: { en: "Practise", roman: "Mashq karein", ur: "مشق کریں" },
+  dayWord: { en: "Day", roman: "Din", ur: "دن" },
+  nextAction: { en: "Next action", roman: "Agla qadam", ur: "اگلا قدم" },
+  sessionComplete: { en: "Session complete", roman: "Session mukammal", ur: "سیشن مکمل" },
+  aboutThisPattern: {
+    en: "About this pattern",
+    roman: "Is pattern ke baare mein",
+    ur: "اس پیٹرن کے بارے میں",
+  },
+  footerAbout: {
+    en: "About this library",
+    roman: "Is library ke baare mein",
+    ur: "اس لائبریری کے بارے میں",
+  },
+  exitLabel: { en: "Exit", roman: "Bahir niklein", ur: "باہر نکلیں" },
+  submitConfirmTitle: {
+    en: "Submit this paper?",
+    roman: "Yeh paper submit karein?",
+    ur: "یہ پرچہ جمع کریں؟",
+  },
+  keepWorking: { en: "Keep working", roman: "Kaam jaari rakhein", ur: "کام جاری رکھیں" },
+  bestWord: { en: "Best", roman: "Behtareen", ur: "بہترین" },
+  continueRound: {
+    en: "Continue · Round {n}",
+    roman: "Jaari rakhein · Round {n}",
+    ur: "جاری رکھیں · راؤنڈ {n}",
+  },
+  aboutTheseNumbers: {
+    en: "About these numbers",
+    roman: "In numbers ke baare mein",
+    ur: "ان نمبروں کے بارے میں",
+  },
 };
 
 type Ctx = {

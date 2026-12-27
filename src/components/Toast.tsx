@@ -1,11 +1,11 @@
-// Toast — UI/UX Program 4 (DESIGN.md §6.2). Hand-rolled, no new
+// Toast — UI/UX5 v2 (arch-toast, above the mobile bottom nav). Hand-rolled, no new
 // dependency, no context: any client code calls toast(message) and
 // the single <ToastHost/> mounted in AppShell renders it.
 //
 // Contract: role=status, auto-dismiss after 4s, timer pauses while
 // the toast is hovered or focused (remaining time is preserved, not
 // restarted), entrance is a 200ms rise (opacity-only under reduced
-// motion, via .p4-toast in globals.css). Use ONLY for the three
+// motion, via .arch-toast in globals.css). Use ONLY for the three
 // sanctioned cases — library annotation saved, backup export/import
 // result, plan reset done. No toast spam; inline status that suites
 // pin stays inline. Messages arrive already localized by the caller;
@@ -51,7 +51,7 @@ function ToastRow({
   return (
     <div
       role="status"
-      className="p4-toast"
+      className="arch-toast"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
       onFocus={() => setPaused(true)}
@@ -60,7 +60,7 @@ function ToastRow({
       <span>{item.message}</span>
       <button
         type="button"
-        className="p4-toast-close"
+        className="arch-toast-close"
         aria-label={dismissLabel}
         onClick={() => onDismiss(item.id)}
       >
@@ -89,7 +89,7 @@ export function ToastHost({ dismissLabel = "Dismiss" }: { dismissLabel?: string 
 
   if (items.length === 0) return null;
   return (
-    <div className="p4-toast-host">
+    <div className="arch-toast-host">
       {items.map((item) => (
         <ToastRow key={item.id} item={item} dismissLabel={dismissLabel} onDismiss={dismiss} />
       ))}

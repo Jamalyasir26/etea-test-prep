@@ -44,8 +44,9 @@ import { formatAppDateTime, formatStoredDate } from "@/lib/format";
 import { Counter } from "@/components/motion";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/Toast";
+import { Eyebrow, MasteryBar } from "@/components/Arch";
 
-// UI/UX4 7 — AnalysisCharts (Recharts) loads via next/dynamic so it
+// AnalysisCharts (Recharts) loads via next/dynamic so it
 // leaves the /analysis first-load JS; the chunk fetches only when the
 // charts render. ssr:false is behaviour-identical here: the page
 // renders its loading state until attempts load after mount, so the
@@ -54,8 +55,8 @@ import { toast } from "@/components/Toast";
 function ChartSkeleton({ titleKey }: { titleKey: string }) {
   const { t } = useLang();
   return (
-    <div className="card p4-card-static" aria-hidden="true">
-      <h3>{t(titleKey)}</h3>
+    <div className="arch-card-static" aria-hidden="true">
+      <h3 className="arch-heading tw:mb-3">{t(titleKey)}</h3>
       <Skeleton className="tw:h-64 tw:w-full" />
     </div>
   );
@@ -69,8 +70,21 @@ const AccuracyTrendChart = dynamic(
   { ssr: false, loading: () => <ChartSkeleton titleKey="chartAccuracyTrend" /> },
 );
 
-function heat(acc: number) {
-  return acc < 50 ? "red" : acc < 70 ? "yellow" : "green";
+/** Inline mastery bar for table cells (UI/UX5 v2 data-viz language):
+ *  hairline bar + end-cap dot, teal normally, amber when weak (<70%).
+ *  Decorative — the % text beside it carries the same value. */
+function MasteryCell({ accuracy }: { accuracy: number }) {
+  const pct = Math.min(100, Math.max(0, accuracy));
+  return (
+    <span className="tw:flex tw:items-center tw:gap-2">
+      <span aria-hidden="true" className={`arch-bar tw:w-16 tw:shrink-0${accuracy < 70 ? " arch-bar-weak" : ""}`}>
+        <i style={{ "--arch-bar-value": pct / 100 } as CSSProperties} />
+      </span>
+      <span dir="ltr" className="arch-num">
+        {Math.round(accuracy)}%
+      </span>
+    </span>
+  );
 }
 
 function fmtMs(ms?: number) {
@@ -135,7 +149,7 @@ export default function Analysis() {
     recordExport();
     setLastExport(loadLastExport());
     setMsg(t("exportMsg"));
-    // UI/UX4 6.2 — backup export/import toast feedback. The inline
+    // Backup export/import toast feedback. The inline
     // status below stays: import counts are detail the owner may need
     // after the toast dismisses.
     toast(t("exportMsg"));
@@ -170,7 +184,7 @@ export default function Analysis() {
         message = tf("importSimple", { n: res.imported ?? 0 });
         setMsg(message);
       }
-      // UI/UX4 6.2 — import result toast (inline detail kept, above).
+      // Import result toast (inline detail kept, above).
       if (message) toast(message);
       refresh();
     };
@@ -253,16 +267,24 @@ export default function Analysis() {
 
   if (!loaded)
     return (
-      <div role="status">
-        <p className="muted">{t("loading")}</p>
-        {/* UI/UX4 3.8 — skeleton matching the stat-grid geometry. */}
-        <div className="grid" aria-hidden="true">
-          {[0, 1, 2, 3, 4, 5].map((i) => (
-            <div className="card stat p4-card-static" key={i}>
-              <Skeleton className="tw:mx-auto tw:h-8 tw:w-16" />
-              <Skeleton className="tw:mx-auto tw:mt-2 tw:h-4 tw:w-24" />
+      <div>
+        <Eyebrow>{t("analysis")}</Eyebrow>
+        <h1 className="arch-display tw:mt-1">
+          {t("analysis")} {t("liveSuffix")}
+        </h1>
+        <div role="status">
+          <p className="muted">{t("loading")}</p>
+          {/* Skeleton matching the quiet stat-row geometry. */}
+          <div className="arch-card-static tw:my-3" aria-hidden="true">
+            <div className="tw:grid tw:grid-cols-2 tw:gap-x-4 tw:gap-y-6 tw:md:grid-cols-3 tw:xl:grid-cols-6">
+              {[0, 1, 2, 3, 4, 5].map((i) => (
+                <div key={i}>
+                  <Skeleton className="tw:h-8 tw:w-16" />
+                  <Skeleton className="tw:mt-2 tw:h-4 tw:w-24" />
+                </div>
+              ))}
             </div>
-          ))}
+          </div>
         </div>
       </div>
     );
@@ -272,16 +294,17 @@ export default function Analysis() {
 
   return (
     <div>
-      <h1>
+      <Eyebrow>{t("analysis")}</Eyebrow>
+      <h1 className="arch-display tw:mt-1">
         {t("analysis")} {t("liveSuffix")}
       </h1>
       {!stats.hasData && (
-        <div className="alert">
+        <div className="arch-note arch-note-warning">
           <b>{t("noAttempts")}</b>
         </div>
       )}
       {(warnings.length > 0 || quarantine.length > 0) && (
-        <div className="alert red">
+        <div className="arch-note arch-note-error" role="alert">
           <b>{t("storageWarningTitle")}</b>
           {quarantine.length > 0 && (
             <p>
@@ -315,9 +338,13 @@ export default function Analysis() {
               ). {t("readFailedB")}
             </p>
           )}
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 8 }}>
-            {quarantine.length > 0 && <button onClick={doExportQuarantine}>{t("downloadQuarantine")}</button>}
-            <button className="secondary" onClick={doDismissQuarantine}>
+          <div className="tw:mt-2 tw:flex tw:flex-wrap tw:gap-2">
+            {quarantine.length > 0 && (
+              <button className="arch-btn-primary" onClick={doExportQuarantine}>
+                {t("downloadQuarantine")}
+              </button>
+            )}
+            <button className="arch-btn-quiet" onClick={doDismissQuarantine}>
               {t("dismissQuarantine")}
             </button>
           </div>
@@ -325,13 +352,13 @@ export default function Analysis() {
       )}
       {/* Step 2b — filters: every number below is computed from the
           filtered attempts, and the note states the denominator. */}
-      <div className="card p4-card-static">
-      <h2 className="p4-h2" style={{ marginTop: 0 }}>{t("filtersHeading")}</h2>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}>
+      <div className="arch-card-static tw:my-3">
+      <h2 className="arch-heading">{t("filtersHeading")}</h2>
+      <div className="tw:mt-3 tw:flex tw:flex-wrap tw:items-center tw:gap-3">
         <label>
           {t("dateWord")}{" "}
           <select
-            className="tw:min-h-11 tw:rounded-[14px]"
+            className="tw:min-h-11 tw:rounded-xl"
             aria-label={t("dateWord")}
             value={dateFilter}
             onChange={(e) => setDateFilter(e.target.value as "all" | "7" | "30")}
@@ -344,7 +371,7 @@ export default function Analysis() {
         <label>
           {t("subjectWord")}{" "}
           <select
-            className="tw:min-h-11 tw:rounded-[14px]"
+            className="tw:min-h-11 tw:rounded-xl"
             aria-label={t("subjectWord")}
             value={subjectFilter}
             onChange={(e) => setSubjectFilter(e.target.value)}
@@ -360,7 +387,7 @@ export default function Analysis() {
         <label>
           {t("filterTrackLabel")}{" "}
           <select
-            className="tw:min-h-11 tw:rounded-[14px]"
+            className="tw:min-h-11 tw:rounded-xl"
             aria-label={t("filterTrackLabel")}
             value={trackFilter}
             onChange={(e) => setTrackFilter(e.target.value)}
@@ -374,44 +401,48 @@ export default function Analysis() {
           </select>
         </label>
       </div>
-      <p className="muted p4-num" style={{ marginBottom: 0 }}>
+      <p className="muted arch-num tw:mb-0 tw:mt-3">
         <span dir="auto">{tf("filteredNote", { n: filteredAttempts.length, total: attempts.length })}</span>
       </p>
       </div>
-      <div className="grid">
-        <div className="card stat p4-card-static">
-          <b><Counter value={stats.totalAttempts} /></b>
-          <span>{t("attempts")}</span>
+      {/* UI/UX5 v2 — quiet stat numerals row: one arch card, big
+          tabular numerals, muted labels, no boxes-in-boxes. Every
+          value/Counter is the same computation as before. */}
+      <div className="arch-card-static tw:my-3">
+        <div className="tw:grid tw:grid-cols-2 tw:gap-x-4 tw:gap-y-6 tw:md:grid-cols-3 tw:xl:grid-cols-6">
+        <div>
+          <b className="arch-num tw:block tw:text-[28px] tw:font-[650] tw:leading-8 tw:[overflow-wrap:anywhere]"><Counter value={stats.totalAttempts} /></b>
+          <span className="muted">{t("attempts")}</span>
         </div>
-        <div className="card stat p4-card-static">
-          <b>
+        <div>
+          <b className="arch-num tw:block tw:text-[28px] tw:font-[650] tw:leading-8 tw:[overflow-wrap:anywhere]">
             {stats.hasData && stats.totalQuestions > 0 ? (
               <Counter value={Math.round(stats.accuracy)} format={(n) => `${Math.round(n)}%`} />
             ) : (
               "—"
             )}
           </b>
-          <span>
+          <span className="muted">
             {t("accuracy")} {t("mcqOnly")}
           </span>
         </div>
-        <div className="card stat p4-card-static">
-          <b>
+        <div>
+          <b className="arch-num tw:block tw:text-[28px] tw:font-[650] tw:leading-8 tw:[overflow-wrap:anywhere]">
             {/* Stage 1 P1 Tier 4 (B03) — fractions isolated LTR so they
                 cannot reverse in RTL (Urdu) mode. */}
-            <span dir="ltr" className="p4-num">
+            <span dir="ltr" className="arch-num">
               <Counter value={stats.totalCorrect} />/{stats.totalQuestions}
             </span>
           </b>
-          <span>{t("mcqCorrectLabel")}</span>
+          <span className="muted">{t("mcqCorrectLabel")}</span>
         </div>
-        <div className="card stat p4-card-static">
-          <b><Counter value={stats.streakDays} /></b>
-          <span>{t("streak")}</span>
+        <div>
+          <b className="arch-num tw:block tw:text-[28px] tw:font-[650] tw:leading-8 tw:[overflow-wrap:anywhere]"><Counter value={stats.streakDays} /></b>
+          <span className="muted">{t("streak")}</span>
         </div>
-        <div className="card stat p4-card-static">
+        <div>
           {/* Step 2a (RTL) — duration isolated. */}
-          <b>
+          <b className="arch-num tw:block tw:text-[28px] tw:font-[650] tw:leading-8 tw:[overflow-wrap:anywhere]">
             <span dir="ltr">
               <Counter
                 value={stats.totalMinutes}
@@ -419,41 +450,46 @@ export default function Analysis() {
               />
             </span>
           </b>
-          <span>{t("timeSpent")}</span>
+          <span className="muted">{t("timeSpent")}</span>
         </div>
-        <div className="card stat p4-card-static">
-          <b>
-            <span dir="ltr" className="p4-num">
+        <div>
+          <b className="arch-num tw:block tw:text-[28px] tw:font-[650] tw:leading-8 tw:[overflow-wrap:anywhere]">
+            <span dir="ltr" className="arch-num">
               <Counter value={stats.flashRecalled} />/{stats.flashReviewed}
             </span>
           </b>
-          <span>{tf("flashRecalledLabel", { n: stats.flashAttempts })}</span>
+          <span className="muted">{tf("flashRecalledLabel", { n: stats.flashAttempts })}</span>
+        </div>
         </div>
       </div>
-      <p className="muted">{t("firstAnswerNote")}</p>
-      {/* Step 2b — denominator + sample-size caveat on the headline
-          metrics: accuracy is always stated with its question and
-          attempt counts, and flash self-ratings are never mixed in. */}
-      {stats.totalQuestions > 0 && (
-        <p className="muted">
-          {tf("analysisDenominators", {
-            pct: Math.round(stats.accuracy),
-            questions: stats.totalQuestions,
-            attempts: stats.mcqAttempts,
-          })}
-        </p>
-      )}
+      {/* Explanatory text behind a disclosure, verbatim: the
+          first-answer rule and the denominator + sample-size caveat
+          (accuracy always stated with its question and attempt
+          counts; flash self-ratings never mixed in). */}
+      <details className="arch-disclosure">
+        <summary>{t("aboutTheseNumbers")}</summary>
+        <p className="muted">{t("firstAnswerNote")}</p>
+        {stats.totalQuestions > 0 && (
+          <p className="muted arch-num">
+            {tf("analysisDenominators", {
+              pct: Math.round(stats.accuracy),
+              questions: stats.totalQuestions,
+              attempts: stats.mcqAttempts,
+            })}
+          </p>
+        )}
+      </details>
 
       {/* Stage 3 part 2 — Recharts, real local data only. Due forecast
           from the stored FSRS state; accuracy trend from the same
           daily MCQ stats as the tables below. Empty states are
           honest (see AnalysisCharts). */}
-      <div className="grid">
+      <div className="tw:mt-4 tw:grid tw:gap-4 tw:lg:grid-cols-2">
         <DueForecastChart cards={FLASHCARDS} state={flashState} />
         <AccuracyTrendChart daily={stats.daily} />
       </div>
 
-      <h2 className="p4-h2">{t("perSubjectHeading")}</h2>
+      <h2 className="arch-title tw:mb-3 tw:mt-10">{t("perSubjectHeading")}</h2>
       {Object.keys(stats.perSubject).length === 0 ? (
         <p className="muted">{t("noSubjectData")}</p>
       ) : (
@@ -461,7 +497,7 @@ export default function Analysis() {
           {/* Step 2a (P1.1) — labelled, keyboard-accessible scoped
               horizontal scroll region (same pattern as vacancies). */}
           <p className="muted">{t("tableScrollHint")}</p>
-          <div className="p4-table-wrap">
+          <div className="arch-card-static tw:my-3 tw:p-3">
           <div className="table-scroll" role="region" aria-label={t("analysisPerSubjectAria")} tabIndex={0}>
           <table>
           <thead>
@@ -478,29 +514,28 @@ export default function Analysis() {
             {Object.entries(stats.perSubject)
               .sort((a, b) => a[1].accuracy - b[1].accuracy)
               .map(([s, v]) => (
-                <tr key={s} className="tw:transition-colors tw:hover:bg-[color-mix(in_srgb,var(--p4-violet-600)_8%,var(--card))]">
+                <tr key={s} className="tw:transition-colors tw:hover:bg-[var(--surface2)] tw:motion-reduce:transition-none">
                   <td>
-                    <span aria-hidden="true" className={`heat ${heat(v.accuracy)}`} />
                     <span dir="ltr">{s}</span>
-                    {/* Step 2b — small samples are labelled, never
-                        hidden: a subject with under 5 questions gets
-                        the provisional badge in the table too. */}
+                    {/* Small samples are labelled, never hidden: a
+                        subject with under 5 questions gets the
+                        provisional label in the table too (quiet text,
+                        not a badge). */}
                     {v.total < 5 && (
                       <>
                         {" "}
-                        <span className="badge grey">{t("provisionalSmallSample")}</span>
+                        <span className="muted">{t("provisionalSmallSample")}</span>
                       </>
                     )}
                   </td>
-                  {/* Step 2a (RTL) — percentage isolated. */}
                   <td>
-                    <span dir="ltr">{Math.round(v.accuracy)}%</span>
+                    <MasteryCell accuracy={v.accuracy} />
                   </td>
                   <td>{v.correct}</td>
                   <td>{v.total}</td>
                   <td>{v.attempts}</td>
                   <td>
-                    <Link href={drillHref(s)}>{t("drill")}</Link>
+                    <Link href={drillHref(s)} className="tw:inline-flex tw:min-h-11 tw:items-center">{t("drill")}</Link>
                   </td>
                 </tr>
               ))}
@@ -511,18 +546,21 @@ export default function Analysis() {
         </>
       )}
 
-      <h2 className="p4-h2">{t("weakHeatmap")}</h2>
+      <h2 className="arch-title tw:mb-3 tw:mt-10">{t("weakHeatmap")}</h2>
       {stats.weakest.length === 0 ? (
         <p className="muted">{t("weakNeedData")}</p>
       ) : (
-        stats.weakest.map((w) => (
-          <p key={w.subject}>
-            <span aria-hidden="true" className={`heat ${heat(w.accuracy)}`} />
-            <span dir="ltr">{w.subject}</span> —{" "}
-            <span dir="ltr">{Math.round(w.accuracy)}%</span>{" "}{tf("weakOver", { total: w.total })}{" "}
-            <Link href={drillHref(w.subject)}>{t("drillArrow")}</Link>
-          </p>
-        ))
+        <div>
+          {stats.weakest.map((w) => (
+            <div key={w.subject} className="tw:border-b tw:border-[var(--line2)] tw:pb-2">
+              <MasteryBar label={w.subject} pct={w.accuracy} weak={w.accuracy < 70} className="tw:border-b-0 tw:pb-0" />
+              <p className="muted arch-num tw:mb-1 tw:mt-0">
+                {tf("weakOver", { total: w.total })}{" "}
+                <Link href={drillHref(w.subject)} className="tw:inline-flex tw:min-h-11 tw:items-center">{t("drillArrow")}</Link>
+              </p>
+            </div>
+          ))}
+        </div>
       )}
 
       {/* Step 2b — provisional weak areas: subjects with 1–4 questions
@@ -531,17 +569,19 @@ export default function Analysis() {
           action — never silently hidden. */}
       {stats.provisional.length > 0 && (
         <>
-          <h2 className="p4-h2">{t("provisionalHeading")}</h2>
+          <h2 className="arch-title tw:mb-3 tw:mt-10">{t("provisionalHeading")}</h2>
           <p className="muted">{t("provisionalIntro")}</p>
-          {stats.provisional.map((p) => (
-            <p key={p.subject}>
-              <span aria-hidden="true" className={`heat ${heat(p.accuracy)}`} />
-              <span dir="ltr">{p.subject}</span> —{" "}
-              <span dir="ltr">{Math.round(p.accuracy)}%</span>{" "}{tf("weakOver", { total: p.total })}{" "}
-              <span className="badge grey">{t("provisionalSmallSample")}</span>{" "}
-              <Link href={drillHref(p.subject, 10)}>{t("run10Drill")}</Link>
-            </p>
-          ))}
+          <div>
+            {stats.provisional.map((p) => (
+              <div key={p.subject} className="tw:border-b tw:border-[var(--line2)] tw:pb-2">
+                <MasteryBar label={p.subject} pct={p.accuracy} weak={p.accuracy < 70} className="tw:border-b-0 tw:pb-0" />
+                <p className="muted arch-num tw:mb-1 tw:mt-0">
+                  {tf("weakOver", { total: p.total })} {t("provisionalSmallSample")}{" "}
+                  <Link href={drillHref(p.subject, 10)} className="tw:inline-flex tw:min-h-11 tw:items-center">{t("run10Drill")}</Link>
+                </p>
+              </div>
+            ))}
+          </div>
         </>
       )}
 
@@ -550,12 +590,12 @@ export default function Analysis() {
           ItemRecord carries no subject key, so a topic cannot be
           mapped to a bank subject for a drill link. The entry links
           above the table lead to adaptive / revise practice instead. */}
-      <h2 className="p4-h2">{t("topicAccuracyHeading")}</h2>
+      <h2 className="arch-title tw:mb-3 tw:mt-10">{t("topicAccuracyHeading")}</h2>
       <p className="muted">{t("topicAccuracyIntro")}</p>
       {stats.hasData && (
-        <p>
-          <Link href={adaptiveHref}>{t("adaptiveDrillLink")}</Link>{" "}
-          <Link href="/practice?mode=revise">{t("reviseDrillLink")}</Link>
+        <p className="tw:flex tw:flex-wrap tw:gap-2">
+          <Link href={adaptiveHref} className="arch-btn-primary">{t("adaptiveDrillLink")}</Link>
+          <Link href="/practice?mode=revise" className="arch-btn-quiet">{t("reviseDrillLink")}</Link>
         </p>
       )}
       {topicStats.length === 0 ? (
@@ -564,7 +604,7 @@ export default function Analysis() {
         <>
           {/* Same scroll-region pattern as the per-subject table. */}
           <p className="muted">{t("tableScrollHint")}</p>
-          <div className="p4-table-wrap">
+          <div className="arch-card-static tw:my-3 tw:p-3">
           <div className="table-scroll" role="region" aria-label={t("topicAccuracyTableAria")} tabIndex={0}>
           <table>
           <thead>
@@ -577,20 +617,19 @@ export default function Analysis() {
           </thead>
           <tbody>
             {topicStats.map((s) => (
-              <tr key={s.topic} className="tw:transition-colors tw:hover:bg-[color-mix(in_srgb,var(--p4-violet-600)_8%,var(--card))]">
+              <tr key={s.topic} className="tw:transition-colors tw:hover:bg-[var(--surface2)] tw:motion-reduce:transition-none">
                 <td>
-                  <span aria-hidden="true" className={`heat ${heat(s.accuracy)}`} />
                   <span dir="ltr">{s.topic}</span>
                   {s.total < 5 && (
                     <>
                       {" "}
-                      <span className="badge grey">{t("provisionalSmallSample")}</span>
+                      <span className="muted">{t("provisionalSmallSample")}</span>
                     </>
                   )}
                 </td>
-                {/* Percentage isolated LTR, as in the per-subject table. */}
+                {/* Inline mastery bar + isolated LTR percentage. */}
                 <td>
-                  <span dir="ltr">{Math.round(s.accuracy)}%</span>
+                  <MasteryCell accuracy={s.accuracy} />
                 </td>
                 <td>{s.correct}</td>
                 <td>{s.total}</td>
@@ -603,44 +642,44 @@ export default function Analysis() {
         </>
       )}
 
-      <h2 className="p4-h2">{t("last14Heading")}</h2>
+      <h2 className="arch-title tw:mb-3 tw:mt-10">{t("last14Heading")}</h2>
       {last14.length === 0 ? (
         <p className="muted">{t("noActivity")}</p>
       ) : (
         <div>
           {last14.map((d) => (
-            <div key={d.date} style={{ display: "flex", alignItems: "center", gap: 8, margin: "4px 0" }}>
-              {/* UI/UX2 M41 — the 5-char "MM-DD" fragment no longer
-                  takes a fixed 96px; auto width with a 56px floor
-                  leaves the bar more room at 360px. */}
-              <span dir="ltr" style={{ width: "auto", minWidth: 56 }}>
+            <div key={d.date} className="tw:flex tw:min-h-11 tw:items-center tw:gap-3 tw:border-b tw:border-[var(--line2)]">
+              {/* The 5-char "MM-DD" fragment: auto width with a 56px
+                  floor leaves the bar more room at 360px. */}
+              <span dir="ltr" className="arch-num tw:min-w-14">
                 {d.date.slice(5)}
               </span>
-              {/* Step 2a — the bar is decorative: the fraction + attempts
-                  text beside it is the text alternative carrying the
-                  same data, so the bar is hidden from assistive tech. */}
-              <div className="p4-progress" style={{ flex: 1 }} aria-hidden="true">
-                <i style={{ "--p4-progress-value": d.total / maxDay } as CSSProperties} />
-              </div>
-              {/* Localization Pass 1 (RTL) — the fraction stays an
-                  isolated LTR span; the attempts count is a translated
-                  word, kept outside the span. */}
-              <span dir="ltr" className="p4-num">
+              {/* The bar is decorative: the fraction + attempts text
+                  beside it is the text alternative carrying the same
+                  data, so the bar is hidden from assistive tech. */}
+              <span className="arch-progress tw:flex-1" aria-hidden="true">
+                <i style={{ "--arch-progress-value": d.total / maxDay } as CSSProperties} />
+              </span>
+              {/* The fraction stays an isolated LTR span; the attempts
+                  count is a translated word, kept outside the span. */}
+              <span dir="ltr" className="arch-num">
                 {d.correct}/{d.total}
               </span>{" "}
-              ({d.attempts} {t("attempts")})
+              <span className="muted arch-num">
+                ({d.attempts} {t("attempts")})
+              </span>
             </div>
           ))}
         </div>
       )}
 
-      <h2 className="p4-h2">{t("mockHistoryHeading")}</h2>
+      <h2 className="arch-title tw:mb-3 tw:mt-10">{t("mockHistoryHeading")}</h2>
       {stats.mockHistory.length === 0 ? (
         <p className="muted">{t("noMocks")}</p>
       ) : (
         <>
           <p className="muted">{t("tableScrollHint")}</p>
-          <div className="p4-table-wrap">
+          <div className="arch-card-static tw:my-3 tw:p-3">
           <div className="table-scroll" role="region" aria-label={t("mockHistoryTableAria")} tabIndex={0}>
           <table>
           <thead>
@@ -667,7 +706,7 @@ export default function Analysis() {
                 }}
                 tabIndex={0}
                 role="button"
-                className="tw:transition-colors tw:hover:bg-[color-mix(in_srgb,var(--p4-violet-600)_8%,var(--card))]"
+                className="tw:transition-colors tw:hover:bg-[var(--surface2)] tw:motion-reduce:transition-none"
                 style={{ cursor: "pointer", height: 44 }}
                 title={t("clickDetailTitle")}
               >
@@ -691,13 +730,13 @@ export default function Analysis() {
         </>
       )}
 
-      <h2 className="p4-h2">{t("allAttemptsHeading")}</h2>
+      <h2 className="arch-title tw:mb-3 tw:mt-10">{t("allAttemptsHeading")}</h2>
       {recent.length === 0 ? (
         <p className="muted">{t("noAttemptsYet")}</p>
       ) : (
         <>
           <p className="muted">{t("tableScrollHint")}</p>
-          <div className="p4-table-wrap">
+          <div className="arch-card-static tw:my-3 tw:p-3">
           <div className="table-scroll" role="region" aria-label={t("allAttemptsTableAria")} tabIndex={0}>
           <table>
           <thead>
@@ -723,7 +762,7 @@ export default function Analysis() {
                 }}
                 tabIndex={0}
                 role="button"
-                className="tw:transition-colors tw:hover:bg-[color-mix(in_srgb,var(--p4-violet-600)_8%,var(--card))]"
+                className="tw:transition-colors tw:hover:bg-[var(--surface2)] tw:motion-reduce:transition-none"
                 style={{ cursor: "pointer", height: 44 }}
                 title={t("clickDetailTitle")}
               >
@@ -746,8 +785,8 @@ export default function Analysis() {
       )}
 
       {selected && (
-        <div className="card p4-card-static">
-          <h3>
+        <div className="arch-card-static tw:my-3">
+          <h3 className="arch-heading">
             {tf("attemptDetailHeading", {
               title: lri(selected.title),
               date: lri(formatStoredDate(selected.date, lang)),
@@ -771,7 +810,7 @@ export default function Analysis() {
               </>
             )}
             {" · "}
-            <button className="secondary" onClick={() => setSelected(null)}>
+            <button className="arch-btn-quiet" onClick={() => setSelected(null)}>
               {t("closeWord")}
             </button>
           </p>
@@ -783,7 +822,6 @@ export default function Analysis() {
                 {/* Step 2a (P1.1) — the 10-column item table gets the
                     same scroll region; it is the widest table on the site. */}
                 <p className="muted">{t("tableScrollHint")}</p>
-                <div className="p4-table-wrap">
                 <div className="table-scroll" role="region" aria-label={t("itemRecordsTableAria")} tabIndex={0}>
               <table>
                 <thead>
@@ -802,7 +840,7 @@ export default function Analysis() {
                 </thead>
                 <tbody>
                   {selected.itemRecords.map((r, i) => (
-                    <tr key={r.questionId} className="tw:transition-colors tw:hover:bg-[color-mix(in_srgb,var(--p4-violet-600)_8%,var(--card))]">
+                    <tr key={r.questionId} className="tw:transition-colors tw:hover:bg-[var(--surface2)] tw:motion-reduce:transition-none">
                       <td>{i + 1}</td>
                       {/* UI/UX2 M42 — the unbounded question/answer
                           columns get a 320px max-width + wrapping, so
@@ -821,13 +859,12 @@ export default function Analysis() {
                 </tbody>
               </table>
                 </div>
-                </div>
               </>
             ))}
         </div>
       )}
 
-      <h2 className="p4-h2">{t("yourDataHeading")}</h2>
+      <h2 className="arch-title tw:mb-3 tw:mt-10">{t("yourDataHeading")}</h2>
       <p className="muted">{t("yourDataBody")}</p>
       {/* Step 2b — last export/import dates: the panel already had
           export/import/delete; the missing piece was knowing WHEN the
@@ -841,9 +878,9 @@ export default function Analysis() {
           ? tf("lastImportLine", { date: lri(formatAppDateTime(new Date(lastImport), lang)) })
           : t("neverImported")}
       </p>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-        <button onClick={doExport}>{t("export")}</button>
-        <button className="secondary" onClick={() => fileRef.current?.click()}>
+      <div className="tw:flex tw:flex-wrap tw:gap-2">
+        <button className="arch-btn-primary" onClick={doExport}>{t("export")}</button>
+        <button className="arch-btn-quiet" onClick={() => fileRef.current?.click()}>
           {t("import")}
         </button>
         <input
@@ -858,7 +895,7 @@ export default function Analysis() {
           }}
         />
         <button
-          className="secondary"
+          className="arch-btn-quiet"
           onClick={() => {
             if (window.confirm(t("deleteAttemptsConfirm"))) {
               clearAttempts();

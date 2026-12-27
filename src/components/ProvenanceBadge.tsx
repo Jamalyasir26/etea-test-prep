@@ -3,7 +3,7 @@
 // provenance claimed). Localization Pass 1 — the badge label/detail
 // follow the site language via provenanceBadge(item, lang); the
 // component is a client component (it is only used from client pages).
-// Step 2a — renders through the semantic StatusBadge (text + icon +
+// UI/UX5 v2 — renders through the semantic StatusBadge (text + icon +
 // explanation; tone per meaning). The old .badge tone classes are gone
 // from this component: "official" is the only success-green tone,
 // concept-extracted uses the extracted tone, proxy/partial keep their

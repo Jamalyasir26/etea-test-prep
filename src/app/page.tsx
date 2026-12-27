@@ -1,26 +1,28 @@
 // Home — preparation dashboard (live numbers from real attempts only).
+// UI/UX5 v2 "The Arch": greeting + one-line state, arch gauge + next
+// action, today strip, subject mastery, revision forecast, week path,
+// explore list rows. Presentation only — every number below is derived
+// read-only from data this page already loaded (attempts, FSRS state,
+// plan state); no logic/storage changes.
 "use client";
 
-import { Fragment, useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import {
+  ArrowRight,
   BarChart3,
   BookOpen,
   CalendarDays,
-  Check,
   FileText,
-  Flame,
   GraduationCap,
   Layers,
   PenLine,
   ScrollText,
-  Target,
   type LucideIcon,
 } from "lucide-react";
 import {
   CORRECTIONS,
   CORRECTIONS_VERSION,
-  COUNTS,
   FLASHCARDS,
   NOTE_SUBJECTS,
   PATTERN_BANNER,
@@ -45,6 +47,7 @@ import {
   safeRead,
   safeWrite,
   type Attempt,
+  type DueForecastDay,
   type QuizSession,
   type Stats,
 } from "@/lib/tracking";
@@ -54,9 +57,19 @@ import { greetingKeyForHour, pickNextAction } from "@/lib/next-action";
 import { useLang } from "@/lib/i18n";
 import TutorHealth from "@/components/TutorHealth";
 import { TrackConfidenceBadge } from "@/components/StatusBadges";
-import { Card } from "@/components/ui/card";
-import { Skeleton } from "@/components/ui/skeleton";
-import { Counter, FadeIn, Magnetic, Reveal, Tilt } from "@/components/motion";
+import { FadeIn } from "@/components/motion";
+import {
+  ArchGauge,
+  ArchMark,
+  Eyebrow,
+  ForecastColumns,
+  ListRow,
+  MasteryBar,
+  PathNodes,
+  StreakChain,
+  type PathNode,
+  type StreakDay,
+} from "@/components/Arch";
 
 // Step 2a — the acknowledged correction-notice version. The stored
 // value is compared against CORRECTIONS_VERSION; a version bump
@@ -83,33 +96,16 @@ function localDaysAgo(dateIso: string, nowTs: number | null): number | null {
   );
 }
 
-const QUICK: {
-  href: string;
-  key: string;
-  descKey: string;
-  Icon: LucideIcon;
-  /** Step 3b-audit — dashboard subtitles derived from the visible
-   *  teaching-only counts, never hardcoded numbers. */
-  descParams?: Record<string, string | number>;
-}[] = [
-  // UI/UX3 (§A.3) — study flow first, ZamungKor prominent as the
-  // current preparation. The Tracks card leaves the home grid (it
-  // stays in the sidebar, the counts line, and /tracks).
-  { href: "/practice", key: "practice", descKey: "quickPracticeDesc", Icon: PenLine },
-  {
-    href: "/mock",
-    key: "mocks",
-    descKey: "quickMocksDesc",
-    Icon: FileText,
-    descParams: { mocks: VISIBLE_COUNTS.mocks },
-  },
-  { href: "/zamungkor", key: "zamungkor", descKey: "quickZamungkorDesc", Icon: ScrollText },
-  { href: "/flashcards", key: "flashcards", descKey: "quickFlashDesc", Icon: Layers },
-  { href: "/library", key: "library", descKey: "quickLibraryDesc", Icon: BookOpen },
-  { href: "/plan", key: "plan", descKey: "quickPlanDesc", Icon: CalendarDays },
-  { href: "/analysis", key: "analysis", descKey: "quickAnalysisDesc", Icon: BarChart3 },
-  { href: "/tutor", key: "tutor", descKey: "quickTutorDesc", Icon: GraduationCap },
-];
+const EXPLORE_ICONS: Record<string, LucideIcon> = {
+  "/practice": PenLine,
+  "/mock": FileText,
+  "/zamungkor": ScrollText,
+  "/flashcards": Layers,
+  "/library": BookOpen,
+  "/plan": CalendarDays,
+  "/analysis": BarChart3,
+  "/tutor": GraduationCap,
+};
 
 export default function Home() {
   const { t, tf, lang } = useLang();
@@ -125,9 +121,11 @@ export default function Home() {
   const [planDone, setPlanDone] = useState(0);
   const [planState, setPlanState] = useState<Record<string, boolean>>({});
   const [dueCards, setDueCards] = useState(0);
-  // UI/UX Program 4 (§6.1) — upcoming revision counts (due tomorrow /
-  // next 7 days) from stored FSRS dueAt values; see the effect below.
-  const [upcoming, setUpcoming] = useState({ tomorrow: 0, week: 0 });
+  // UI/UX5 — per-day revision forecast (forecast[0] = today: new +
+  // already due; [1] = tomorrow; [1..7] = the next 7 calendar days),
+  // from the same read-only FSRS conversion as before. Null until
+  // mount so the forecast columns show their skeleton, never zeros.
+  const [forecast, setForecast] = useState<DueForecastDay[] | null>(null);
   const [buckets, setBuckets] = useState({ fresh: 0, due: 0 });
   const [resumeSession, setResumeSession] = useState<QuizSession | null>(null);
   const [pattern, setPattern] = useState("B");
@@ -152,21 +150,15 @@ export default function Home() {
     const now = new Date();
     setDueCards(countDueFlashcards(FLASHCARDS, now));
     setBuckets(countFlashcardBuckets(FLASHCARDS, now));
-    // UI/UX Program 4 (§6.1) — upcoming revision, real counts only:
-    // the same read-only in-memory FSRS conversion the buckets use
-    // (never writes/migrates storage), then the existing forecastDue
-    // helper over stored dueAt values. forecast[0] is today (new +
-    // already due), [1] is tomorrow, [1..7] the next 7 calendar days.
+    // Upcoming revision, real counts only: the same read-only
+    // in-memory FSRS conversion the buckets use (never
+    // writes/migrates storage), then forecastDue over stored dueAt.
     const flashState = convertFlashStateToFsrs(
       loadFlashState() as unknown as Record<string, unknown>,
       FLASHCARDS,
       now,
     ).state;
-    const forecast = forecastDue(FLASHCARDS, flashState, now, 8);
-    setUpcoming({
-      tomorrow: forecast[1]?.due ?? 0,
-      week: forecast.slice(1).reduce((sum, d) => sum + d.due, 0),
-    });
+    setForecast(forecastDue(FLASHCARDS, flashState, now, 8));
     // Step 2a — the most recently started live session, if any, for
     // the genuine Resume action (never a fabricated one).
     setResumeSession(liveSessions()[0] ?? null);
@@ -287,10 +279,11 @@ export default function Home() {
         nowTs,
       })
     : null;
-  // Secondary actions: the existing three-action pool (resume-or-
-  // practice, cards-or-mock by variant, plan) minus whichever href
-  // equals the primary's, first two kept.
-  const secondaryActions = nextAction
+  // ONE quiet secondary (UI/UX5 hero): the existing three-action
+  // pool (resume-or-practice, cards-or-mock by variant, plan) minus
+  // whichever href equals the primary's, first kept — so a live
+  // session that is not the primary stays reachable as the secondary.
+  const secondaryAction = nextAction
     ? [
         resumeAction
           ? { href: resumeAction.href, label: resumeAction.label }
@@ -302,20 +295,17 @@ export default function Home() {
           href: "/plan",
           label: returning ? t("startHereContinuePlan") : t("startHerePlan"),
         },
-      ]
-        .filter((a) => a.href !== nextAction.href)
-        .slice(0, 2)
-    : [];
+      ].find((a) => a.href !== nextAction.href) ?? null
+    : null;
 
-  // UI/UX Program 4 (§6.1) — dashboard additions, every number sourced
-  // from data already loaded above (no new storage reads/writes):
-  // questionsToday = MCQ questions (quiz+mock, the totalQuestions
-  // definition; flashcard self-ratings excluded) in attempts whose
-  // LOCAL day is today; mocksAttempted = distinct VISIBLE mocks with
-  // a stored mock attempt; planPct = the existing planDone/63 stat.
-  // Plan-tasks-today is NOT shown: plan state stores no completion
-  // timestamps and the 3/6/12-week pacing is not persisted, so a
-  // "today's plan" figure cannot be derived honestly.
+  // Dashboard numbers, every one sourced from data already loaded
+  // above (no new storage reads/writes): questionsToday = MCQ
+  // questions (quiz+mock, the totalQuestions definition; flashcard
+  // self-ratings excluded) in attempts whose LOCAL day is today;
+  // mocksAttempted = distinct VISIBLE mocks with a stored mock
+  // attempt. Overall preparation (arch gauge) = plan tasks + mocks
+  // attempted over their real denominators (63 + visible mocks) —
+  // the prototype's combined figure, no invented weighting.
   const questionsToday =
     nowTs === null
       ? 0
@@ -333,227 +323,199 @@ export default function Home() {
       .filter((a) => a.kind === "mock" && a.mockId && visibleMockIds.has(a.mockId))
       .map((a) => a.mockId),
   ).size;
-  const planPct = Math.round((planDone / 63) * 100);
+  const overallDone = planDone + mocksAttempted;
+  const overallTotal = 63 + VISIBLE_COUNTS.mocks;
 
-  // UI/UX3 (§A.3) — check lines per dashboard card: the check means
-  // "included/available", never "answer correct", and the text
-  // carries the meaning without the icon. Values derive at render
-  // from data already on the page; before stats load only the
-  // static lines show (no fake numbers), live lines appear with
-  // stats. cardFlashDue (not a third cardsDueNew) and
-  // cardPlanRemaining (not a third nextTask site) keep the
-  // UI/UX2 M01/SW13 two-site pins honest.
-  function checkLinesFor(href: string): ReactNode[] {
-    switch (href) {
-      case "/practice":
-        return stats
-          ? [
-              tf("cardSubjectsCount", { n: BANK_KEYS.length }),
-              weakest
-                ? tf("cardPracticeWeak", {
-                    subject: weakest.subject,
-                    accuracy: Math.round(weakest.accuracy),
-                  })
-                : t("cardPracticeFresh"),
-            ]
-          : [tf("cardSubjectsCount", { n: BANK_KEYS.length })];
-      case "/mock":
-        return stats
-          ? [
-              lastMock
-                ? tf("cardLastMock", {
-                    correct: lastMock.correct,
-                    total: lastMock.total,
-                  })
-                : t("cardNoMockYet"),
-              t("cardMocksTrusted"),
-            ]
-          : [t("cardMocksTrusted")];
-      case "/zamungkor":
-        return [
-          tf("cardZamCurrent", {
-            n: VISIBLE_MOCKS.filter((m) => m.variant === "891").length,
-          }),
-          t("cardZamPrevious"),
-        ];
-      case "/flashcards":
-        return stats
-          ? [
-              tf("cardFlashDue", { due: buckets.due, fresh: buckets.fresh }),
-              tf("cardFlashReviewed", { n: stats.flashReviewed }),
-            ]
-          : [];
-      case "/library":
-        return [
-          tf("cardLibrarySubjects", {
-            subjects: NOTE_SUBJECTS.length,
-            notes: COUNTS.notes,
-          }),
-          t("cardLibraryRecall"),
-        ];
-      case "/plan":
-        return stats
-          ? [
-              <Fragment key="plan-done">
-                <span dir="ltr">{planDone} / 63</span> {t("planTasksDone")}
-              </Fragment>,
-              planDone === 63
-                ? t("planComplete")
-                : tf("cardPlanRemaining", { n: 63 - planDone }),
-            ]
-          : [];
-      case "/analysis":
-        return stats
-          ? [
-              stats.hasData
-                ? tf("cardAccuracy", { accuracy: Math.round(stats.accuracy) })
-                : t("accuracyNoData"),
-              tf("homeStreakLine", { n: stats.streakDays }),
-            ]
-          : [];
-      case "/tutor":
-        return [t("cardTutorLibrary"), t("cardTutorAskBar")];
-      default:
-        return [];
+  // Streak chain (Mon–Sun of the current local week): a past day is
+  // "done" only when a real attempt (any kind, the streak rule)
+  // falls on it; today is ringed; later days are upcoming. Derived
+  // read-only from the attempt dates already loaded.
+  const streakDays: StreakDay[] = (() => {
+    if (nowTs === null) return Array<StreakDay>(7).fill("upcoming");
+    const studied = new Set(
+      attempts
+        .map((a) => new Date(a.date))
+        .filter((d) => !Number.isNaN(d.getTime()))
+        .map((d) => localDayKey(d)),
+    );
+    const today = new Date(nowTs);
+    const todayIdx = (today.getDay() + 6) % 7; // Monday = 0
+    const monday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - todayIdx);
+    return Array.from({ length: 7 }, (_, i): StreakDay => {
+      if (i === todayIdx) return "today";
+      if (i > todayIdx) return "upcoming";
+      const d = new Date(monday.getFullYear(), monday.getMonth(), monday.getDate() + i);
+      return studied.has(localDayKey(d)) ? "done" : "upcoming";
+    });
+  })();
+
+  // Subject mastery rows: subjects with real per-subject data, most
+  // practised first, up to 6 — with the weakest subject always
+  // included (it carries the amber bar + Practise action, folding
+  // the old weak-areas panel into this one list).
+  const masteryRows = (() => {
+    if (!stats) return [];
+    const rows = Object.entries(stats.perSubject)
+      .filter(([, v]) => v.total > 0)
+      .map(([subject, v]) => ({ subject, accuracy: v.accuracy, total: v.total }))
+      .sort((a, b) => b.total - a.total || a.accuracy - b.accuracy);
+    const top = rows.slice(0, 6);
+    if (weakest && !top.some((r) => r.subject === weakest.subject)) {
+      const weakRow = rows.find((r) => r.subject === weakest.subject);
+      if (weakRow) top.splice(top.length - 1, 1, weakRow);
     }
-  }
+    return top;
+  })();
+
+  // Week path: the 7 plan days of the current week of the 21-day
+  // plan. Current day = first day whose tasks are not all done
+  // (read-only scan of stored plan state); a day is "done" only
+  // when every task is checked, the current day is ringed, the
+  // rest upcoming. All 21 done → last week, all done.
+  const planDayDone = PLAN21.map(([dayLabel, tasks]) =>
+    tasks.every((task) => planState[planTaskId(dayLabel, task[0], task[1])]),
+  );
+  const firstOpenDay = planDayDone.indexOf(false);
+  const currentPlanDay = firstOpenDay === -1 ? PLAN21.length : firstOpenDay + 1;
+  const weekStart = Math.floor((currentPlanDay - 1) / 7) * 7;
+  const weekNodes: PathNode[] = PLAN21.slice(weekStart, weekStart + 7).map((_, i) => {
+    const day = weekStart + i + 1;
+    const state = planDayDone[day - 1]
+      ? "done"
+      : day === currentPlanDay && firstOpenDay !== -1
+        ? "current"
+        : "upcoming";
+    return {
+      state,
+      label:
+        state === "current"
+          ? `${t("dayWord")} ${day} · ${t("todayWord")}`
+          : `${t("dayWord")} ${day}`,
+      number: day,
+      href: "/plan",
+      ariaLabel: `${t("dayWord")} ${day}`,
+    };
+  });
+
+  // Forecast columns: today + the next 6 days, weekday names from
+  // the forecast's own local dates (Latin numerals in every
+  // language, matching the app's tabular-number convention).
+  const locale = lang === "ur" ? "ur-PK-u-nu-latn" : "en-GB";
+  const dateEyebrow =
+    nowTs === null
+      ? null
+      : new Intl.DateTimeFormat(locale, {
+          weekday: "long",
+          day: "numeric",
+          month: "long",
+        }).format(new Date(nowTs));
+  const forecastDays = (forecast ?? []).slice(0, 7).map((d, i) => {
+    const [y, m, dd] = d.date.split("-").map(Number);
+    return {
+      label:
+        i === 0
+          ? t("todayWord")
+          : new Intl.DateTimeFormat(locale, { weekday: "short" }).format(
+              new Date(y, m - 1, dd),
+            ),
+      value: d.due,
+      today: i === 0,
+    };
+  });
+  const dueTomorrowCount = forecast?.[1]?.due ?? 0;
+  const dueWeekCount = (forecast ?? []).slice(1).reduce((sum, d) => sum + d.due, 0);
+
+  // Explore rows: 8 destinations, real meta from derived counts /
+  // live state (never hardcoded numbers; static meta only where the
+  // count itself is the derived value).
+  const exploreRows: { href: string; title: string; meta: string }[] = [
+    {
+      href: "/practice",
+      title: t("practice"),
+      meta: `${VISIBLE_COUNTS.total.toLocaleString("en-US")} · ${tf("cardSubjectsCount", { n: BANK_KEYS.length })}`,
+    },
+    {
+      href: "/mock",
+      title: t("mocks"),
+      meta: tf("quickMocksDesc", { mocks: VISIBLE_COUNTS.mocks }),
+    },
+    {
+      href: "/zamungkor",
+      title: t("zamungkor"),
+      meta: tf("cardZamCurrent", {
+        n: VISIBLE_MOCKS.filter((m) => m.variant === "891").length,
+      }),
+    },
+    {
+      href: "/flashcards",
+      title: t("flashcards"),
+      meta: stats
+        ? tf("cardFlashReviewed", { n: stats.flashReviewed })
+        : t("quickFlashDesc"),
+    },
+    {
+      href: "/library",
+      title: t("library"),
+      meta: tf("cardLibrarySubjects", {
+        subjects: NOTE_SUBJECTS.length,
+        notes: VISIBLE_COUNTS.notes,
+      }),
+    },
+    {
+      href: "/plan",
+      title: t("plan"),
+      meta: !stats
+        ? t("quickPlanDesc")
+        : firstOpenDay === -1
+          ? t("planComplete")
+          : `${t("dayWord")} ${tf("ofCount", { a: currentPlanDay, b: PLAN21.length })}`,
+    },
+    { href: "/analysis", title: t("analysis"), meta: t("quickAnalysisDesc") },
+    { href: "/tutor", title: t("tutor"), meta: t("quickTutorDesc") },
+  ];
 
   const p = PATTERNS[pattern];
+  const sectionHead = "tw:flex tw:items-baseline tw:justify-between tw:gap-4";
+  const quietLink =
+    "tw:-my-3 tw:inline-flex tw:min-h-11 tw:flex-none tw:items-center tw:px-1 tw:text-[13px] tw:font-semibold tw:text-[var(--teal-strong)] tw:no-underline tw:dark:text-[var(--teal)]";
+
   return (
     <div>
-      {/* UI/UX Program 4 (DESIGN.md §3.3) — hero band: greeting, the
-          pinned h1, the exact derived counts line, streak glass chip,
-          and the next-action recommendation (primary CTA gradient +
-          Magnetic on desktop pointers, secondary glass links). Two
-          decorative orbs (desktop only, CSS float) + gradient drift
-          live in .p4-hero; reduced motion stills both. The corrections
-          alert stays BELOW the hero with unchanged semantics. */}
-      <section className="p4-hero">
-        <div className="p4-hero-orb p4-hero-orb-violet" aria-hidden="true" />
-        <div className="p4-hero-orb p4-hero-orb-teal" aria-hidden="true" />
-      {/* Localization Pass 1 (RTL) — the site name is a proper name kept
-          in English; isolated LTR so it cannot reorder in RTL mode.
-          UI/UX3 (§A.1) — demoted to an eyebrow line (span byte-identical,
-          only the wrapper tag changed) above the greeting + question. */}
-      <p className="tw:m-0 tw:text-sm tw:font-medium tw:text-[var(--p4-on-gradient-2)]">
-        <span dir="ltr">ETEA Prep Library — KP Government Jobs</span>
-      </p>
-      {/* UI/UX3 (§A.1) — mount-gated greeting (device-local hour, no
-          name: there is no account/profile name to show) with reserved
-          height so the line appearing causes no shift. The streak chip
-          sits beside it once stats load, only at streakDays >= 1 —
-          never a fake "0-day streak" boast. Program 4: glass chip with
-          an amber flame (aria-hidden icon: amber on light hero worst stop is 4.27:1, non-text AA; never amber text there). */}
-      <div className="tw:mt-2 tw:flex tw:flex-wrap tw:items-center tw:gap-2">
-        <p className="tw:m-0 tw:min-h-6 tw:text-base tw:font-medium tw:text-[var(--p4-on-gradient)]">
-          {hour !== null ? t(greetingKeyForHour(hour)) : null}
-        </p>
-        {stats && stats.streakDays >= 1 && (
-          <span className="p4-chip">
-            <Flame className="tw:size-4 tw:shrink-0 tw:text-[var(--amber)]" aria-hidden="true" />
-            {tf("homeStreakLine", { n: stats.streakDays })}
-          </span>
-        )}
-      </div>
-      <h1 className="tw:text-3xl tw:font-bold">{t("homeLaunchQuestion")}</h1>
-      <p className="tw:text-[var(--p4-on-gradient)]">
-        {tf("homeIntro", {
-          total: COUNTS.total,
-          notes: COUNTS.notes,
-          cards: COUNTS.cards,
-          tracks: VISIBLE_COUNTS.tracks,
-          mocks: VISIBLE_COUNTS.mocks,
-        })}
-      </p>
-      {/* Step 3a — the counts above are the VISIBLE teaching scope;
-          the note states it plainly. */}
-      <p className="tw:m-0 tw:text-sm tw:text-[var(--p4-on-gradient-2)]">{t("teachingOnlyNote")}</p>
-
-      {/* Step 2a — "Start here": the dominant first card. UI/UX3
-          (§A.2/§E.1) — transformed into the next-step card: ONE
-          primary recommendation with its reason line, plus two
-          secondaries from the existing three-action pool. Rendered
-          only once stats load, so it never flashes the wrong variant;
-          before mount a same-geometry skeleton reserves the space.
-          Program 4 moves it inside the hero (next-action logic in
-          next-action.ts is untouched). */}
-      {stats && nextAction ? (
-        <div className="tw:mt-5 tw:border-t tw:border-[rgb(255_255_255/0.2)] tw:pt-5">
-          <h2 className="p4-h2 tw:m-0">{t("startHereHeading")}</h2>
-          <p className="tw:m-0 tw:mt-1 tw:text-[var(--p4-on-gradient-2)]">{returning ? t("startHereReturning") : t("startHereFresh")}</p>
-          {/* UI/UX3 (§E.1) — why this action, under the sub-line. The
-              resume title is the existing label verbatim; other titles
-              and the reason render via t/tf keys from next-action.ts. */}
-          <p className="tw:flex tw:items-start tw:gap-2">
-            <Target className="tw:mt-0.5 tw:size-5 tw:shrink-0 tw:text-[var(--amber)]" aria-hidden="true" />
-            <span className="tw:min-w-0">
-              {tf(nextAction.reasonKey, nextAction.reasonParams ?? {})}
-              {nextAction.reasonText && (
+      {/* 1 · Greeting: eyebrow date, display greeting, one-line state
+          (due/new · streak). No explanatory paragraph. Before mount
+          the launch question holds the display line (same geometry,
+          SSR-stable) and the state line reserves its height. */}
+      <FadeIn delay={0}>
+        <Eyebrow className="tw:min-h-[14px]">{dateEyebrow ?? " "}</Eyebrow>
+        <h1 className="arch-display tw:mt-2">
+          {hour !== null ? t(greetingKeyForHour(hour)) : t("homeLaunchQuestion")}
+        </h1>
+        <p className="arch-body tw:m-0 tw:mt-1.5 tw:min-h-[22px] tw:text-[var(--muted)]">
+          {stats ? (
+            <>
+              <span dir="auto">
+                {tf("cardsDueNew", { due: buckets.due, fresh: buckets.fresh })}
+              </span>
+              {stats.streakDays >= 1 && (
                 <>
-                  {" "}
-                  <span dir="auto">{nextAction.reasonText}</span>
+                  {" · "}
+                  <span dir="auto">{tf("homeStreakLine", { n: stats.streakDays })}</span>
                 </>
               )}
-            </span>
-          </p>
-          {/* UI/UX2 M15 — the actions share one flex row (gap + wrap)
-              instead of one paragraph, so no action strands alone on
-              a line at 360px. Primary first: Program 4 CTA gradient
-              pill inside Magnetic (desktop pointer:fine only; the
-              wrapper is transform-only, focus/Enter unaffected). */}
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <Magnetic>
-              <Link className="p4-btn-primary" href={nextAction.href}>
-                <span dir="auto">
-                  {nextAction.title ??
-                    tf(nextAction.titleKey ?? "", nextAction.titleParams ?? {})}
-                </span>
-              </Link>
-            </Magnetic>
-            {secondaryActions.map((a) => (
-              <Link key={a.href} className="p4-btn-ghost" href={a.href}>
-                <span dir="auto">{a.label}</span>
-              </Link>
-            ))}
-          </div>
-          <p className="tw:mb-0 tw:text-[var(--p4-on-gradient-2)]">
-            <span dir="auto">
-              {tf("cardsDueNew", { due: buckets.due, fresh: buckets.fresh })}
-            </span>
-            {nextTask ? (
-              <>
-                {" · "}
-                {t("planNextLabel")}{" "}
-                <span dir="auto">{nextTask}</span>
-              </>
-            ) : (
-              <>
-                {" · "}
-                {t("planComplete")}
-              </>
-            )}
-          </p>
-        </div>
-      ) : (
-        <div
-          aria-hidden="true"
-          className="tw:mt-5 tw:min-h-48 tw:border-t tw:border-[rgb(255_255_255/0.2)] tw:pt-5"
-        >
-          <div className="tw:h-6 tw:w-40 tw:max-w-full tw:rounded-lg tw:bg-white/15" />
-          <div className="tw:mt-3 tw:h-4 tw:w-64 tw:max-w-full tw:rounded-lg tw:bg-white/15" />
-          <div className="tw:mt-4 tw:h-11 tw:w-48 tw:max-w-full tw:rounded-full tw:bg-white/15" />
-        </div>
-      )}
-      </section>
+            </>
+          ) : null}
+        </p>
+      </FadeIn>
 
       {/* Step 2a — correction notice, versioned acknowledgement. Full
-          on first visit (or after a version bump); compact + reopen
-          control once acknowledged. The notice is NEVER removed: the
-          compact form keeps the heading, the pattern banner, and a
-          control that reopens the full text. */}
-      {!correctionsAcked || correctionsExpanded ? (
-        <div className="alert red tw:rounded-[20px] tw:shadow-[var(--p4-shadow-card)]">
-          <b>{t("correctionsHeading")}</b>
+          on first visit (or after a version bump); once acknowledged
+          it becomes a quiet note + disclosure. The notice is NEVER
+          removed and its wording is verbatim. */}
+      {!correctionsAcked ? (
+        <div className="arch-note arch-note-warning tw:mt-6">
+          <p className="tw:m-0">
+            <b>{t("correctionsHeading")}</b>
+          </p>
           <ul>
             {CORRECTIONS.map((c) => (
               // Factual correction statements stay English (precision) and
@@ -568,346 +530,325 @@ export default function Home() {
               <span dir="ltr">{PATTERN_BANNER}</span>
             </b>
           </p>
-          {correctionsAcked ? (
-            <p>
-              <button className="secondary" onClick={() => setCorrectionsExpanded(false)}>
-                {t("correctionsShowCompact")}
-              </button>
-            </p>
-          ) : (
-            <p>
-              <button onClick={acknowledgeCorrections}>{t("correctionsAck")}</button>
-            </p>
-          )}
-        </div>
-      ) : (
-        <div className="alert red tw:rounded-[20px] tw:shadow-[var(--p4-shadow-card)]">
-          {/* UI/UX2 M14 — compact form: the button sits in its own
-              paragraph (as the full form does), so it never wraps
-              mid-paragraph flush against the banner text at 360px. */}
-          <b>{t("correctionsHeading")}</b>{" "}
-          <span dir="ltr">{PATTERN_BANNER}</span>
-          <p>
-            <button className="secondary" onClick={() => setCorrectionsExpanded(true)}>
-              {t("correctionsShowFull")}
+          <p className="tw:mb-0">
+            <button type="button" className="arch-btn-primary" onClick={acknowledgeCorrections}>
+              {t("correctionsAck")}
             </button>
           </p>
         </div>
+      ) : (
+        <div className="arch-note tw:mt-6">
+          <p className="tw:m-0">
+            <b>{t("correctionsHeading")}</b>{" "}
+            <span dir="ltr">{PATTERN_BANNER}</span>
+          </p>
+          <details
+            className="arch-disclosure tw:mt-2"
+            open={correctionsExpanded}
+            onToggle={(e) => setCorrectionsExpanded(e.currentTarget.open)}
+          >
+            <summary>{t("correctionsShowFull")}</summary>
+            <ul>
+              {CORRECTIONS.map((c) => (
+                <li key={c} dir="ltr">
+                  {c}
+                </li>
+              ))}
+            </ul>
+            <p className="tw:mb-0">
+              <button
+                type="button"
+                className="arch-btn-quiet"
+                onClick={() => setCorrectionsExpanded(false)}
+              >
+                {t("correctionsShowCompact")}
+              </button>
+            </p>
+          </details>
+        </div>
       )}
 
-      {/* UI/UX3 (§A.3) — dashboard card grid: 8 large rounded cards
-          (icon square, title, desc, check list, dark pill CTA pinned
-          to the card bottom). The whole card is not a link — text
-          stays selectable and the CTA is the one clear 44px target,
-          uniquely labelled per card. 1 column at 360/390/430px. */}
-      <h2 className="p4-h2">{t("dashboard")}</h2>
-      <div className="tw:grid tw:grid-cols-1 tw:gap-4 tw:sm:grid-cols-2 tw:xl:grid-cols-3">
-        {QUICK.map((q, i) => {
-          const lines = checkLinesFor(q.href);
-          return (
-            <FadeIn key={q.href} delay={i * 0.04} className="tw:h-full tw:min-w-0">
-              {/* UI/UX Program 4 (A9): desktop pointer:fine tilt (max
-                  4deg, spring return); touch/reduced-motion render the
-                  plain card. ZamungKor is the featured card: gradient
-                  border (the page's only one) + the kept 891 pill. */}
-              <Tilt className="tw:h-full tw:min-w-0">
-              <Card
-                className="p4-card tw:h-full tw:min-w-0 tw:gap-3 tw:p-5 tw:break-words"
-                style={
-                  q.href === "/zamungkor"
-                    ? {
-                        border: "1px solid transparent",
-                        background:
-                          "linear-gradient(var(--card), var(--card)) padding-box, var(--p4-gradient-cta) border-box",
-                      }
-                    : undefined
-                }
-              >
-                <div className="p4-icon-tile">
-                  <q.Icon className="tw:size-6" aria-hidden="true" />
-                </div>
-                <p className="tw:m-0 tw:flex tw:flex-wrap tw:items-center tw:gap-2">
-                  <span dir="auto" className="tw:min-w-0 tw:text-lg tw:font-semibold">
-                    {t(q.key)}
-                  </span>
-                  {q.href === "/zamungkor" && (
-                    <span className="sbadge sbadge-info">
-                      <span dir="ltr">891</span>
-                    </span>
-                  )}
-                </p>
-                <p className="tw:m-0 tw:min-w-0 tw:text-sm tw:text-muted-foreground">
-                  {q.descParams ? tf(q.descKey, q.descParams) : t(q.descKey)}
-                </p>
-                {lines.length > 0 && (
-                  <ul className="tw:m-0 tw:flex tw:list-none tw:flex-col tw:gap-1.5 tw:p-0">
-                    {lines.map((line, li) => (
-                      <li key={li} className="tw:flex tw:items-start tw:gap-2 tw:text-sm">
-                        <Check
-                          className="tw:mt-0.5 tw:size-4 tw:shrink-0 tw:text-[#1e7d46] tw:dark:text-[#4cc38a]"
-                          aria-hidden="true"
-                        />
-                        <span className="tw:min-w-0 tw:break-words">{line}</span>
-                      </li>
-                    ))}
-                  </ul>
+      {/* 2 · Hero: arch gauge (overall preparation) beside the ONE
+          next action. Skeletons reserve the geometry before stats
+          load, so no zero/flash variant ever shows. */}
+      {stats && nextAction ? (
+        <div className="tw:mt-6 tw:grid tw:gap-4 tw:md:grid-cols-2 tw:md:gap-5">
+          <FadeIn delay={0.04} className="tw:h-full tw:min-w-0">
+            <div className="arch-card-static tw:h-full">
+              <Eyebrow>{t("overallPreparation")}</Eyebrow>
+              <ArchGauge
+                className="tw:mt-3"
+                value={overallTotal ? overallDone / overallTotal : 0}
+                label={t("overallPreparation")}
+                caption={tf("ofCount", { a: overallDone, b: overallTotal })}
+                lines={[
+                  { label: t("plan"), value: `${planDone} / 63` },
+                  {
+                    label: t("mocks"),
+                    value: `${mocksAttempted} / ${VISIBLE_COUNTS.mocks}`,
+                  },
+                ]}
+              />
+            </div>
+          </FadeIn>
+          <FadeIn delay={0.08} className="tw:h-full tw:min-w-0">
+            {/* Solid teal in light; surface + teal CTA in dark. */}
+            <div className="arch-card-static tw:flex tw:h-full tw:flex-col tw:border-[var(--teal)] tw:bg-[var(--teal)] tw:text-[var(--on-teal)] tw:dark:border-[var(--line)] tw:dark:bg-[var(--card)] tw:dark:text-[var(--ink)]">
+              <Eyebrow className="tw:text-[var(--teal-tint2)] tw:dark:text-[var(--muted)]">
+                {t("nextAction")}
+              </Eyebrow>
+              {/* The reason is the card's statement (verbatim from
+                  next-action.ts); the CTA below carries the action
+                  label, so nothing repeats. */}
+              <h2 className="arch-title tw:mt-2.5 tw:text-[23px] tw:leading-[29px]">
+                {tf(nextAction.reasonKey, nextAction.reasonParams ?? {})}
+                {nextAction.reasonText && (
+                  <>
+                    {" "}
+                    <span dir="auto">{nextAction.reasonText}</span>
+                  </>
                 )}
-                <Link href={q.href} className="p4-btn-primary tw:mt-auto tw:w-full">
-                  {tf("homeCardOpen", { title: t(q.key) })}
-                </Link>
-              </Card>
-              </Tilt>
-            </FadeIn>
-          );
-        })}
-      </div>
-
-      {/* UI/UX Program 4 (§6.1) — dashboard additions, REAL data only:
-          daily progress (MCQ questions attempted today, local day),
-          overall preparation (plan % + distinct visible mocks
-          attempted), upcoming revision (due now + due tomorrow /
-          next 7 days from stored FSRS dueAt). No composite score, no
-          invented daily goal (none is stored), so the daily card has
-          no progress bar — the bar lives on overall, whose 63-task
-          denominator is real. Reveal below the fold; skeletons match
-          the card geometry before stats load. */}
-      {stats ? (
-        <Reveal className="tw:mt-6">
-          <div className="tw:grid tw:grid-cols-1 tw:gap-4 tw:md:grid-cols-3">
-            <Card className="p4-card-static tw:h-full tw:min-w-0 tw:gap-2 tw:p-5">
-              <h3 className="p4-h3 tw:m-0">{t("dailyProgress")}</h3>
-              <p className="tw:m-0 tw:text-3xl tw:font-bold">
-                <Counter value={questionsToday} />
-              </p>
-              <p className="tw:m-0 tw:text-sm tw:text-muted-foreground">
-                {tf("questionsToday", { n: questionsToday })}
-              </p>
-              <p className="tw:m-0 tw:text-xs tw:text-muted-foreground">
-                {tf("navDueBadge", { n: dueCards })}
-              </p>
-            </Card>
-            <Card className="p4-card-static tw:h-full tw:min-w-0 tw:gap-2 tw:p-5">
-              <h3 className="p4-h3 tw:m-0">{t("overallProgress")}</h3>
-              <p className="tw:m-0 tw:text-3xl tw:font-bold">
-                <Counter value={planPct} format={(n) => `${Math.round(n)}%`} />
-              </p>
-              <div
-                className="p4-progress tw:mt-1"
-                role="progressbar"
-                aria-valuenow={planDone}
-                aria-valuemin={0}
-                aria-valuemax={63}
-                aria-label={`${t("planProgressLabel")}: ${planDone} / 63`}
+              </h2>
+              <div className="tw:min-h-[22px] tw:flex-1" />
+              <Link
+                href={nextAction.href}
+                className="arch-btn-primary tw:min-h-[52px] tw:w-full tw:bg-[var(--on-teal)] tw:text-[15px] tw:font-[650] tw:text-[var(--teal-strong)] tw:dark:bg-[var(--teal)] tw:dark:text-[var(--on-teal)]"
               >
-                <i
-                  style={{ "--p4-progress-value": planDone / 63 } as CSSProperties}
-                />
-              </div>
-              <p className="tw:m-0 tw:text-sm tw:text-muted-foreground">
-                <span dir="ltr">{planDone} / 63</span> {t("planTasksDone")}
-              </p>
-              <p className="tw:m-0 tw:text-xs tw:text-muted-foreground">
-                {t("mocks")}{" "}
-                <span dir="ltr">
-                  {mocksAttempted} / {VISIBLE_COUNTS.mocks}
+                <span dir="auto">
+                  {nextAction.title ??
+                    tf(nextAction.titleKey ?? "", nextAction.titleParams ?? {})}
                 </span>
-              </p>
-            </Card>
-            <Link
-              href="/flashcards"
-              className="tw:block tw:h-full tw:min-w-0"
-              style={{ textDecoration: "none", color: "inherit" }}
-            >
-              <Card className="p4-card tw:h-full tw:min-w-0 tw:gap-2 tw:p-5">
-                <h3 className="p4-h3 tw:m-0">{t("upcomingRevision")}</h3>
-                <p className="tw:m-0 tw:text-3xl tw:font-bold">
-                  <Counter value={dueCards} />
-                </p>
-                <p className="tw:m-0 tw:text-sm tw:text-muted-foreground">
-                  {t("cardsDueLabel")}
-                </p>
-                <p className="tw:m-0 tw:text-xs tw:text-muted-foreground">
-                  {tf("dueTomorrow", { n: upcoming.tomorrow })}
-                </p>
-                <p className="tw:m-0 tw:text-xs tw:text-muted-foreground">
-                  {tf("dueThisWeek", { n: upcoming.week })}
-                </p>
-              </Card>
-            </Link>
-          </div>
-        </Reveal>
+                <ArrowRight className="shell-flip-rtl tw:size-[18px] tw:flex-none" aria-hidden="true" />
+              </Link>
+              {secondaryAction && (
+                <Link
+                  href={secondaryAction.href}
+                  className="tw:mt-2 tw:inline-flex tw:min-h-11 tw:items-center tw:self-center tw:px-3.5 tw:text-[13px] tw:font-semibold tw:text-inherit tw:underline tw:underline-offset-[3px] tw:opacity-90"
+                >
+                  <span dir="auto">{secondaryAction.label}</span>
+                </Link>
+              )}
+            </div>
+          </FadeIn>
+        </div>
       ) : (
-        <div
-          aria-hidden="true"
-          className="tw:mt-6 tw:grid tw:grid-cols-1 tw:gap-4 tw:md:grid-cols-3"
-        >
-          {[0, 1, 2].map((i) => (
-            <Card key={i} className="p4-card-static tw:h-full tw:min-w-0 tw:gap-2 tw:p-5">
-              <Skeleton className="tw:h-6 tw:w-36 tw:max-w-full" />
-              <Skeleton className="tw:h-9 tw:w-20" />
-              <Skeleton className="tw:h-4 tw:w-40 tw:max-w-full" />
-              <Skeleton className="tw:h-3 tw:w-32 tw:max-w-full" />
-            </Card>
+        <div className="tw:mt-6 tw:grid tw:gap-4 tw:md:grid-cols-2 tw:md:gap-5" aria-busy="true">
+          <p role="status" className="tw:sr-only">
+            {t("statsLoading")}
+          </p>
+          {[0, 1].map((i) => (
+            <div key={i} aria-hidden="true" className="arch-card-static tw:min-h-[320px]">
+              <div className="arch-skeleton tw:h-4 tw:w-36 tw:max-w-full" />
+              <div className="arch-skeleton tw:mx-auto tw:mt-6 tw:h-44 tw:w-44 tw:max-w-full" />
+              <div className="arch-skeleton tw:mt-6 tw:h-4 tw:w-48 tw:max-w-full" />
+            </div>
           ))}
         </div>
       )}
 
-      {/* Stage 3 part 2 — Command Center: the same 6 live stats as
-          before (same data, same values), now shadcn Cards with a
-          staggered entrance. The plan card adds a progress bar
-          (planDone / 63). The due-today card links to /flashcards.
-          Step 2a — every metric now shows its denominator/scope
-          (sample size, streak rule, time scope, New/Due split), so no
-          number stands alone without its meaning. */}
-      {stats ? (
-        <div className="grid">
-          <FadeIn delay={0}>
-            <Card className="p4-card-static tw:h-full tw:gap-1 tw:p-4">
-              <p className="tw:m-0 tw:text-3xl tw:font-bold"><Counter value={stats.totalAttempts} /></p>
-              <p className="tw:m-0 tw:text-sm tw:text-muted-foreground">{t("attempts")}</p>
-              <p className="tw:m-0 tw:text-xs tw:text-muted-foreground">
-                <span dir="ltr">
-                  {tf("attemptsScope", { mcq: stats.totalQuestions, flash: stats.flashAttempts })}
-                </span>
+      {/* 3 · Today strip: streak chain + today's questions + accuracy,
+          quiet stats with hairline dividers, no boxes-in-boxes. */}
+      {stats && (
+        <FadeIn delay={0.12}>
+          <div className="tw:mt-8 tw:grid tw:grid-cols-[1.35fr_1fr_1fr] tw:border-y tw:border-[var(--line)] tw:py-[18px]">
+            <div className="tw:min-w-0 tw:pe-3">
+              <Eyebrow>{t("streak")}</Eyebrow>
+              <StreakChain
+                className="tw:mt-1 tw:max-[480px]:[&_.arch-streak-dot]:size-[11px] tw:max-[480px]:[&_.arch-streak-link]:w-[5px]"
+                days={streakDays}
+                count={stats.streakDays}
+                countLabel={t("daysWord")}
+                label={`${tf("homeStreakLine", { n: stats.streakDays })} — ${t("streakRule")}`}
+              />
+            </div>
+            <div className="tw:min-w-0 tw:border-s tw:border-[var(--line)] tw:px-3">
+              <Eyebrow>{t("chartQuestionsWord")}</Eyebrow>
+              <p className="arch-num tw:m-0 tw:mt-1 tw:text-[28px] tw:leading-8 tw:font-[650] tw:tracking-[-0.02em]">
+                {questionsToday}
               </p>
-            </Card>
-          </FadeIn>
-          <FadeIn delay={0.05}>
-            <Card className="p4-card-static tw:h-full tw:gap-1 tw:p-4">
-              <p className="tw:m-0 tw:text-3xl tw:font-bold">{stats.hasData ? <Counter value={Math.round(stats.accuracy)} format={(n) => `${Math.round(n)}%`} /> : "—"}</p>
-              <p className="tw:m-0 tw:text-sm tw:text-muted-foreground">{t("accuracy")}</p>
-              <p className="tw:m-0 tw:text-xs tw:text-muted-foreground">
+              <p className="tw:m-0 tw:mt-0.5 tw:text-xs tw:text-[var(--muted)]">
+                {t("todayWord")}
+              </p>
+            </div>
+            <div className="tw:min-w-0 tw:border-s tw:border-[var(--line)] tw:ps-3">
+              <Eyebrow>{t("accuracy")}</Eyebrow>
+              <p className="arch-num tw:m-0 tw:mt-1 tw:text-[28px] tw:leading-8 tw:font-[650] tw:tracking-[-0.02em]">
                 {stats.hasData ? (
-                  <span dir="ltr">
-                    {tf("accuracySample", { correct: stats.totalCorrect, total: stats.totalQuestions })}
-                  </span>
-                ) : (
-                  t("accuracyNoData")
-                )}
-              </p>
-            </Card>
-          </FadeIn>
-          <FadeIn delay={0.1}>
-            <Card className="p4-card-static tw:h-full tw:gap-1 tw:p-4">
-              <p className="tw:m-0 tw:text-3xl tw:font-bold"><Counter value={stats.streakDays} /></p>
-              <p className="tw:m-0 tw:text-sm tw:text-muted-foreground">{t("streak")}</p>
-              <p className="tw:m-0 tw:text-xs tw:text-muted-foreground">{t("streakRule")}</p>
-            </Card>
-          </FadeIn>
-          <FadeIn delay={0.15}>
-            <Card className="p4-card-static tw:h-full tw:gap-1 tw:p-4">
-              <p className="tw:m-0 tw:text-3xl tw:font-bold">
-                {/* Stage 3 part 2 — LIVE DEFECT (a): this fraction was NOT
-                    isolated, so in Urdu (RTL) mode the bidi algorithm
-                    displayed "63 / 0" instead of "0 / 63". Same B03
-                    pattern as the other fractions on this page. */}
-                <span dir="ltr">
-                  <Counter value={planDone} /> / 63
-                </span>
-              </p>
-              <p className="tw:m-0 tw:text-sm tw:text-muted-foreground">{t("planTasksDone")}</p>
-              <p className="tw:m-0 tw:text-xs tw:text-muted-foreground">
-                {nextTask ? (
                   <>
-                    {t("planNextLabel")} <span dir="auto">{nextTask}</span>
+                    {Math.round(stats.accuracy)}
+                    <span className="tw:text-[15px] tw:font-semibold tw:text-[var(--muted)]">%</span>
                   </>
                 ) : (
-                  t("planComplete")
+                  "—"
                 )}
               </p>
-              {/* Step 2a — numeric progressbar semantics (was role="img"). */}
-              <div
-                className="p4-progress tw:mt-2"
-                role="progressbar"
-                aria-valuenow={planDone}
-                aria-valuemin={0}
-                aria-valuemax={63}
-                aria-label={`${t("planProgressLabel")}: ${planDone} / 63`}
-              >
-                <i
-                  style={{ "--p4-progress-value": planDone / 63 } as CSSProperties}
-                />
-              </div>
-            </Card>
-          </FadeIn>
-          <FadeIn delay={0.2}>
-            <Card className="p4-card-static tw:h-full tw:gap-1 tw:p-4">
-              <p className="tw:m-0 tw:text-3xl tw:font-bold">
-                {/* Step 2a (RTL) — duration isolated, like every other
-                    number-bearing label on this page. */}
-                <span dir="ltr" className="p4-num">{tf("minsLabel", { mins: stats.totalMinutes })}</span>
+              <p className="tw:m-0 tw:mt-0.5 tw:text-xs tw:text-[var(--muted)]">
+                {stats.hasData
+                  ? tf("accuracySample", {
+                      correct: stats.totalCorrect,
+                      total: stats.totalQuestions,
+                    })
+                  : t("accuracyNoData")}
               </p>
-              <p className="tw:m-0 tw:text-sm tw:text-muted-foreground">{t("timeSpent")}</p>
-              <p className="tw:m-0 tw:text-xs tw:text-muted-foreground">{t("timeScope")}</p>
-            </Card>
-          </FadeIn>
-          <FadeIn delay={0.25}>
-            <Link href="/flashcards" className="tw:block tw:h-full" style={{ textDecoration: "none", color: "inherit" }}>
-              <Card className="p4-card tw:h-full tw:gap-1 tw:p-4">
-                <p className="tw:m-0 tw:text-3xl tw:font-bold">
-                  {/* Stage 2 (B03 pattern) — the count is isolated LTR. */}
-                  <span dir="ltr"><Counter value={dueCards} /></span>
-                </p>
-                <p className="tw:m-0 tw:text-sm tw:text-muted-foreground">{t("cardsDueLabel")}</p>
-                <p className="tw:m-0 tw:text-xs tw:text-muted-foreground">
-                  <span dir="auto">
-                    {tf("cardsDueNew", { due: buckets.due, fresh: buckets.fresh })}
-                  </span>
-                </p>
-              </Card>
-            </Link>
-          </FadeIn>
-        </div>
-      ) : (
-        /* Phase 4A — loading skeleton: shown only while stats/plan/due
-           data is still loading (pre-mount null state), so no
-           transient or zero values flash before the real computed
-           values arrive. Same 6-card grid shape, so the swap causes
-           no layout shift beyond the values themselves. */
-        <div aria-busy="true">
-          <p role="status" className="muted">{t("statsLoading")}</p>
-          <div className="grid" aria-hidden="true">
-            {[0, 1, 2, 3, 4, 5].map((i) => (
-              <Card key={i} className="p4-card-static tw:h-full tw:gap-1 tw:p-4">
-                <Skeleton className="tw:h-9 tw:w-24" />
-                <Skeleton className="tw:h-4 tw:w-32" />
-                <Skeleton className="tw:h-3 tw:w-40" />
-              </Card>
-            ))}
+            </div>
           </div>
-        </div>
-      )}
-      {/* Step 2a — the empty state gets an immediate action, not just zeros. */}
-      {stats && !stats.hasData && (
-        <p className="muted">
-          {t("noAttempts")}{" "}
-          <Link className="btn" href="/practice">
-            {t("startHerePractice")}
-          </Link>
-        </p>
-      )}
-      {stats && stats.weakest.length > 0 && (
-        <div className="card p4-card-static">
-          <h3>{t("weakAreas")}</h3>
-          {stats.weakest.map((w) => (
-            <p key={w.subject}>
-              <span className={`heat ${w.accuracy < 50 ? "red" : w.accuracy < 70 ? "yellow" : "green"}`} />
-              <span dir="ltr">{w.subject}</span> —{" "}
-              <span dir="ltr">
-                {Math.round(w.accuracy)}% ({tf("questionsShort", { n: w.total })})
-              </span>{" "}
-              <Link href={drillHref(w.subject)}>{t("drillArrow")}</Link>
-            </p>
-          ))}
-          <p>
-            <Link href="/analysis">{t("fullAnalysis")}</Link>
-          </p>
-        </div>
+        </FadeIn>
       )}
 
-      <h2>{t("patternSelectorHeading")}</h2>
-      <div className="card p4-card-static">
-        <select aria-label={t("patternHeading")} value={pattern} onChange={(e) => setPattern(e.target.value)}>
+      {/* 4 + 5 · Subject mastery (weak areas folded in) and the
+          revision forecast. */}
+      <div className="tw:mt-9 tw:grid tw:gap-9 tw:lg:grid-cols-[1.18fr_0.82fr] tw:lg:gap-11">
+        <FadeIn delay={0.16} className="tw:min-w-0">
+          <section aria-label={t("subjectMastery")}>
+            <div className={sectionHead}>
+              <h2 className="tw:m-0"><span className="arch-eyebrow">{t("subjectMastery")}</span></h2>
+              <Link href="/analysis" className={quietLink}>
+                {t("fullAnalysis")}
+              </Link>
+            </div>
+            <div className="tw:mt-2">
+              {!stats ? (
+                <div aria-hidden="true">
+                  {[0, 1, 2, 3, 4].map((i) => (
+                    <div
+                      key={i}
+                      className="tw:flex tw:min-h-[52px] tw:items-center tw:gap-3.5 tw:border-b tw:border-[var(--line2)]"
+                    >
+                      <div className="arch-skeleton tw:h-4 tw:w-24" />
+                      <div className="arch-skeleton tw:h-1.5 tw:flex-1" />
+                      <div className="arch-skeleton tw:h-4 tw:w-10" />
+                    </div>
+                  ))}
+                </div>
+              ) : masteryRows.length === 0 ? (
+                <div className="arch-empty">
+                  <p className="tw:m-0">{t("noAttempts")}</p>
+                  <Link href="/practice" className="arch-btn-quiet tw:mt-4">
+                    {t("startHerePractice")}
+                  </Link>
+                </div>
+              ) : (
+                masteryRows.map((row) => {
+                  const isWeakest = weakest?.subject === row.subject;
+                  return (
+                    <MasteryBar
+                      key={row.subject}
+                      className="tw:max-[480px]:gap-2.5 tw:max-[480px]:[&>span:first-child]:w-20"
+                      label={row.subject}
+                      pct={row.accuracy}
+                      weak={isWeakest}
+                      action={
+                        isWeakest ? (
+                          <Link
+                            href={drillHref(row.subject)}
+                            aria-label={tf("nextActionDrill", { subject: row.subject })}
+                            className="arch-chip tw:flex-none tw:border-transparent tw:bg-[var(--amber-tint)] tw:px-2.5 tw:whitespace-nowrap tw:text-[var(--amber-text)]"
+                          >
+                            {t("practiseWord")}
+                          </Link>
+                        ) : undefined
+                      }
+                    />
+                  );
+                })
+              )}
+            </div>
+          </section>
+        </FadeIn>
+
+        <FadeIn delay={0.2} className="tw:min-w-0">
+          <section aria-label={t("revisionForecast")}>
+            <div className={sectionHead}>
+              <h2 className="tw:m-0"><span className="arch-eyebrow">{t("revisionForecast")}</span></h2>
+            </div>
+            <div className="arch-card-static tw:mt-4 tw:px-5 tw:pt-5 tw:pb-4">
+              <ForecastColumns
+                days={forecastDays}
+                loading={forecast === null}
+                label={`${t("chartDueForecast")}: ${forecastDays
+                  .map((d) => `${d.label} ${d.value}`)
+                  .join(", ")}`}
+              />
+              {forecast !== null && (
+                <p className="arch-small tw:m-0 tw:mt-3.5 tw:border-t tw:border-[var(--line2)] tw:pt-3 tw:text-[var(--muted)]">
+                  <span dir="auto">{tf("dueTomorrow", { n: dueTomorrowCount })}</span>
+                  {" · "}
+                  <span dir="auto">{tf("dueThisWeek", { n: dueWeekCount })}</span>
+                  {" · "}
+                  <span dir="auto">{tf("navDueBadge", { n: dueCards })}</span>
+                </p>
+              )}
+            </div>
+          </section>
+        </FadeIn>
+      </div>
+
+      {/* 6 · Week path: the current week of the 21-day plan. */}
+      <FadeIn delay={0.24}>
+        <section aria-label={t("weekPath")} className="tw:mt-9">
+          <div className={sectionHead}>
+            <h2 className="tw:m-0"><span className="arch-eyebrow">{t("weekPath")}</span></h2>
+            <Link href="/plan" className={quietLink}>
+              {t("plan")}
+            </Link>
+          </div>
+          {stats ? (
+            <div className="arch-card-static tw:mt-4 tw:px-5 tw:pt-6 tw:pb-[18px]">
+              <PathNodes nodes={weekNodes} label={t("weekPath")} />
+              <p className="arch-small tw:m-0 tw:mt-4 tw:flex tw:flex-wrap tw:justify-between tw:gap-x-3.5 tw:gap-y-1 tw:border-t tw:border-[var(--line2)] tw:pt-3 tw:text-[var(--muted)]">
+                <span className="tw:min-w-0">
+                  {nextTask ? (
+                    <>
+                      {t("planNextLabel")} <span dir="auto">{nextTask}</span>
+                    </>
+                  ) : (
+                    t("planComplete")
+                  )}
+                </span>
+                <span dir="auto" className="arch-num">
+                  {tf("cardPlanRemaining", { n: 63 - planDone })}
+                </span>
+              </p>
+            </div>
+          ) : (
+            <div aria-hidden="true" className="arch-card-static tw:mt-4">
+              <div className="arch-skeleton tw:h-[104px] tw:w-full" />
+            </div>
+          )}
+        </section>
+      </FadeIn>
+
+      {/* 7 · Explore: 8 destinations as clean list rows, real meta. */}
+      <FadeIn delay={0.28}>
+        <section aria-label={t("explore")} className="tw:mt-9">
+          <h2 className="tw:m-0"><span className="arch-eyebrow">{t("explore")}</span></h2>
+          <div className="tw:mt-2 tw:grid tw:sm:grid-cols-2 tw:sm:gap-x-11">
+            {exploreRows.map((row) => (
+              <ListRow
+                key={row.href}
+                icon={EXPLORE_ICONS[row.href]}
+                title={row.title}
+                meta={row.meta}
+                href={row.href}
+              />
+            ))}
+          </div>
+        </section>
+      </FadeIn>
+
+      {/* Pattern selector behind a disclosure; functionality and
+          wording preserved verbatim inside. */}
+      <details className="arch-disclosure tw:mt-9">
+        <summary>{t("aboutThisPattern")}</summary>
+        <p className="arch-small tw:mt-0 tw:text-[var(--muted)]">
+          {t("patternSelectorHeading")}
+        </p>
+        <select
+          aria-label={t("patternHeading")}
+          value={pattern}
+          onChange={(e) => setPattern(e.target.value)}
+          className="tw:min-h-11"
+        >
           {Object.entries(PATTERNS).map(([k, v]) => (
             <option key={k} value={k}>
               {v.name}
@@ -919,25 +860,50 @@ export default function Home() {
             <span dir="auto">{p.name}</span>
           </b>
         </p>
-        <p className="muted">
+        <p className="tw:text-[var(--muted)]">
           {t("sourceLabel")} <span dir="ltr">{p.source}</span>
         </p>
-        <p>
-          {/* Step 2a — semantic confidence badge (same function as the
-              track badges): the confidence string stays verbatim, the
-              tone distinguishes confirmed / mixed / unverified. The
-              old green/red merge is gone. */}
+        <p className="tw:mb-0">
+          {/* Semantic confidence badge: the confidence string stays
+              verbatim, the tone distinguishes confirmed / mixed /
+              unverified. */}
           <TrackConfidenceBadge conf={p.confidence} />
         </p>
-      </div>
+      </details>
 
-      {/* Stage 1 P2 (B06) — the stale Stage 0 wording ("answered via
-          fallback … key status is unverified") is replaced by accurate
-          wording plus the LIVE health status below. No historical claims. */}
-      <div className="alert tw:rounded-[20px] tw:shadow-[var(--p4-shadow-card)]">
-        <b>{t("tutorLiveHeading")}</b> {t("tutorLiveBody")}
+      {/* AI Tutor honesty wording behind a disclosure; the live
+          health line stays visible as a quiet caption. */}
+      <details className="arch-disclosure">
+        <summary>{t("tutorLiveHeading")}</summary>
+        <p className="arch-small tw:m-0 tw:text-[var(--muted)]">{t("tutorLiveBody")}</p>
+      </details>
+      <div className="arch-small tw:text-[var(--muted)]">
         <TutorHealth variant="summary" />
       </div>
+
+      {/* Quiet counts caption (exact derived numbers) + the
+          teaching-only note, once. */}
+      <footer className="tw:mt-10 tw:border-t tw:border-[var(--line2)] tw:pt-[18px]">
+        <p className="arch-small tw:m-0 tw:flex tw:items-start tw:gap-2.5 tw:text-[var(--muted)]">
+          <ArchMark size={17} className="tw:mt-0.5 tw:flex-none tw:text-[var(--muted)]" />
+          <span>
+            <span dir="ltr">ETEA Prep Library — KP Government Jobs</span>
+            <br />
+            <span className="arch-num">
+              {tf("homeIntro", {
+                total: VISIBLE_COUNTS.total.toLocaleString("en-US"),
+                notes: VISIBLE_COUNTS.notes,
+                cards: VISIBLE_COUNTS.cards,
+                tracks: VISIBLE_COUNTS.tracks,
+                mocks: VISIBLE_COUNTS.mocks,
+              })}
+            </span>
+          </span>
+        </p>
+        <p className="arch-small tw:m-0 tw:mt-2 tw:text-[var(--muted)]">
+          {t("teachingOnlyNote")}
+        </p>
+      </footer>
     </div>
   );
 }

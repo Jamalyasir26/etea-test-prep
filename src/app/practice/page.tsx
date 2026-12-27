@@ -23,7 +23,9 @@ import {
   type PracticeStateMap,
 } from "@/lib/practice";
 import { buildAdaptiveSet, buildReviseQueue, computeTopicStats, type TopicStat } from "@/lib/practice-advance";
-import { loadAttempts, loadReviews, safeWrite } from "@/lib/tracking";
+import { computeStats, loadAttempts, loadReviews, safeWrite, type Attempt } from "@/lib/tracking";
+import { Eyebrow } from "@/components/Arch";
+import { Check } from "lucide-react";
 import QuizRunner from "@/components/QuizRunner";
 import { Suspense } from "react";
 
@@ -227,6 +229,22 @@ function PracticeInner() {
   const [reviews] = useState(() => loadReviews());
   const overrides: Record<string, string> = {};
   for (const [qid, r] of Object.entries(reviews)) overrides[qid] = r.reviewStatus;
+  // UI/UX5 — subject mastery + per-subject resume rows, from stored
+  // attempts / practice state only, loaded after mount (B07 rule).
+  const [attempts, setAttempts] = useState<Attempt[]>([]);
+  const [storedEntries, setStoredEntries] = useState<PracticeStateMap["entries"]>({});
+  useEffect(() => {
+    setAttempts(loadAttempts());
+  }, [mode, round, altRound, reviseNonce]);
+  useEffect(() => {
+    setStoredEntries(loadPracticeState(subjectKey).entries);
+  }, [subjectKey, round]);
+  const stats = useMemo(() => computeStats(attempts), [attempts]);
+  const weakestSubject = stats.weakest[0];
+  const weakestKey = weakestSubject
+    ? subjects.find((k) => (labelByKey[k] ?? k) === weakestSubject.subject)
+    : undefined;
+
   const activeQuestions =
     mode === "revise" ? (reviseQuestions ?? []) : mode === "adaptive" ? adaptiveQuestions : questions;
   const allItemsVerified = activeQuestions.length > 0 && activeQuestions.every((q) => isTrusted(q, overrides));
@@ -259,18 +277,8 @@ function PracticeInner() {
   const pickedLine = weakTopics.length > 0 ? tf("adaptivePickedLine", { topics: weakNames }) : "";
   const pickedParts = weakTopics.length > 0 ? pickedLine.split(weakNames) : [pickedLine];
 
-  // UI/UX Program 4 (DESIGN.md §3.4): setup controls are segmented
-  // chips — 44px targets (button.p4-chip), TEAL selected state via
-  // .p4-chip-selected (selection semantics stay teal, never violet).
-  // The unselected chip overrides the hero-glass chip colours with
-  // card/ink/--border so it stays AA on the page wash. Presentation
-  // only: mode/subject/timed state transitions are unchanged.
   const chipClass = (selected: boolean) =>
-    selected
-      ? "p4-chip p4-chip-selected tw:max-w-full"
-      : "p4-chip tw:max-w-full tw:bg-[var(--card)] tw:text-[var(--ink)] tw:border-[var(--border)] tw:hover:bg-[var(--selected-bg)]";
-  const segmentClass =
-    "tw:flex tw:flex-wrap tw:gap-1 tw:rounded-[20px] tw:bg-[var(--muted-surface)] tw:p-1 tw:min-w-0";
+    selected ? "arch-chip arch-chip-selected" : "arch-chip";
 
   function chooseSubject(nextKey: string) {
     if (mode === "adaptive") {
@@ -297,116 +305,165 @@ function PracticeInner() {
     }
   }
 
-  // UI/UX4: loading skeleton card (geometry near the question card,
-  // so no layout jump when the bank arrives); the status text stays
-  // the accessible announcement, skeleton blocks are decorative.
   const loadingCard = (
-    <div className="card p4-card-static">
+    <div className="arch-card-static tw:mt-6">
       <p className="muted" role="status">{t("loading")}</p>
-      <div aria-hidden="true" className="p4-skeleton tw:mb-3 tw:h-6 tw:w-3/4" />
-      <div aria-hidden="true" className="p4-skeleton tw:mb-2 tw:h-11" />
-      <div aria-hidden="true" className="p4-skeleton tw:mb-2 tw:h-11" />
-      <div aria-hidden="true" className="p4-skeleton tw:h-11" />
+      <div aria-hidden="true" className="arch-skeleton tw:mb-3 tw:h-6 tw:w-3/4" />
+      <div aria-hidden="true" className="arch-skeleton tw:mb-2 tw:h-11" />
+      <div aria-hidden="true" className="arch-skeleton tw:mb-2 tw:h-11" />
+      <div aria-hidden="true" className="arch-skeleton tw:h-11" />
     </div>
   );
 
   return (
-    <div>
-      <h1 className="p4-h1">{t("practiceTitle")}</h1>
+    <div className="tw:mx-auto tw:max-w-[760px]">
+      <Eyebrow>{t("subjectMastery")}</Eyebrow>
+      <h1 className="arch-display tw:mt-2">{t("practiceTitle")}</h1>
       <p className="muted">
         {t("practiceIntro1")} {t("notEteaQuestions")}
       </p>
-      <div className="card p4-card-static">
-        <div className={segmentClass} role="group" aria-label={t("practiceModeLabel")}>
-          {(
-            [
-              ["standard", t("practiceModeStandard")],
-              ["revise", t("practiceModeRevise")],
-              ["adaptive", t("practiceModeAdaptive")],
-            ] as [PracticeMode, string][]
-          ).map(([value, label]) => (
-            <button
-              key={value}
-              type="button"
-              className={chipClass(mode === value)}
-              aria-pressed={mode === value}
-              onClick={() => setMode(value)}
-            >
-              {label}
-            </button>
-          ))}
-        </div>
-        {mode !== "revise" && (
-          <div
-            className={`${segmentClass} tw:mt-3`}
-            role="group"
-            aria-label={t("subjectWord")}
+      <div
+        className="tw:mt-5 tw:flex tw:flex-wrap tw:gap-2"
+        role="group"
+        aria-label={t("practiceModeLabel")}
+      >
+        {(
+          [
+            ["standard", t("practiceModeStandard")],
+            ["adaptive", t("practiceModeAdaptive")],
+            ["revise", t("practiceModeRevise")],
+          ] as [PracticeMode, string][]
+        ).map(([value, label]) => (
+          <button
+            key={value}
+            type="button"
+            className={chipClass(mode === value)}
+            aria-pressed={mode === value}
+            onClick={() => setMode(value)}
           >
-            {subjects.map((k) => {
-              const selected = (mode === "adaptive" ? altSubjectKey : subjectKey) === k;
-              return (
+            {label}
+          </button>
+        ))}
+        {mode !== "revise" && (
+          <button
+            type="button"
+            className={chipClass(timedEnabled)}
+            aria-pressed={timedEnabled}
+            onClick={() => setTimedEnabled(!timedEnabled)}
+          >
+            {t("timedToggleLabel")}
+          </button>
+        )}
+      </div>
+      {mode !== "revise" && timedEnabled && (
+        <div className="tw:mt-3 tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+          <span className="muted">{t("timedMinutesLabel")}</span>
+          <span className="tw:flex tw:flex-wrap tw:gap-2" role="group" aria-label={t("timedMinutesAria")}>
+            {[5, 10, 15, 20, 30].map((m) => (
+              <button
+                key={m}
+                type="button"
+                className={chipClass(timedMinutes === m)}
+                aria-pressed={timedMinutes === m}
+                onClick={() => setTimedMinutes(m)}
+              >
+                <span dir="ltr" className="arch-num">
+                  {m}
+                </span>
+              </button>
+            ))}
+          </span>
+        </div>
+      )}
+      {mode !== "revise" && timedEnabled && <p className="muted">{t("timedExpiryNote")}</p>}
+      {weakestSubject && weakestKey && mode !== "revise" && (
+        <div className="arch-note tw:flex tw:flex-wrap tw:items-center tw:gap-3">
+          <span className="tw:min-w-0 tw:flex-1">
+            <b>{t("weakAreas")}:</b> <span dir="auto">{weakestSubject.subject}</span>{" "}
+            <span dir="ltr" className="arch-num">
+              {Math.round(weakestSubject.accuracy)}%
+            </span>
+          </span>
+          <button
+            type="button"
+            className="arch-btn-quiet"
+            onClick={() => {
+              setMode("adaptive");
+              setAltSubjectKey(weakestKey);
+              setAltRound(0);
+              setAltSeed(Date.now());
+            }}
+          >
+            {t("practiseWord")}
+          </button>
+        </div>
+      )}
+      {mode !== "revise" && (
+        <ul className="arch-list tw:mt-4" aria-label={t("subjectWord")}>
+          {subjects.map((k) => {
+            const selected = (mode === "adaptive" ? altSubjectKey : subjectKey) === k;
+            const label = labelByKey[k] ?? k;
+            const mastery = stats.perSubject[label];
+            const pct = mastery ? Math.round(mastery.accuracy) : null;
+            const entry = storedEntries[k];
+            return (
+              <li key={k}>
                 <button
-                  key={k}
                   type="button"
-                  className={chipClass(selected)}
+                  className={`arch-row tw:min-h-16 tw:border-0 tw:border-b tw:border-[var(--line2)] ${selected ? "tw:bg-[var(--selected-bg)]" : ""}`}
                   aria-pressed={selected}
                   onClick={() => chooseSubject(k)}
                 >
-                  <span dir="auto">{labelByKey[k] ?? k}</span>{" "}
-                  <span dir="ltr" className="p4-num">
-                    ({BANK_COUNTS[k] ?? 0})
+                  <span className="tw:min-w-0 tw:flex-1">
+                    <span className="tw:flex tw:items-center tw:gap-2 tw:text-[15px] tw:leading-5 tw:font-semibold">
+                      <span dir="auto">{label}</span>
+                      {selected && (
+                        <Check className="tw:size-4 tw:flex-none tw:text-[var(--teal)]" strokeWidth={2.2} aria-hidden="true" />
+                      )}
+                    </span>
+                    <span className="arch-num tw:mt-0.5 tw:block tw:text-[13px] tw:leading-[18px] tw:text-[var(--muted)]">
+                      <span dir="ltr">{tf("prestartQuestions", { n: BANK_COUNTS[k] ?? 0 })}</span>
+                      {entry && (
+                        <>
+                          {" · "}
+                          <span dir="auto">{tf("continueRound", { n: entry.round + 1 })}</span>
+                        </>
+                      )}
+                      {pct === null && (
+                        <>
+                          {" · "}
+                          {t("accuracyNoData")}
+                        </>
+                      )}
+                    </span>
+                    <span
+                      aria-hidden="true"
+                      className={`arch-bar tw:mt-2 tw:block ${pct !== null && pct < 70 ? "arch-bar-weak" : ""}`}
+                    >
+                      <i style={{ "--arch-bar-value": (pct ?? 0) / 100 } as React.CSSProperties} />
+                    </span>
+                  </span>
+                  <span className="arch-num tw:w-[46px] tw:flex-none tw:text-end tw:text-sm tw:font-semibold">
+                    {pct === null ? (
+                      <span className="tw:text-[var(--muted)]">—</span>
+                    ) : (
+                      <>
+                        {pct}
+                        <span className="tw:text-xs tw:font-medium tw:text-[var(--muted)]">%</span>
+                      </>
+                    )}
                   </span>
                 </button>
-              );
-            })}
-          </div>
-        )}
-        <div
-          style={{ display: "flex", gap: 8, flexWrap: "wrap", alignItems: "center" }}
-          className="tw:mt-3"
-        >
-          <button type="button" className="secondary tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" onClick={newSet}>
-            {t("newSet")}
-          </button>
-          {mode !== "revise" && (
-            <>
-              <button
-                type="button"
-                className={chipClass(timedEnabled)}
-                aria-pressed={timedEnabled}
-                onClick={() => setTimedEnabled(!timedEnabled)}
-              >
-                {t("timedToggleLabel")}
-              </button>
-              {timedEnabled && (
-                <span className="tw:flex tw:flex-wrap tw:items-center tw:gap-2 tw:min-w-0">
-                  <span className="muted">{t("timedMinutesLabel")}</span>
-                  <span
-                    className={segmentClass}
-                    role="group"
-                    aria-label={t("timedMinutesAria")}
-                  >
-                    {[5, 10, 15, 20, 30].map((m) => (
-                      <button
-                        key={m}
-                        type="button"
-                        className={chipClass(timedMinutes === m)}
-                        aria-pressed={timedMinutes === m}
-                        onClick={() => setTimedMinutes(m)}
-                      >
-                        <span dir="ltr" className="p4-num">
-                          {m}
-                        </span>
-                      </button>
-                    ))}
-                  </span>
-                </span>
-              )}
-            </>
-          )}
-        </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+      <div className="tw:mt-4 tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+        <button type="button" className="arch-btn-quiet" onClick={newSet}>
+          {t("newSet")}
+        </button>
       </div>
-      {mode !== "revise" && timedEnabled && <p className="muted">{t("timedExpiryNote")}</p>}
       {mode === "adaptive" &&
         topicStatsReady &&
         (weakTopics.length > 0 ? (
@@ -426,15 +483,15 @@ function PracticeInner() {
         ))}
       {mode === "revise" && reviseError === null && reviseQuestions !== null && (
         <>
-          <p className="muted p4-num">{tf("reviseQueueCount", { n: reviseQueueLength })}</p>
+          <p className="muted arch-num">{tf("reviseQueueCount", { n: reviseQueueLength })}</p>
           <p className="muted">{t("reviseClearedNote")}</p>
         </>
       )}
       {mode !== "revise" ? (
         bankError !== null ? (
-          <div className="alert tw:rounded-[20px] tw:shadow-[var(--p4-shadow-card)]">
+          <div className="arch-note arch-note-error tw:mt-6" role="alert">
             <p>{t(bankError === "offline" ? "bankLoadFailedOffline" : "bankLoadFailed")}</p>
-            <button className="secondary tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" onClick={() => setRetryNonce((n) => n + 1)}>
+            <button type="button" className="arch-btn-quiet" onClick={() => setRetryNonce((n) => n + 1)}>
               {t("retryButton")}
             </button>
           </div>
@@ -466,19 +523,19 @@ function PracticeInner() {
           />
         )
       ) : reviseError !== null ? (
-        <div className="alert tw:rounded-[20px] tw:shadow-[var(--p4-shadow-card)]">
+        <div className="arch-note arch-note-error tw:mt-6" role="alert">
           <p>{t(reviseError === "offline" ? "bankLoadFailedOffline" : "bankLoadFailed")}</p>
-          <button className="secondary tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" onClick={() => setReviseRetryNonce((n) => n + 1)}>
+          <button type="button" className="arch-btn-quiet" onClick={() => setReviseRetryNonce((n) => n + 1)}>
             {t("retryButton")}
           </button>
         </div>
       ) : reviseQuestions === null ? (
         loadingCard
       ) : reviseQuestions.length === 0 ? (
-        <div className="p4-empty">
+        <div className="arch-empty tw:mt-6">
           <p>{t("reviseEmpty")}</p>
           <p>
-            <button className="secondary tw:transition-transform tw:active:scale-[.99] tw:motion-reduce:transition-none" onClick={() => setMode("standard")}>
+            <button type="button" className="arch-btn-quiet" onClick={() => setMode("standard")}>
               {t("practiceModeStandard")}
             </button>
           </p>

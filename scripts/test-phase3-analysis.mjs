@@ -79,9 +79,12 @@ check(
   "analysis: topic cells use dir=ltr with verbatim topic name",
   /dir="ltr">\s*\{s\.topic\}/.test(tableBlock),
 );
+// UI/UX5 — DELIBERATE: per-subject % moved into MasteryCell
+// (hairline bar + isolated LTR %); the table renders the cell.
 check(
-  "analysis: percentages isolated LTR",
-  /<span dir="ltr">\s*\{Math\.round\(s\.accuracy\)\}%/.test(tableBlock),
+  "analysis: percentages isolated LTR (MasteryCell)",
+  /<span dir="ltr" className="arch-num">\s*\{Math\.round\(accuracy\)\}%/.test(src) &&
+    tableBlock.includes("<MasteryCell accuracy={s.accuracy} />"),
 );
 check(
   "analysis: table uses scroll-region pattern with topicAccuracyTableAria",

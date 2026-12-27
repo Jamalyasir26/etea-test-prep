@@ -12,12 +12,16 @@
 // that audio could not be loaded, and Play becomes Retry.
 "use client";
 
+import { usePathname } from "next/navigation";
 import { lri, useLang } from "@/lib/i18n";
+import { askBarVisible } from "./AskBar";
 import { useQuranAudio } from "./QuranAudioProvider";
 
 export default function StickyPlayer() {
   const { t, tf } = useLang();
   const { track, status, speed, loop, toggle, setSpeed, toggleLoop, close } = useQuranAudio();
+  const pathname = usePathname();
+  const aboveNav = askBarVisible(pathname);
 
   if (!track) return null;
 
@@ -37,18 +41,16 @@ export default function StickyPlayer() {
 
   return (
     <>
-      {/* UI/UX Program 4 (DESIGN.md §3.1): glass bar with 20px top
-          radius. .p4-glass supplies bg/blur/shadow; the utilities zero
-          the side/bottom borders the glass shorthand would add to this
-          full-width bottom bar. Spacer height below is unchanged. */}
+      {/* UI/UX5 v2: opaque bar; above the mobile bottom nav when
+          the nav is present, flush to the bottom otherwise. */}
       <div
-        className="quran-player p4-glass tw:rounded-t-[20px] tw:border-x-0 tw:border-b-0 tw:shadow-[var(--p4-shadow-pop)]"
+        className={`quran-player${aboveNav ? " quran-player-above-nav" : ""}`}
         role="region"
         aria-label={t("quranPlayerLabel")}
       >
         <button
           type="button"
-          className="secondary tw:rounded-full tw:transition-transform tw:active:scale-[.98] tw:motion-reduce:transition-none"
+          className="arch-btn-quiet tw:rounded-full"
           onClick={toggle}
           disabled={loading}
           aria-label={loading ? t("loading") : errored ? t("quranRetry") : playing ? t("quranPause") : t("quranPlay")}
@@ -70,7 +72,7 @@ export default function StickyPlayer() {
         </p>
         <button
           type="button"
-          className="secondary tw:rounded-full tw:transition-transform tw:active:scale-[.98] tw:motion-reduce:transition-none"
+          className="arch-btn-quiet tw:rounded-full"
           onClick={() => setSpeed(otherSpeed)}
           aria-label={tf("quranSpeedToggle", { speed: `${otherSpeed}x` })}
         >
@@ -78,7 +80,7 @@ export default function StickyPlayer() {
         </button>
         <button
           type="button"
-          className={`${loop ? "quran-repeat-on" : "secondary"} tw:rounded-full tw:transition-transform tw:active:scale-[.98] tw:motion-reduce:transition-none`}
+          className={`${loop ? "quran-repeat-on" : "arch-btn-quiet"} tw:rounded-full`}
           onClick={toggleLoop}
           aria-pressed={loop}
           aria-label={t("quranRepeat")}
@@ -87,7 +89,7 @@ export default function StickyPlayer() {
         </button>
         <button
           type="button"
-          className="secondary tw:rounded-full tw:transition-transform tw:active:scale-[.98] tw:motion-reduce:transition-none"
+          className="arch-btn-quiet tw:rounded-full"
           onClick={close}
           aria-label={t("quranClosePlayer")}
         >
@@ -102,7 +104,7 @@ export default function StickyPlayer() {
           term is 0 today and the spacer stays 72px; if cover is ever
           adopted, the spacer grows with the home-indicator inset
           instead of letting the bar cover ~22px of content. */}
-      <div aria-hidden="true" className="quran-player-spacer" style={{ height: "calc(72px + env(safe-area-inset-bottom))" }} />
+      <div aria-hidden="true" className="quran-player-spacer" style={{ height: aboveNav ? "calc(72px + env(safe-area-inset-bottom) + var(--player-nav-offset, 0px))" : "calc(72px + env(safe-area-inset-bottom))" }} />
     </>
   );
 }

@@ -29,6 +29,8 @@ import {
 import { apiErrorText, lri, useLang } from "@/lib/i18n";
 import { providerDisplayName } from "@/lib/tutorHealth";
 import TutorHealth from "@/components/TutorHealth";
+import { ArchMark, Eyebrow } from "@/components/Arch";
+import { ArrowLeft } from "lucide-react";
 import BoldText from "@/components/BoldText";
 import { usePwa } from "@/components/PwaProvider";
 
@@ -297,35 +299,35 @@ function TutorInner() {
   }, [qParam]);
 
   return (
-    <div>
-      <h1>{t("tutorTitle")}</h1>
-      <p className="muted">{t("tutorIntro")}</p>
-      {/* Stage 4A (PWA) — clear "needs internet" state when offline,
-          instead of letting a send fail silently. The offline library
-          search below keeps working; this banner only states the
-          live-AI limit honestly. */}
+    <div className="tw:mx-auto tw:max-w-[760px]">
+      {/* UI/UX5: bottom nav/Ask hidden on this route; own back header. */}
+      <Link href="/" className="arch-btn-quiet tw:min-h-11 tw:px-3">
+        <ArrowLeft aria-hidden="true" className="shell-flip-rtl tw:size-5" strokeWidth={1.8} />
+        {t("back")}
+      </Link>
+      <Eyebrow className="tw:mt-4">{t("askLabel")}</Eyebrow>
+      <h1 className="arch-display tw:mt-1">{t("tutorTitle")}</h1>
+      <p className="arch-small tw:mt-2 tw:max-w-[62ch] tw:text-[var(--muted)]">{t("tutorIntro")}</p>
       {mounted && !online && (
-        <div className="alert" role="status">
-          <p>{t("pwaOfflineTutor")}</p>
+        <div className="arch-note arch-note-warning" role="status">
+          <p className="arch-body tw:m-0">{t("pwaOfflineTutor")}</p>
         </div>
       )}
-      <TutorHealth variant="full" />
-      {/* Stage 1 P2 — API privacy disclosure, shown before the chat form:
-          the question leaves this device for the AI providers. Step 2b
-          strengthens it: provider names + fallback order, retention
-          limitations, and the sensitive-data warning (in tutorPrivacy). */}
-      <div className="alert">
-        <p className="muted">{t("tutorPrivacy")}</p>
-        <p className="muted">{t("tutorWarningFallback")}</p>
-        <p className="muted">{t("tutorWarningRetention")}</p>
+      {/* One caption health line (same TutorHealth probe/fallback). */}
+      <TutorHealth variant="summary" />
+      {/* Privacy disclosure verbatim, before the prompt. */}
+      <div className="arch-note">
+        <p className="arch-small tw:m-0 tw:text-[var(--muted)]">{t("tutorPrivacy")}</p>
+        <p className="arch-small tw:mb-0 tw:mt-1.5 tw:text-[var(--muted)]">{t("tutorWarningFallback")}</p>
+        <p className="arch-small tw:mb-0 tw:mt-1.5 tw:text-[var(--muted)]">{t("tutorWarningRetention")}</p>
       </div>
-      {annotationsOn && <p className="muted">{t("tutorAnnotationsOn")}</p>}
-      <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginBottom: 10 }}>
-        <label htmlFor="tutor-lang">
-          <b>{t("answerLanguage")}</b>
+      {annotationsOn && <p className="arch-small tw:text-[var(--muted)]">{t("tutorAnnotationsOn")}</p>}
+      <div className="tw:mb-2 tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+        <label htmlFor="tutor-lang" className="arch-body tw:font-semibold">
+          {t("answerLanguage")}
         </label>
         <select
-          className="tw:min-h-11 tw:rounded-[14px]"
+          className="tw:min-h-11 tw:rounded-[12px]"
           id="tutor-lang"
           value={effectiveTutorLang}
           onChange={(e) => setTutorLang(e.target.value)}
@@ -337,40 +339,61 @@ function TutorInner() {
             </option>
           ))}
         </select>
-        <span className="muted">{t("answerLanguageHint")}</span>
+        <span className="arch-small tw:text-[var(--muted)]">{t("answerLanguageHint")}</span>
       </div>
 
-      <div className="chatlog" aria-live="polite">
+      {/* Typographic chat: tutor answers are plain text blocks with an
+          eyebrow (no bubble); user messages are quiet tint blocks. */}
+      <div className="chatlog tw:gap-6" aria-live="polite">
         {msgs.map((m, i) => (
-          // Localization Pass 1 (RTL) — dir="auto": the bubble direction
-          // follows the message's own first strong character, so English
-          // and Urdu/Arabic answers both keep their punctuation.
-          // UI/UX4 3.9 — radius 20; user bubble stays teal, ai bubble
-          // is glass-static (glass surface, no backdrop blur); only
-          // newly appended messages fade in (i>0; the greeting/history
-          // renders instantly), opacity only, reduced-motion off.
-          <div key={i} dir="auto" className={`msg ${m.role}${i > 0 ? " tw:animate-[p4-fade-in_180ms_ease-out_both] tw:motion-reduce:animate-none" : ""}`}
-            style={{
-              borderRadius: 20,
-              ...(m.role === "ai"
-                ? { background: "var(--p4-glass-bg)", borderColor: "var(--p4-glass-border)" }
-                : {}),
-            }}
+          <div
+            key={i}
+            dir="auto"
+            className={`msg ${m.role}${i > 0 ? " tw:motion-safe:animate-[arch-fade-in_180ms_ease-out_both]" : ""}`}
+            style={
+              m.role === "ai" || (m.role === "sys" && m.text === GREETING)
+                ? {
+                    alignSelf: "stretch",
+                    maxWidth: "100%",
+                    background: "transparent",
+                    border: "none",
+                    borderRadius: 0,
+                    padding: "4px 2px",
+                  }
+                : m.role === "user"
+                  ? {
+                      alignSelf: "flex-end",
+                      maxWidth: "88%",
+                      background: "var(--surface2)",
+                      color: "var(--ink)",
+                      border: "1px solid var(--line2)",
+                      borderRadius: 18,
+                      padding: "12px 16px",
+                    }
+                  : {
+                      alignSelf: "center",
+                      maxWidth: "92%",
+                      background: "var(--amber-tint)",
+                      borderRadius: 12,
+                      padding: "10px 14px",
+                      fontSize: 13,
+                    }
+            }
           >
-            {/* Stage 2 — `**bold**` in answers renders as <strong>
-                (BoldText: React text nodes, XSS-safe by construction). */}
-            {m.text === GREETING ? t("tutorGreeting") : <BoldText text={m.text} />}
-            {/* Step 2b — citations: note titles + question ids as deep
-                links, with the not-the-answer-key disclaimer. Rendered
-                only when the message carries sources. */}
+            {m.role === "ai" && <Eyebrow className="tw:mb-1.5">{t("tutorTitle")}</Eyebrow>}
+            {m.role === "sys" && m.text === GREETING && (
+              <ArchMark size={40} className="tw:mb-2 tw:text-[var(--teal-strong)]" />
+            )}
+            <div className={m.role === "ai" || m.text === GREETING ? "arch-body" : undefined}>
+              {m.text === GREETING ? t("tutorGreeting") : <BoldText text={m.text} />}
+            </div>
+            {/* Citations as footnote rows under the answer. */}
             {m.role === "ai" && m.sources && (m.sources.notes.length > 0 || m.sources.questions.length > 0) && (
-              <div style={{ marginTop: 8 }}>
-                <p style={{ margin: "0 0 4px" }}>
-                  <b>{t("citationsHeading")}</b>
-                </p>
-                <ul style={{ margin: 0, paddingInlineStart: 18 }}>
+              <div className="tw:mt-3 tw:border-t tw:border-[var(--line2)] tw:pt-2">
+                <Eyebrow>{t("citationsHeading")}</Eyebrow>
+                <ul className="tw:m-0 tw:list-none tw:p-0">
                   {m.sources.notes.map((n, ni) => (
-                    <li key={`n${ni}`}>
+                    <li key={`n${ni}`} className="arch-small tw:border-b tw:border-[var(--line2)] tw:py-1.5">
                       {t("citationNoteLabel")}:{" "}
                       <Link
                         href={`/library?subject=${encodeURIComponent(n.subject || "all")}&q=${encodeURIComponent(n.title)}`}
@@ -380,7 +403,7 @@ function TutorInner() {
                     </li>
                   ))}
                   {m.sources.questions.map((id) => (
-                    <li key={id}>
+                    <li key={id} className="arch-small tw:border-b tw:border-[var(--line2)] tw:py-1.5">
                       {t("questionWord")}{" "}
                       <Link href={`/tutor?explain=${encodeURIComponent(id)}`}>
                         <span dir="ltr">{id}</span>
@@ -388,27 +411,16 @@ function TutorInner() {
                     </li>
                   ))}
                 </ul>
-                <p className="muted" style={{ margin: "4px 0 0" }}>
-                  {t("aiNotAuthority")}
-                </p>
+                <p className="arch-small tw:mb-0 tw:mt-1.5 tw:text-[var(--muted)]">{t("aiNotAuthority")}</p>
               </div>
             )}
           </div>
         ))}
         {busy && (
-          <div
-            dir="auto"
-            className="msg ai"
-            style={{
-              borderRadius: 20,
-              background: "var(--p4-glass-bg)",
-              borderColor: "var(--p4-glass-border)",
-            }}
-          >
-            {/* UI/UX4 3.9 — typing dots are decorative; the status
-                text is the accessible announcement. */}
-            <span role="status">{t("thinking")}</span>{" "}
-            <span className="p4-typing" aria-hidden="true">
+          <div dir="auto" className="msg ai tw:self-stretch" style={{ background: "transparent", border: "none", maxWidth: "100%", padding: "4px 2px" }}>
+            <Eyebrow className="tw:mb-1.5">{t("tutorTitle")}</Eyebrow>
+            <span role="status" className="arch-body">{t("thinking")}</span>{" "}
+            <span className="arch-typing" aria-hidden="true">
               <i />
               <i />
               <i />
@@ -416,98 +428,90 @@ function TutorInner() {
           </div>
         )}
       </div>
-      {/* Step 2b — failure recovery: the preserved prompt is back in
-          the input; Retry re-sends it, offline search answers from the
-          library without the network. */}
+
       {failedPrompt && !busy && (
-        <div className="alert">
-          <p>{t("tutorFailedNote")}</p>
-          <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            <button onClick={() => send(failedPrompt)}>{t("retryButton")}</button>
-            <button className="secondary" onClick={() => runOfflineSearch(failedPrompt)}>
+        <div className="arch-note arch-note-warning" role="alert">
+          <p className="arch-body tw:m-0">{t("tutorFailedNote")}</p>
+          <div className="tw:mt-2 tw:flex tw:flex-wrap tw:gap-2">
+            <button type="button" className="arch-btn-primary" onClick={() => send(failedPrompt)}>{t("retryButton")}</button>
+            <button type="button" className="arch-btn-quiet" onClick={() => runOfflineSearch(failedPrompt)}>
               {t("offlineSearchButton")}
             </button>
           </div>
         </div>
       )}
-      {/* UI/UX4 3.9 — composer glass pill like the AskBar (the AskBar
-          is hidden on /tutor, so this is the route's second blur layer
-          at most). No mic button. Prefill-never-autosend untouched. */}
-      <div
-        className="p4-glass tw:flex tw:items-center tw:gap-2 tw:rounded-full tw:p-1.5 tw:focus-within:shadow-[var(--p4-glow)]"
-      >
-        <input
-          id="tutor-ask-input"
-          type="text"
-          placeholder={t("askPlaceholder")}
-          value={input}
-          onChange={(e) => setInput(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && send()}
-          aria-label={t("askLabel")}
-          // Stage 1 P1 Tier 4 (B01) — flex items refuse to shrink below
-          // their content width unless min-width is 0; without it the
-          // input + Ask button ran off-screen at 360px.
-          className="tw:min-h-11"
-          style={{
-            flex: 1,
-            minWidth: 0,
-            background: "transparent",
-            border: "none",
-            borderRadius: 999,
-            paddingInlineStart: 14,
-          }}
-        />
-        {busy ? (
-          <button className="p4-btn-ghost" onClick={cancelRequest}>
-            {t("cancel")}
-          </button>
-        ) : (
-          <button className="p4-btn-primary" onClick={() => send()} disabled={!input.trim()}>
-            {t("askButton")}
-          </button>
-        )}
-      </div>
-      <div style={{ display: "flex", gap: 8, flexWrap: "wrap", marginTop: 10 }}>
-        <button className="p4-btn-ghost" onClick={() => send("Explain Bloom's Taxonomy with an example.")}>
+
+      {/* Suggested prompts: quiet chips (same send() calls). */}
+      <div className="tw:mt-2 tw:flex tw:flex-wrap tw:gap-2">
+        <button type="button" className="arch-chip" onClick={() => send("Explain Bloom's Taxonomy with an example.")}>
           {t("quickBloom")}
         </button>
-        <button className="p4-btn-ghost" onClick={() => send("How many Surahs are in the Holy Quran?")}>
+        <button type="button" className="arch-chip" onClick={() => send("How many Surahs are in the Holy Quran?")}>
           {t("quickSurahs")}
         </button>
         {weakest && (
-          <button className="p4-btn-ghost" onClick={() => send(`My weakest subject is ${weakest}. Give me a focused revision drill for it.`)}>
+          <button type="button" className="arch-chip" onClick={() => send(`My weakest subject is ${weakest}. Give me a focused revision drill for it.`)}>
             {t("drillWeakest")} <span dir="ltr">({weakest})</span>
           </button>
         )}
       </div>
 
-      <div className="card p4-card-static">
-        <h2 className="p4-h3">{t("explainHeading")}</h2>
-        <p className="muted">{t("explainDesc")}</p>
-        <div style={{ display: "flex", gap: 8 }}>
+      <section className="arch-card-static tw:mt-6" aria-label={t("explainHeading")}>
+        <h2 className="arch-title">{t("explainHeading")}</h2>
+        <p className="arch-small tw:mt-1 tw:text-[var(--muted)]">{t("explainDesc")}</p>
+        <div className="tw:mt-3 tw:flex tw:gap-2">
           <input
             type="text"
-            // Format example ("e.g. ISL-001") kept literal in all
-            // languages — it shows the ID format, not a sentence.
             placeholder="e.g. ISL-001"
             value={explainId}
             onChange={(e) => setExplainId(e.target.value)}
             aria-label={t("explainIdLabel")}
-            // Stage 1 P1 Tier 4 (B01) — same min-width: 0 fix as the ask
-            // row: the input must shrink so the Explain button stays
-            // on-screen at 360px.
-            className="tw:min-h-11 tw:rounded-[14px]"
-            style={{ flex: 1, minWidth: 0 }}
+            className="tw:min-h-11 tw:min-w-0 tw:flex-1 tw:rounded-[12px]"
           />
-          <button className="secondary" onClick={() => explainQuestion()}>
+          <button type="button" className="arch-btn-quiet" onClick={() => explainQuestion()}>
             {t("explainButton")}
           </button>
         </div>
         {explainOut && (
-          <p dir="auto" style={{ whiteSpace: "pre-wrap", overflowWrap: "break-word" }}>
+          <p dir="auto" className="arch-body tw:mb-0 tw:mt-3" style={{ whiteSpace: "pre-wrap", overflowWrap: "break-word" }}>
             <BoldText text={explainOut} />
           </p>
         )}
+      </section>
+
+      {/* Reserved composer: sticky bottom, safe-area padded, opaque.
+          ?q= prefill never auto-sends (unchanged effect above). */}
+      <div
+        className="tw:sticky tw:bottom-0 tw:z-20 tw:mt-4 tw:border-t tw:border-[var(--line)] tw:bg-[var(--paper)] tw:pt-3"
+        style={{ paddingBottom: "calc(12px + env(safe-area-inset-bottom))" }}
+      >
+        <div className="tw:flex tw:items-center tw:gap-2 tw:rounded-[24px] tw:border tw:border-[var(--border)] tw:bg-[var(--card)] tw:p-1.5 tw:shadow-[var(--shadow-card)]">
+          <input
+            id="tutor-ask-input"
+            type="text"
+            placeholder={t("askPlaceholder")}
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            onKeyDown={(e) => e.key === "Enter" && send()}
+            aria-label={t("askLabel")}
+            className="tw:min-h-11 tw:min-w-0 tw:flex-1"
+            style={{
+              background: "transparent",
+              border: "none",
+              borderRadius: 999,
+              paddingInlineStart: 14,
+            }}
+          />
+          {busy ? (
+            <button type="button" className="arch-btn-quiet tw:rounded-full" onClick={cancelRequest}>
+              {t("cancel")}
+            </button>
+          ) : (
+            <button type="button" className="arch-btn-primary tw:rounded-full" onClick={() => send()} disabled={!input.trim()}>
+              {t("askButton")}
+            </button>
+          )}
+        </div>
       </div>
     </div>
   );

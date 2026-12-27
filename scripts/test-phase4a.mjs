@@ -50,24 +50,27 @@ check("4A queue keys removed from i18n", !i18n.includes("pendingEnglishHeading:"
 
 // --------------------------------- §3 Home stats skeleton
 const home = read("src/app/page.tsx");
-check("4A home imports the Skeleton primitive", home.includes('import { Skeleton } from "@/components/ui/skeleton"'));
-check("4A skeleton renders only while stats is null", home.includes("{stats ? (") && home.includes("aria-busy=\"true\""));
+// UI/UX5 — DELIBERATE: home skeleton is .arch-skeleton blocks in
+// the hero geometry (2 cards) + mastery rows; no numbers, announced.
+check("4A home uses arch-skeleton blocks", home.includes('className="arch-skeleton tw:mx-auto tw:mt-6 tw:h-44 tw:w-44 tw:max-w-full"'));
+check("4A skeleton renders only while stats is null", home.includes("{stats && nextAction ? (") && home.includes("aria-busy=\"true\""));
 check("4A skeleton has a status announcement", home.includes('role="status"') && home.includes('t("statsLoading")'));
-check("4A skeleton grid mirrors the 6-card grid shape", home.includes('[0, 1, 2, 3, 4, 5].map((i) => (') && home.includes('aria-hidden="true"'));
-check("4A skeleton bars are Skeleton primitives, not numbers", home.includes("<Skeleton className=\"tw:h-9 tw:w-24\"") && home.includes("<Skeleton className=\"tw:h-4 tw:w-32\"") && home.includes("<Skeleton className=\"tw:h-3 tw:w-40\""));
-check("4A real grid still gated on loaded stats", home.includes("stats.totalAttempts") && home.includes("stats.streakDays") && home.includes("{planDone} / 63"));
+check("4A skeleton hero mirrors the 2-card hero shape", home.includes("{[0, 1].map((i) => (") && home.includes('aria-hidden="true"'));
+check("4A skeleton bars are arch-skeleton blocks, not numbers", home.includes('className="arch-skeleton tw:h-4 tw:w-36 tw:max-w-full"') && home.includes('className="arch-skeleton tw:mt-6 tw:h-4 tw:w-48 tw:max-w-full"'));
+check("4A real dashboard still gated on loaded stats", home.includes("stats.streakDays") && home.includes("value: `${planDone} / 63`") && home.includes("questionsToday"));
 check("4A skeleton branch carries no computed values", (() => {
   const start = home.indexOf("aria-busy=\"true\"");
-  const branch = home.slice(start, home.indexOf("Step 2a — the empty state", start));
-  return !branch.includes("stats.") && !branch.includes("planDone") && !branch.includes("dueCards") && !branch.includes("buckets");
+  const branch = home.slice(start, home.indexOf("3 · Today strip", start));
+  return branch.length > 0 && !branch.includes("stats.") && !branch.includes("planDone") && !branch.includes("dueCards") && !branch.includes("buckets");
 })());
 check("4A statsLoading key present (en + ur)", i18n.includes("statsLoading:") && i18n.includes('en: "Loading..."') && i18n.includes('ur: "لوڈ ہو رہا ہے…"')); // U1: ellipsis char for "..."
 // UI/UX3: the next-step card gate gained the recommendation.
 // UI/UX4 — DELIBERATE: gate is a ternary inside the hero
 // (`{stats && nextAction ? (`) with a same-geometry skeleton else
 // branch; intent unchanged — no wrong-variant flash.
-check("4A Start Here card still gated (no wrong-variant flash)",
-  home.includes("only once stats load") && home.includes("{stats && nextAction ? ("));
+// UI/UX5: hero (gauge + next action) gated the same way.
+check("4A hero still gated (no wrong-variant flash)",
+  home.includes("Skeletons reserve the geometry before stats") && home.includes("{stats && nextAction ? ("));
 
 // --------------------------------- §4 bank data: Phase 4A added none;
 // Phase 4B1 added 56 MCQs (30 IT + 26 PE) and Phase 4B2 added 62

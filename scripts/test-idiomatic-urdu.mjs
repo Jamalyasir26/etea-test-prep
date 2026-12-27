@@ -1,7 +1,7 @@
 // U1 idiomatic Urdu + UI/UX: glossary consistency, digit preservation,
 // placeholder preservation, no-literal-marker audit, and the C2 flag-8
 // punctuation pins. Scoped to the REWRITTEN surfaces only: chrome
-// (770 STRINGS keys: 700 + 12 ZamungKor + 48 UI/UX3 + 8 UI/UX4 + 2 W6b), notes/flashcards/plan/mocks (content.json _ur),
+// (791 STRINGS keys: 700 + 12 ZamungKor + 48 UI/UX3 + 8 UI/UX4 + 2 W6b + 21 UI/UX5), notes/flashcards/plan/mocks (content.json _ur),
 // the Islamiyat pilot bank (500 items, U1), the Tajweed bank
 // (500 items, U2 subject 1), the Arabic bank (500 items, U2
 // subject 2), the Urdu bank (500 items, U2 subject 3), the
@@ -128,10 +128,16 @@ function placeholders(s) {
 // and 2 W6b keys added later, not U1-rewritten); key count is pinned
 // by test-i18n/test-phase2. UI/UX4 — DELIBERATE count update
 // 760 -> 770; the placeholder/banned checks below now cover the 10
-// new keys too (stronger, not weaker).
-check("U1 chrome: 770 STRINGS keys (700 + 12 ZamungKor + 48 UI/UX3 + 8 UI/UX4 + 2 W6b)", keys.length === 770, `got ${keys.length}`);
+// new keys too (stronger, not weaker). UI/UX5 v2 — DELIBERATE:
+// 770 -> 791 (21 Arch keys: more, mocksShort, askTitle, explore,
+// overallPreparation, subjectMastery, revisionForecast, weekPath,
+// todayWord, practiseWord, dayWord, nextAction, sessionComplete,
+// aboutThisPattern, footerAbout, exitLabel, submitConfirmTitle,
+// keepWorking, bestWord, continueRound, aboutTheseNumbers); the
+// placeholder/banned checks below cover them too.
+check("U1 chrome: 791 STRINGS keys (700 + 12 ZamungKor + 48 UI/UX3 + 8 UI/UX4 + 2 W6b + 21 UI/UX5)", keys.length === 791, `got ${keys.length}`);
 const phBad = keys.filter((k) => JSON.stringify(placeholders(STRINGS[k].en)) !== JSON.stringify(placeholders(STRINGS[k].ur)));
-check("U1 chrome: placeholder multisets identical en vs ur (all 770 keys)", phBad.length === 0, phBad.slice(0, 5).join(", "));
+check("U1 chrome: placeholder multisets identical en vs ur (all 791 keys)", phBad.length === 0, phBad.slice(0, 5).join(", "));
 const chromePairs = keys.map((k) => [`chrome:${k}`, STRINGS[k].ur]);
 // Word-boundary-aware: tokens, never substrings — معاشیات must NOT trip
 // the اشیا ban (guard pinned below with live معاشیات occurrences).

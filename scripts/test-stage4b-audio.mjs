@@ -202,7 +202,9 @@ check("4B library: NoteAudioExamples with original title", library.includes("<No
 
 const css = read("src/app/globals.css");
 check("4B css: player fixed at bottom, full inline width", css.includes(".quran-player") && css.includes("position: fixed") && css.includes("bottom: 0"));
-check("4B css: player above content (z-index 40)", /\.quran-player \{[^}]*z-index: 40/s.test(css));
+// UI/UX5 — DELIBERATE: player z-45 (above bottom nav z-30, below
+// sheets z-50/51); above-nav offset class present.
+check("4B css: player above content + bottom nav (z-index 45)", /\.quran-player \{[^}]*z-index: 45/s.test(css) && css.includes(".quran-player-above-nav"));
 check("4B css: spacer height covers the bar", /\.quran-player-spacer \{[^}]*height: 72px/s.test(css));
 check("4B css: label truncates (no wrap at 360px)", /\.quran-player-label \{[^}]*white-space: nowrap/s.test(css));
 check("4B css: player buttons never shrink", /\.quran-player button \{[^}]*flex-shrink: 0/s.test(css));

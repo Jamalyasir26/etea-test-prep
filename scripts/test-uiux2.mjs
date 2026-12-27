@@ -55,13 +55,17 @@ check(
   !qr.includes('mode === "mock" && isPicked'),
 );
 check("M03 picked class still assigned", qr.includes('cls += " picked"'));
+// UI/UX5: .arch-option.picked teal border + tint sweep; --teal is
+// theme-aware so no dark override. Legacy .opt mirrors it.
 check(
-  "M03 .opt.picked light rule still present (regression guard)",
-  css.includes(".opt.picked { border-color: var(--teal); border-width: 2px; }"),
+  "M03 .arch-option.picked rule present (regression guard)",
+  css.includes(".arch-option.picked { border-color: var(--teal); background-size: 100% 100%; }") &&
+    css.includes(".opt.picked { border-color: var(--teal); background-size: 100% 100%; }"),
 );
 check(
-  "M03 .opt.picked dark override still present (regression guard)",
-  css.includes('[data-theme="dark"] .opt.picked { border-color: #7fd4d8; }'),
+  "M03 picked letter chip fills teal (regression guard)",
+  css.includes(".arch-option.picked .arch-option-letter {") &&
+    css.includes("background: var(--teal); border-color: var(--teal); color: var(--on-teal);"),
 );
 
 // --- M19 (P2): timer opens at 100:00, never 100:01 ---
@@ -108,8 +112,8 @@ check(
 );
 
 // --- M25 (P2, task-labelled M29): practice timed toggle 44px ---
-// UI/UX4 §3.4 — DELIBERATE: checkbox row became an aria-pressed
-// chip; button.p4-chip is min-height 44px in globals.css.
+// UI/UX5 — DELIBERATE: aria-pressed .arch-chip; button.arch-chip
+// is min-height 44px in globals.css.
 check(
   "M25 timed toggle is a 44px aria-pressed chip",
   (() => {
@@ -120,7 +124,8 @@ check(
     return window.includes("className={chipClass(timedEnabled)}") &&
       window.includes("aria-pressed={timedEnabled}") &&
       window.includes("onClick={() => setTimedEnabled(!timedEnabled)}") &&
-      css.includes("button.p4-chip,") && /button\.p4-chip,[\s\S]*?min-height: 44px/.test(css);
+      practice.includes('selected ? "arch-chip arch-chip-selected" : "arch-chip"') &&
+      /button\.arch-chip,[\s\S]*?min-height: 44px/.test(css);
   })(),
 );
 
@@ -150,7 +155,7 @@ check(
 // --- U1 regression guards (SW1/SW2) for the touched files ---
 check(
   "SW1 reveal stays verdict-conditional",
-  qr.includes('pickedCorrect ? "alert green" : "alert red"'),
+  qr.includes('pickedCorrect ? "arch-note-success" : "arch-note-error"'),
 );
 check(
   "SW2 .opt.picked class rule untouched by M03",
@@ -178,10 +183,11 @@ const plan = read("src/app/plan/page.tsx");
 const player = read("src/components/StickyPlayer.tsx");
 const appShell = read("src/components/AppShell.tsx");
 
-// --- M01 (P1): both cardsDueNew spans are dir="auto", not dir="ltr" ---
+// --- M01 (P1): cardsDueNew span is dir="auto", not dir="ltr" ---
+// UI/UX5: one state-line site under the greeting.
 check(
-  "W3 M01 cardsDueNew spans dir=auto (2 sites)",
-  count(home, /<span dir="auto">\s*\n?\s*\{tf\("cardsDueNew"/g) === 2,
+  "W3 M01 cardsDueNew span dir=auto (1 site)",
+  count(home, /<span dir="auto">\s*\n?\s*\{tf\("cardsDueNew"/g) === 1,
   `found ${count(home, /<span dir="auto">\s*\n?\s*\{tf\("cardsDueNew"/g)}`,
 );
 check(
@@ -189,17 +195,20 @@ check(
   count(home, /<span dir="ltr">\s*\n?\s*\{tf\("cardsDueNew"/g) === 0,
 );
 
-// --- M02 (P1 @360): brand text hidden below 400px, icon kept ---
+// --- M02 (P1 @360): brand fits mobile top bar ---
+// UI/UX5: arch mark + short wordmark "ETEA Prep" (no hiding needed).
 check(
-  "W3 M02 brand text hidden below 400px",
-  topbar.includes('tw:max-[400px]:hidden">ETEA Prep Library</span>'),
+  "W3 M02 brand wordmark present in mobile top bar",
+  topbar.includes("ETEA Prep") && topbar.includes("tw:md:hidden"),
 );
-check("W3 M02 brand icon still rendered", topbar.includes("<BookOpen"));
+check("W3 M02 brand icon still rendered", topbar.includes("<ArchMark"));
 
-// --- M14 (P2): correction-compact button in its own <p> ---
+// --- M14 (P2): correction-compact disclosure ---
+// UI/UX5: acknowledged form is arch-note + arch-disclosure summary.
 check(
-  "W3 M14 compact correction button in own paragraph",
-  home.includes('<p>\n            <button className="secondary" onClick={() => setCorrectionsExpanded(true)}>'),
+  "W3 M14 compact correction is a disclosure",
+  home.includes('<details') && home.includes('className="arch-disclosure tw:mt-2"') &&
+    home.includes("<summary>{t(\"correctionsShowFull\")}</summary>"),
 );
 check(
   "W3 M14 compact button no longer inline after the banner",
@@ -214,10 +223,12 @@ check(
 // wrapping flex row, never one <p> — is unchanged.
 // UI/UX4 — DELIBERATE: primary CTA is wrapped in <Magnetic> as the
 // first child of the same wrapping flex row.
+// UI/UX5: ONE primary CTA + ONE quiet secondary in the hero card.
 check(
-  "W3 M15 Start Here actions in a wrapping flex row (Magnetic primary first)",
-  home.includes('<div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>\n            <Magnetic>\n              <Link className="p4-btn-primary" href={nextAction.href}>') &&
-    home.includes("{secondaryActions.map((a) => ("),
+  "W3 M15 hero primary + one secondary action",
+  home.includes("href={nextAction.href}") &&
+    home.includes("{secondaryAction && (") &&
+    home.includes("href={secondaryAction.href}"),
 );
 check(
   "W3 M15 Start Here actions no longer share one <p>",
@@ -274,13 +285,12 @@ check(
 // --- M33 (P2): flashcard faces align start, not center ---
 check(
   "W3 M33 both flip faces text-align start",
-  count(flashcards, /className="flip-face flip-(front|back)" style=\{\{ textAlign: "start" \}\}/g) === 2,
+  count(flashcards, /className="flip-face flip-(front|back) tw:block tw:w-full" style=\{\{ textAlign: "start" \}\}/g) === 2,
 );
-// UI/UX4 — DELIBERATE: class gained p4-card-static; textAlign start
-// now lives in cardStyle (both branches share it).
+// UI/UX5 — DELIBERATE: arch-card-static; textAlign start in cardStyle.
 check(
-  "W3 M33 reduced-motion card text-align start (p4-card-static + cardStyle)",
-  flashcards.includes('className="card flashcard p4-card-static" style={cardStyle}') &&
+  "W3 M33 reduced-motion card text-align start (arch-card-static + cardStyle)",
+  flashcards.includes('className="card flashcard arch-card-static tw:m-0" style={cardStyle}') &&
     flashcards.includes('textAlign: "start" as const'),
 );
 
@@ -310,11 +320,10 @@ check(
 );
 
 // --- M45 (P2): plan fraction + label in one dir=auto span ---
-// UI/UX4 — DELIBERATE: fraction numerator is a Counter inside the
-// same dir=ltr p4-num span within the dir=auto label span.
+// UI/UX5: arch-num span inside the dir=auto label span.
 check(
   "W3 M45 plan fraction+label share one dir=auto span (Counter numerator)",
-  plan.includes('<span dir="auto">\n            <span dir="ltr" className="p4-num">\n              <Counter value={doneCount} />/{totalTasks}'),
+  /<span dir="auto">\s*<span dir="ltr" className="arch-num">\s*<Counter value=\{doneCount\} \/>\/\{totalTasks\}/.test(plan),
 );
 check(
   "W3 M45 no bare LTR fraction + tasksDone adjacency remains",
@@ -344,7 +353,7 @@ check(
 );
 
 // --- M41 (P2): last-14 date span no longer fixed 96px ---
-check("W3 M41 last-14 date span auto width, 56px floor", analysis.includes('style={{ width: "auto", minWidth: 56 }}'));
+check("W3 M41 last-14 date span auto width, 56px floor", analysis.includes('className="arch-num tw:min-w-14"'));
 check("W3 M41 no fixed 96px date span remains", !analysis.includes("style={{ width: 96 }}"));
 
 // --- M42 (P2): item-table question/answer columns bounded ---
@@ -368,14 +377,16 @@ check(
 );
 
 // --- M10 (P2): chart <summary> targets are 44px ---
+// UI/UX5: .arch-disclosure > summary is min-height 44px in CSS.
 check(
-  "W3 M10 both chart summaries min-height 44px",
-  count(charts, /<summary style=\{\{ minHeight: 44, display: "flex", alignItems: "center" \}\}>/g) === 2,
+  "W3 M10 both chart summaries are 44px arch-disclosures",
+  count(charts, /<details className="arch-disclosure tw:mt-3">/g) === 2 &&
+    /\.arch-disclosure > summary \{[\s\S]*?min-height: 44px/.test(css),
 );
 
 // --- M11 (P2): brand links are 44px targets ---
-check("W3 M11 topbar brand link min-h-11", topbar.includes("tw:flex tw:min-w-0 tw:min-h-11 tw:items-center"));
-check("W3 M11 sidebar brand link min-h-11", sidebar.includes("tw:flex tw:min-w-0 tw:min-h-11 tw:flex-1 tw:items-center"));
+check("W3 M11 topbar brand link min-h-11", topbar.includes('className="tw:flex tw:min-h-11 tw:items-center tw:gap-2 tw:rounded-xl tw:no-underline tw:md:hidden"'));
+check("W3 M11 sidebar brand link min-h-11", sidebar.includes('className="tw:flex tw:min-h-11 tw:items-center tw:gap-2.5 tw:rounded-xl tw:px-2 tw:py-1 tw:no-underline"'));
 
 // --- M13 (P2): sticky-player audio loading state ---
 check("W3 M13 player distinguishes loading status", player.includes('const loading = status === "loading";'));
@@ -386,9 +397,11 @@ check(
 );
 
 // --- M08 (P2): sticky spacer safe-area calc ---
+// UI/UX5: spacer also reserves bottom-nav offset when above nav.
 check(
   "W3 M08 spacer height includes safe-area inset",
-  player.includes('style={{ height: "calc(72px + env(safe-area-inset-bottom))" }}'),
+  player.includes("calc(72px + env(safe-area-inset-bottom) + var(--player-nav-offset, 0px))") &&
+    player.includes("calc(72px + env(safe-area-inset-bottom))"),
 );
 check(
   "W3 M08 no viewport-fit=cover added in W3 files",
@@ -400,17 +413,20 @@ check(
   "W3 chart fills no hardcoded #F5A10B bar fill remains",
   !/<Bar[^>]*fill="#F5A10B"/.test(charts),
 );
+// UI/UX5 v2: due bar amber #9a6206/#f0b24a; questions bar neutral
+// #8a919b/#9ba39c (background to the teal accuracy line).
 check(
-  "W3 chart fills theme-aware in both charts (light #b45309 / dark #f5a10b)",
-  count(charts, /const barFill = theme === "dark" \? "#f5a10b" : "#b45309";/g) === 2,
+  "W3 chart fills theme-aware in both charts (v2 hexes)",
+  count(charts, /const barFill = theme === "dark" \? "#f0b24a" : "#9a6206";/g) === 1 &&
+    count(charts, /const barFill = theme === "dark" \? "#9ba39c" : "#8a919b";/g) === 1,
 );
 check(
   "W3 chart fills both bars use the theme-aware fill",
   count(charts, /fill=\{barFill\}/g) === 2,
 );
 check(
-  "W3 chart fills questions bar opacity raised to 0.8 (was 0.35)",
-  charts.includes("fillOpacity={0.8}") && !charts.includes("fillOpacity={0.35}"),
+  "UI/UX5 chart fills questions bar solid (opacity 1; 0.8 composited to 2.42:1 light, below 3:1)",
+  !charts.includes("fillOpacity"),
 );
 
 if (failures > 0) {
