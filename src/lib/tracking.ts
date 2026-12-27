@@ -1686,7 +1686,7 @@ export function importProgress(json: string): ImportResult {
         safeWrite(LANG_KEY, pref.language);
         applied = true;
       }
-      if (pref.theme === "light" || pref.theme === "dark") {
+      if (pref.theme === "light" || pref.theme === "dark" || pref.theme === "system") {
         safeWrite(THEME_KEY, pref.theme);
         applied = true;
       }

@@ -201,9 +201,16 @@ check(
 );
 
 // --- M15 (P2): Start Here actions in a flex row, not one <p> ---
+// UI/UX3 (§E.1) — DELIBERATE assertion update: the first action in
+// the row is now the ONE primary recommendation (dark pill linking
+// nextAction.href); resume stays reachable as primary (rule 1) or
+// via the secondary pool. The M15 intent — actions share one
+// wrapping flex row, never one <p> — is unchanged.
 check(
-  "W3 M15 Start Here actions in a wrapping flex row",
-  home.includes('<div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>\n            {resumeAction'),
+  "W3 M15 Start Here actions in a wrapping flex row (UI/UX3 primary first)",
+  home.includes('<div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>\n            <Link') &&
+    home.includes("href={nextAction.href}") &&
+    home.includes("{secondaryActions.map((a) => ("),
 );
 check(
   "W3 M15 Start Here actions no longer share one <p>",

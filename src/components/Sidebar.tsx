@@ -25,6 +25,7 @@ import {
   Briefcase,
   Building2,
   CalendarDays,
+  ChevronDown,
   ChevronsLeft,
   ChevronsRight,
   ClipboardCheck,
@@ -100,9 +101,17 @@ export default function Sidebar({
   onCloseMobile,
   returnFocusRef,
 }: SidebarProps) {
-  const { t, lang } = useLang();
+  const { t, tf, lang } = useLang();
   const pathname = usePathname();
   const [filter, setFilter] = useState("");
+  // UI/UX3 §C.1 — group collapse is in-memory only (no new storage
+  // key); reload resets to all-expanded, the safe default.
+  const [groupCollapsed, setGroupCollapsed] = useState<Record<NavGroup, boolean>>({
+    study: false,
+    progress: false,
+    resources: false,
+    quality: false,
+  });
   const [due, setDue] = useState<number | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement>(null);
   // Step 2a — focus trap needs the drawer element itself.
@@ -158,18 +167,27 @@ export default function Sidebar({
   // touch target, active state, and aria-current can never drift apart.
   const renderLink = ({ href, key, Icon }: (typeof LINKS)[number]) => {
     const active = isActive(href);
+    // UI/UX3 §C.3 — badges rendered by href check (the LINKS entries
+    // themselves are unchanged/pinned). Flashcards due reuses the
+    // same `due` state as the due Card below (no second read);
+    // ZamungKor carries the 891 project-number info pill.
+    const dueBadge = href === "/flashcards" && due !== null && due > 0;
+    const collapsedLabel = dueBadge
+      ? `${t(key)} — ${tf("navDueBadge", { n: due })}`
+      : t(key);
     return (
       <li key={href}>
         <Link
           href={href}
           aria-current={active ? "page" : undefined}
-          aria-label={collapsed ? t(key) : undefined}
-          title={collapsed ? t(key) : undefined}
+          aria-label={collapsed ? collapsedLabel : undefined}
+          title={collapsed ? collapsedLabel : undefined}
           onClick={onCloseMobile}
           className={cn(
             // Step 2a — 44px minimum touch target (was ~36px).
-            "tw:flex tw:min-h-11 tw:items-center tw:gap-3 tw:rounded-md tw:px-3 tw:py-2 tw:text-sm tw:font-medium tw:no-underline tw:transition-colors",
-            collapsed && "tw:justify-center",
+            // UI/UX3 §C.2 — radius rounded-md → rounded-xl.
+            "tw:flex tw:min-h-11 tw:items-center tw:gap-3 tw:rounded-xl tw:px-3 tw:py-2 tw:text-sm tw:font-medium tw:no-underline tw:transition-colors",
+            collapsed && "tw:relative tw:justify-center",
             // Step 2a — active route uses the semantic selected state
             // (.shell-nav-active: selected surface + 2px logical
             // border + aria-current). Hue alone never marks it.
@@ -179,7 +197,23 @@ export default function Sidebar({
           )}
         >
           <Icon className="tw:size-5 tw:shrink-0" aria-hidden="true" />
-          {!collapsed && <span className="tw:truncate" title={t(key)}>{t(key)}</span>}
+          {!collapsed && <span className="tw:min-w-0 tw:flex-1 tw:truncate" title={t(key)}>{t(key)}</span>}
+          {!collapsed && dueBadge && (
+            <span className="badge teal tw:ms-auto" aria-label={tf("navDueBadge", { n: due })}>
+              <span dir="ltr">{due}</span>
+            </span>
+          )}
+          {collapsed && dueBadge && (
+            <span
+              className="tw:absolute tw:end-1.5 tw:top-1.5 tw:size-2 tw:rounded-full tw:bg-[var(--amber)]"
+              aria-hidden="true"
+            />
+          )}
+          {!collapsed && href === "/zamungkor" && (
+            <span className="sbadge sbadge-info tw:ms-auto">
+              <span dir="ltr">891</span>
+            </span>
+          )}
         </Link>
       </li>
     );
@@ -261,6 +295,13 @@ export default function Sidebar({
           const items = visible.filter((l) => l.group === g.id);
           if (items.length === 0) return null;
           const headingId = `nav-group-${g.id}`;
+          const listId = `nav-group-list-${g.id}`;
+          // UI/UX3 §C.1 — the group containing the active route can
+          // never be collapsed (current page stays visible); while
+          // the nav filter has a query, collapse is ignored so all
+          // matches show; the collapsed rail always shows its links.
+          const hasActive = LINKS.some((l) => l.group === g.id && isActive(l.href));
+          const expanded = collapsed || query !== "" || hasActive || !groupCollapsed[g.id];
           return (
             <div
               key={g.id}
@@ -269,14 +310,39 @@ export default function Sidebar({
               className="tw:mt-3"
             >
               {!collapsed && (
-                <h2
-                  id={headingId}
-                  className="tw:m-0 tw:px-3 tw:pb-1 tw:text-xs tw:font-semibold tw:text-muted-foreground"
-                >
-                  {t(g.key)}
+                <h2 id={headingId} className="tw:m-0">
+                  <button
+                    type="button"
+                    className="tw:flex tw:min-h-11 tw:w-full tw:items-center tw:rounded-xl tw:pe-3 tw:text-start tw:disabled:cursor-default"
+                    aria-expanded={expanded}
+                    aria-controls={listId}
+                    aria-label={tf("navGroupToggle", { group: t(g.key) })}
+                    disabled={hasActive || query !== ""}
+                    onClick={() =>
+                      setGroupCollapsed((prev) => ({ ...prev, [g.id]: !prev[g.id] }))
+                    }
+                  >
+                    <span className="tw:m-0 tw:px-3 tw:pb-1 tw:text-xs tw:font-semibold tw:text-muted-foreground tw:flex-1 tw:text-start">
+                      {t(g.key)}
+                    </span>
+                    <ChevronDown
+                      className={cn(
+                        "tw:size-4 tw:shrink-0 tw:text-muted-foreground tw:transition-transform tw:motion-reduce:transition-none",
+                        !expanded && "tw:rotate-180",
+                      )}
+                      aria-hidden="true"
+                    />
+                  </button>
                 </h2>
               )}
-              <ul className="tw:m-0 tw:flex tw:list-none tw:flex-col tw:gap-1 tw:p-0">
+              <ul
+                id={listId}
+                hidden={!expanded}
+                className={cn(
+                  "tw:m-0 tw:list-none tw:flex-col tw:gap-1 tw:p-0",
+                  expanded ? "tw:flex" : "tw:hidden",
+                )}
+              >
                 {items.map((l) => renderLink(l))}
               </ul>
             </div>

@@ -20,11 +20,15 @@
 // banner (factual content), and format examples ("e.g. ISL-001").
 "use client";
 
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { safeRead, safeWrite } from "./tracking";
 
 export type Lang = "en" | "roman" | "ur";
+/** Resolved theme actually applied (dataset.theme is only ever this). */
 export type Theme = "light" | "dark";
+/** Stored preference (etea_theme_next): an explicit theme, or "system"
+ *  to follow prefers-color-scheme live. */
+export type ThemePref = Theme | "system";
 
 export type StrEntry = { en: string; roman?: string; ur?: string };
 
@@ -1747,13 +1751,186 @@ const STRINGS: Record<string, StrEntry> = {
     ur: "اپنے کمزور ترین مضمون کی مطابقتی مشق",
   },
   reviseDrillLink: { en: "Revise your mistakes", roman: "Apni ghaltiyan dohraein", ur: "اپنی غلطیاں دہرائیں" },
+
+  // ---- UI/UX3 (greeting, next action, home cards, ask bar, account menu) ----
+  greetMorning: { en: "Good morning!", roman: "Subah bakhair!", ur: "صبح بخیر!" },
+  greetAfternoon: { en: "Good afternoon!", roman: "Dopahar bakhair!", ur: "دوپہر بخیر!" },
+  greetEvening: { en: "Good evening!", roman: "Shaam bakhair!", ur: "شام بخیر!" },
+  greetNight: { en: "Good night!", roman: "Shab bakhair!", ur: "شب بخیر!" },
+  homeLaunchQuestion: {
+    en: "What do you want to study today?",
+    roman: "Aaj aap kya parhna chahte hain?",
+    ur: "آج آپ کیا پڑھنا چاہتے ہیں؟",
+  },
+  homeStreakLine: { en: "{n}-day study streak", roman: "{n} din ka musalsal mutalaa", ur: "{n} دن کا مسلسل مطالعہ" },
+  nextReasonResume: {
+    en: "You answered {answered} of {total} — pick up where you left off.",
+    roman: "Aap ne {total} mein se {answered} jawabat diye hain — jahan chhora tha wahin se jaari rakhen.",
+    ur: "آپ نے {total} میں سے {answered} جوابات دیے ہیں۔ جہاں چھوڑا تھا وہیں سے جاری رکھیں۔",
+  },
+  nextReasonResumeTimed: {
+    en: "You answered {answered} of {total} — about {mins} minutes left.",
+    roman: "Aap ne {total} mein se {answered} jawabat diye hain — taqreeban {mins} minute baqi hain.",
+    ur: "آپ نے {total} میں سے {answered} جوابات دیے ہیں۔ تقریباً {mins} منٹ باقی ہیں۔",
+  },
+  nextReasonDue: {
+    en: "{due} flashcards are due for review now.",
+    roman: "{due} flashcard abhi dohrane ke liye tayyar hain.",
+    ur: "{due} فلیش کارڈ ابھی دہرائی کے لیے تیار ہیں۔",
+  },
+  nextReasonRevise: {
+    en: "{n} questions you got wrong are waiting to be revised.",
+    roman: "{n} sawalat jin ke jawab ghalat hue, dohrane ke muntazir hain.",
+    ur: "{n} سوالات جن کے جوابات غلط ہوئے، دہرائی کے منتظر ہیں۔",
+  },
+  nextActionDrill: { en: "Practise {subject}", roman: "{subject} ki mashq karein", ur: "{subject} کی مشق کریں" },
+  nextReasonWeak: {
+    en: "{subject} is your weakest subject: {accuracy}% over {total} questions.",
+    roman: "{subject} aap ka kamzor tareen mazmoon hai: {total} sawalat mein {accuracy}% durust.",
+    ur: "{subject} آپ کا کمزور ترین مضمون ہے: {total} سوالات میں {accuracy}% درست۔",
+  },
+  nextReasonFreshCards: {
+    en: "{fresh} new flashcards are ready for a first review.",
+    roman: "{fresh} naye flashcard pehli dohraai ke liye tayyar hain.",
+    ur: "{fresh} نئے فلیش کارڈ پہلی دہرائی کے لیے تیار ہیں۔",
+  },
+  nextReasonMockNone: {
+    en: "You have not taken a mock test yet.",
+    roman: "Aap ne abhi tak koi mock test nahi diya.",
+    ur: "آپ نے ابھی تک کوئی موک ٹیسٹ نہیں دیا۔",
+  },
+  nextReasonMockStale: {
+    en: "Your last mock test was {days} days ago.",
+    roman: "Aap ka aakhri mock test {days} din pehle tha.",
+    ur: "آپ کا آخری موک ٹیسٹ {days} دن پہلے تھا۔",
+  },
+  quickZamungkorDesc: {
+    en: "Current Project 891 preparation, kept separate from the previous pattern",
+    roman: "Maujooda Project 891 ki tayyari, pichle pattern se alag",
+    ur: "موجودہ پروجیکٹ 891 کی تیاری، پچھلے پیٹرن سے الگ",
+  },
+  homeCardOpen: { en: "Open {title}", roman: "{title} kholein", ur: "{title} کھولیں" },
+  cardSubjectsCount: { en: "{n} subject banks", roman: "{n} mazameen ke bank", ur: "{n} مضامین کے بینک" },
+  cardPracticeWeak: {
+    en: "Weakest: {subject} at {accuracy}%",
+    roman: "Kamzor tareen: {subject}, {accuracy}%",
+    ur: "کمزور ترین: {subject}، {accuracy}%",
+  },
+  cardPracticeFresh: {
+    en: "Instant feedback after every answer",
+    roman: "Har jawab ke baad fori feedback",
+    ur: "ہر جواب کے بعد فوری بازخورد",
+  },
+  cardLastMock: {
+    en: "Last mock: {correct} of {total} correct",
+    roman: "Aakhri mock: {total} mein se {correct} durust",
+    ur: "آخری موک: {total} میں سے {correct} درست",
+  },
+  cardNoMockYet: { en: "No mock taken yet", roman: "Abhi tak koi mock nahi diya", ur: "ابھی تک کوئی موک نہیں دیا" },
+  cardMocksTrusted: {
+    en: "Trusted mode uses reviewed questions only",
+    roman: "Trusted mode mein sirf jaiza shuda sawalat hote hain",
+    ur: "قابل اعتماد موڈ میں صرف جائزہ شدہ سوالات ہوتے ہیں",
+  },
+  cardZamCurrent: {
+    en: "{n} current papers — Project 891, 60 questions each",
+    roman: "{n} maujooda parchy — Project 891, har aik mein 60 sawalat",
+    ur: "{n} موجودہ پرچے — پروجیکٹ 891، ہر ایک میں 60 سوالات",
+  },
+  cardZamPrevious: {
+    en: "Previous pattern mocks kept separate",
+    roman: "Pichle pattern ke mock alag rakhe gaye hain",
+    ur: "پچھلے پیٹرن کے موک الگ رکھے گئے ہیں",
+  },
+  cardFlashDue: {
+    en: "{due} due · {fresh} new",
+    roman: "{due} due · {fresh} naye",
+    ur: "{due} دہرائی کے لیے تیار · {fresh} نئے",
+  },
+  cardFlashReviewed: {
+    en: "{n} card reviews so far",
+    roman: "Ab tak {n} card ki dohraai ho chuki hai",
+    ur: "اب تک {n} کارڈ کی دہرائی ہو چکی ہے",
+  },
+  cardLibrarySubjects: {
+    en: "{notes} notes in {subjects} subjects",
+    roman: "{subjects} mazameen mein {notes} notes",
+    ur: "{subjects} مضامین میں {notes} نوٹس",
+  },
+  cardLibraryRecall: {
+    en: "Recall first, then read",
+    roman: "Pehle yaad karein, phir parhein",
+    ur: "پہلے یاد کریں، پھر پڑھیں",
+  },
+  cardPlanRemaining: {
+    en: "{n} plan tasks remaining",
+    roman: "Mansoobay ke {n} kaam baqi hain",
+    ur: "منصوبے کے {n} کام باقی ہیں",
+  },
+  cardAccuracy: {
+    en: "Accuracy so far: {accuracy}%",
+    roman: "Ab tak ki durustgi: {accuracy}%",
+    ur: "اب تک کی درستگی: {accuracy}%",
+  },
+  cardTutorLibrary: {
+    en: "Answers from this library only",
+    roman: "Jawabat sirf is library ki bunyad par",
+    ur: "جوابات صرف اس لائبریری کی بنیاد پر",
+  },
+  cardTutorAskBar: {
+    en: "Or ask from the bar below",
+    roman: "Ya neeche wali patti se poochhein",
+    ur: "یا نیچے والی پٹی سے پوچھیں",
+  },
+  askSearchPlaceholder: { en: "Ask or search…", roman: "Poochhein ya talash karein…", ur: "پوچھیں یا تلاش کریں…" },
+  askSearchLabel: {
+    en: "Ask or search the library",
+    roman: "Library mein poochhein ya talash karein",
+    ur: "لائبریری میں پوچھیں یا تلاش کریں",
+  },
+  askTutorRow: { en: "Ask the tutor: {q}", roman: "Ustad se poochhein: {q}", ur: "استاد سے پوچھیں: {q}" },
+  askNoResults: {
+    en: "No matching notes, mocks or pages",
+    roman: "Koi mutabiq note, mock ya safha nahi mila",
+    ur: "کوئی مطابق نوٹ، موک یا صفحہ نہیں ملا",
+  },
+  askTypeNote: { en: "Note", roman: "Note", ur: "نوٹ" },
+  askTypePage: { en: "Page", roman: "Safha", ur: "صفحہ" },
+  askHint: {
+    en: "Press / to search. Enter opens the best match.",
+    roman: "Talash ke liye / dabayein. Enter behtareen natija kholta hai.",
+    ur: "تلاش کے لیے / دبائیں۔ Enter بہترین نتیجہ کھولتا ہے۔",
+  },
+  askSubmitLabel: {
+    en: "Go to best match or ask the tutor",
+    roman: "Behtareen natije par jaein ya ustad se poochhein",
+    ur: "بہترین نتیجے پر جائیں یا استاد سے پوچھیں",
+  },
+  accountMenuLabel: { en: "Language and theme menu", roman: "Zubaan aur theme ka menu", ur: "زبان اور تھیم کا مینیو" },
+  themeLabel: { en: "Theme", roman: "Theme", ur: "تھیم" },
+  themeSystem: { en: "System", roman: "System", ur: "سسٹم" },
+  menuLocalNote: {
+    en: "Progress is stored in this browser only.",
+    roman: "Pesh raft sirf is browser mein mehfooz hoti hai.",
+    ur: "پیش رفت صرف اس براؤزر میں محفوظ ہوتی ہے۔",
+  },
+  navGroupToggle: { en: "{group} section", roman: "{group} ka hissa", ur: "{group} کا حصہ" },
+  navDueBadge: {
+    en: "{n} flashcards due",
+    roman: "{n} flashcard dohrane ke liye tayyar",
+    ur: "{n} فلیش کارڈ دہرائی کے لیے تیار",
+  },
+  restartConfirmAction: { en: "Yes, restart", roman: "Ji haan, dobara shuru karein", ur: "جی ہاں، دوبارہ شروع کریں" },
 };
 
 type Ctx = {
   lang: Lang;
   setLang: (l: Lang) => void;
   theme: Theme;
+  /** Explicit choice; alias of setThemePref (kept for existing callers). */
   setTheme: (t: Theme) => void;
+  themePref: ThemePref;
+  setThemePref: (p: ThemePref) => void;
   t: (key: string) => string;
   /** Template lookup: replaces {name} tokens with the given values.
    *  Missing values become "" (never a raw "{name}" in the UI). */
@@ -1765,6 +1942,8 @@ const LangCtx = createContext<Ctx>({
   setLang: () => {},
   theme: "light",
   setTheme: () => {},
+  themePref: "system",
+  setThemePref: () => {},
   t: (k) => STRINGS[k]?.en ?? k,
   tf: (k, vars) => replaceVars(STRINGS[k]?.en ?? k, vars),
 });
@@ -1821,18 +2000,44 @@ export function useLang() {
 export function LangProvider({ children }: { children: ReactNode }) {
   const [lang, setLangState] = useState<Lang>("en");
   const [theme, setThemeState] = useState<Theme>("light");
+  const [themePref, setThemePrefState] = useState<ThemePref>("system");
   const [ready, setReady] = useState(false);
+  // Mirror of themePref for the media-query listener (registered once).
+  // Updated synchronously wherever the pref changes (mount + setter).
+  const themePrefRef = useRef<ThemePref>("system");
 
   useEffect(() => {
     // Stage 1 P1 Tier 2: safeRead/safeWrite never throw on blocked or
     // full storage — a SecurityError/QuotaExceededError is recorded as
     // a warning instead of crashing the effect.
     const l = safeRead("etea_lang_next") as Lang | null;
-    const th = safeRead("etea_theme_next") as Theme | null;
+    const th = safeRead("etea_theme_next") as ThemePref | null;
     if (l === "en" || l === "roman" || l === "ur") setLangState(l);
-    if (th === "light" || th === "dark") setThemeState(th);
-    else if (window.matchMedia?.("(prefers-color-scheme: dark)").matches) setThemeState("dark");
+    // Stored light/dark/system honoured as-is; absent/invalid → "system"
+    // (first-visit resolved value identical to the old OS seed, except
+    // it now keeps following the OS instead of freezing).
+    const pref: ThemePref = th === "light" || th === "dark" || th === "system" ? th : "system";
+    themePrefRef.current = pref;
+    setThemePrefState(pref);
+    setThemeState(
+      pref === "system"
+        ? window.matchMedia?.("(prefers-color-scheme: dark)").matches
+          ? "dark"
+          : "light"
+        : pref,
+    );
     setReady(true);
+  }, []);
+
+  // Follow OS theme changes only while the preference is "system".
+  useEffect(() => {
+    const mq = window.matchMedia?.("(prefers-color-scheme: dark)");
+    if (!mq) return;
+    const onChange = (e: MediaQueryListEvent) => {
+      if (themePrefRef.current === "system") setThemeState(e.matches ? "dark" : "light");
+    };
+    mq.addEventListener("change", onChange);
+    return () => mq.removeEventListener("change", onChange);
   }, []);
 
   useEffect(() => {
@@ -1841,14 +2046,31 @@ export function LangProvider({ children }: { children: ReactNode }) {
     document.documentElement.dir = lang === "ur" ? "rtl" : "ltr";
     document.documentElement.dataset.theme = theme;
     safeWrite("etea_lang_next", lang);
-    safeWrite("etea_theme_next", theme);
-  }, [lang, theme, ready]);
+    // Write the PREF, never the resolved theme — writing the resolved
+    // value would silently convert "system" into an explicit choice.
+    safeWrite("etea_theme_next", themePref);
+  }, [lang, theme, themePref, ready]);
 
   const setLang = (l: Lang) => setLangState(l);
-  const setTheme = (t: Theme) => setThemeState(t);
+  const setThemePref = (p: ThemePref) => {
+    themePrefRef.current = p;
+    setThemePrefState(p);
+    setThemeState(
+      p === "system"
+        ? window.matchMedia?.("(prefers-color-scheme: dark)").matches
+          ? "dark"
+          : "light"
+        : p,
+    );
+  };
+  const setTheme = (t: Theme) => setThemePref(t);
   const t = (key: string) => STRINGS[key]?.[lang] ?? STRINGS[key]?.en ?? key;
   const tf = (key: string, vars: Record<string, string | number>) =>
     replaceVars(STRINGS[key]?.[lang] ?? STRINGS[key]?.en ?? key, vars);
 
-  return <LangCtx.Provider value={{ lang, setLang, theme, setTheme, t, tf }}>{children}</LangCtx.Provider>;
+  return (
+    <LangCtx.Provider value={{ lang, setLang, theme, setTheme, themePref, setThemePref, t, tf }}>
+      {children}
+    </LangCtx.Provider>
+  );
 }

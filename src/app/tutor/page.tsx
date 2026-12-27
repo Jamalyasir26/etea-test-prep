@@ -281,6 +281,21 @@ function TutorInner() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [explainParam]);
 
+  // UI/UX3 §B.3 — ?q= hand-off from the Ask bar: prefill the ask
+  // input once per value (ref-guarded, same pattern as ?explain=)
+  // and focus it. It NEVER auto-sends: the privacy disclosure above
+  // must be seen and the owner presses Ask — no provider call or
+  // quota spend from navigation alone. Capped at 1000 chars.
+  const autoQRef = useRef<string | null>(null);
+  const qParam = search.get("q") ?? "";
+  useEffect(() => {
+    const q = qParam.trim().slice(0, 1000);
+    if (!q || autoQRef.current === q) return;
+    autoQRef.current = q;
+    setInput(q);
+    document.getElementById("tutor-ask-input")?.focus();
+  }, [qParam]);
+
   return (
     <div>
       <h1>{t("tutorTitle")}</h1>
@@ -390,6 +405,7 @@ function TutorInner() {
       )}
       <div style={{ display: "flex", gap: 8 }}>
         <input
+          id="tutor-ask-input"
           type="text"
           placeholder={t("askPlaceholder")}
           value={input}

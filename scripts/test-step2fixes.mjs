@@ -49,24 +49,39 @@ const { loadPracticeState, resolvePracticeInitial, PRACTICE_STATE_KEY } = practi
 const isValid = (k) => ["islamiyat", "english", "urdu"].includes(k);
 const STORED = { subjectKey: "islamiyat", round: 2, seed: 12345 };
 
+// UI/UX3 (§E.4) — DELIBERATE fixture update: loadPracticeState now
+// returns the v2 per-subject map {version:2, lastSubject, entries}.
+// Every old intent is kept and strengthened: absence/corruption
+// still degrade to a fresh fallback, and the old single-object
+// shape must still load (migrated, entry verbatim, storage
+// rewritten as v2) so an existing session is never lost.
+const FRESH_MAP = (subject) => ({ version: 2, lastSubject: subject, entries: {} });
 store.clear();
 const fresh = loadPracticeState("islamiyat");
-check("practice load: no stored state -> fallback subject, round 0", fresh.subjectKey === "islamiyat" && fresh.round === 0);
-check("practice load: no stored state -> numeric seed", typeof fresh.seed === "number" && fresh.seed > 0);
+check("practice load: no stored state -> fresh v2 map for fallback subject", JSON.stringify(fresh) === JSON.stringify(FRESH_MAP("islamiyat")));
 store.set(PRACTICE_STATE_KEY, JSON.stringify(STORED));
-check("practice load: stored state restored verbatim", JSON.stringify(loadPracticeState("english")) === JSON.stringify(STORED));
+check(
+  "practice load: old single-object shape migrates, entry restored verbatim",
+  JSON.stringify(loadPracticeState("english")) ===
+    JSON.stringify({ version: 2, lastSubject: "islamiyat", entries: { islamiyat: { round: 2, seed: 12345 } } }),
+);
+check(
+  "practice load: migration writes the v2 shape back to storage",
+  JSON.parse(store.get(PRACTICE_STATE_KEY)).version === 2 &&
+    JSON.parse(store.get(PRACTICE_STATE_KEY)).entries.islamiyat.seed === 12345,
+);
 store.set(PRACTICE_STATE_KEY, "{not json");
 const malformed = loadPracticeState("urdu");
-check("practice load: malformed JSON -> fresh fallback state", malformed.subjectKey === "urdu" && malformed.round === 0);
+check("practice load: malformed JSON -> fresh fallback map", JSON.stringify(malformed) === JSON.stringify(FRESH_MAP("urdu")));
 store.set(PRACTICE_STATE_KEY, JSON.stringify({ subjectKey: 7, round: "2", seed: "x" }));
 const wrongTypes = loadPracticeState("urdu");
-check("practice load: wrong-typed fields -> fresh fallback state", wrongTypes.subjectKey === "urdu" && wrongTypes.round === 0);
+check("practice load: wrong-typed fields -> fresh fallback map", JSON.stringify(wrongTypes) === JSON.stringify(FRESH_MAP("urdu")));
 store.set(PRACTICE_STATE_KEY, JSON.stringify(STORED));
 const savedWindow = globalThis.window;
 delete globalThis.window;
 check(
-  "practice load: SSR (no window) -> fallback without touching storage",
-  loadPracticeState("english").subjectKey === "english",
+  "practice load: SSR (no window) -> fallback map without touching storage",
+  JSON.stringify(loadPracticeState("english")) === JSON.stringify(FRESH_MAP("english")),
 );
 globalThis.window = savedWindow;
 
@@ -285,8 +300,23 @@ check("page: imports the resolver + loader from @/lib/practice", practicePage.in
 check("page: no local loadPracticeState copy remains", !practicePage.includes("function loadPracticeState"));
 check("page: initial state resolves through the pure function", practicePage.includes("resolvePracticeInitial(initial, stored"));
 check("page: old bare-URL condition is gone", !practicePage.includes("initial === stored.subjectKey ? stored.round"));
-check("page: still persists subject/round/seed on change", practicePage.includes("PRACTICE_STATE_KEY, JSON.stringify({ subjectKey, round, seed })"));
-check("page: manual subject change still starts a fresh set", practicePage.includes("setSubjectKey(e.target.value)") && practicePage.includes("setRound(0)"));
+// UI/UX3 (§E.4) — DELIBERATE literal updates: persistence is now a
+// read-modify-write of the whole v2 map (other subjects' entries
+// survive), and a manual subject change restores that subject's
+// stored round/seed instead of always starting fresh (a subject
+// with no entry still starts fresh via the resolver).
+check(
+  "page: persists the whole v2 map on change (read-modify-write)",
+  practicePage.includes("entries: { ...stored.entries, [subjectKey]: { round, seed } }") &&
+    practicePage.includes("safeWrite(PRACTICE_STATE_KEY, JSON.stringify(next))"),
+);
+check(
+  "page: manual subject change restores that subject's stored round/seed",
+  practicePage.includes("loadPracticeState(nextKey)") &&
+    practicePage.includes("setSubjectKey(resolved.subjectKey)") &&
+    practicePage.includes("setRound(resolved.round)") &&
+    practicePage.includes("setSeed(resolved.seed)"),
+);
 check("page: New set still bumps round + fresh seed", practicePage.includes("setRound((r) => r + 1)"));
 
 // ---------------------------------------------------------------- §5

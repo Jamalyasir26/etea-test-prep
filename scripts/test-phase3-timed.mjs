@@ -85,9 +85,16 @@ check(
   beginFreshBody.includes("setDeadlineTs(timed ? fresh + minutes * 60 * 1000 : null);"),
 );
 const restartBody = qr.slice(qr.indexOf("function restart()"), qr.indexOf("if (total === 0)"));
+// UI/UX3 (§E.3) — DELIBERATE assertion update: confirmed restart
+// now clears the deadline and returns to the pre-start disclosure;
+// beginFresh (pinned above) sets the deadline when the user starts
+// again, so no timer runs during disclosure. The timed-deadline
+// contract is preserved, owned by beginFresh alone.
 check(
-  "(b) restart sets the deadline from `timed`",
-  restartBody.includes("setDeadlineTs(timed ? fresh + minutes * 60 * 1000 : null);"),
+  "(b) restart clears the deadline + returns to disclosure (beginFresh re-sets it)",
+  restartBody.includes("setDeadlineTs(null);") &&
+    restartBody.includes("setStarted(false);") &&
+    !restartBody.includes("setDeadlineTs(timed"),
 );
 check(
   "(b) auto-submit effect gated on `timed`",

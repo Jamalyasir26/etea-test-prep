@@ -196,8 +196,12 @@ check("AppShell persists collapse preference", shell.includes("etea_sidebar_coll
 
 // ---- 10. ShellTopbar ----
 const topbar = read("src/components/ShellTopbar.tsx");
-check("topbar language select calls setLang", topbar.includes("setLang"));
-check("topbar theme toggle calls setTheme", topbar.includes("setTheme"));
+// UI/UX3 (§D.1) — DELIBERATE assertion update: language/theme moved
+// into the account menu in the same file; theme now calls
+// setThemePref (light/dark/system). Pin the exact call sites, not
+// substrings ("setTheme" alone would match setThemePref).
+check("topbar account menu calls setLang", topbar.includes("onClick={() => setLang(o.value)}"));
+check("topbar account menu calls setThemePref", topbar.includes("onClick={() => setThemePref(value)}"));
 check("topbar hamburger controls app-sidebar", topbar.includes('aria-controls="app-sidebar"'));
 check("topbar uses logical ms-auto", topbar.includes("tw:ms-auto"));
 

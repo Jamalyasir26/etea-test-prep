@@ -105,16 +105,29 @@ check("SW4: .alert.red/.green use border-inline-start-color", css.includes("bord
 check("SW4: no physical border-left remains in globals.css", !css.includes("border-left"));
 
 // ---- SW5: sidebar group headings lose tracking-wide + uppercase ----
-check("SW5: group heading has no tracking-wide/uppercase", sidebar.includes('className="tw:m-0 tw:px-3 tw:pb-1 tw:text-xs tw:font-semibold tw:text-muted-foreground"'));
+// UI/UX3 (§C.1) — DELIBERATE assertion update: the heading label is
+// now a span inside the group disclosure button, gaining tw:flex-1 +
+// tw:text-start for the button layout. The SW5 intent (same label
+// classes, no tracking-wide/uppercase — pinned next) is unchanged.
+check("SW5: group heading has no tracking-wide/uppercase", sidebar.includes('className="tw:m-0 tw:px-3 tw:pb-1 tw:text-xs tw:font-semibold tw:text-muted-foreground tw:flex-1 tw:text-start"'));
 check("SW5: no tracking-wide or uppercase left in Sidebar", !sidebar.includes("tracking-wide") && !sidebar.includes("uppercase"));
 
 // ---- SW6: dark-mode teal contrast fixes ----
 check("SW6: dark .bar fill is #7fd4d8", css.includes('[data-theme="dark"] .bar > i { background: #7fd4d8; }'));
 check("SW6: light .bar fill still uses --teal", css.includes(".bar > i { display: block; height: 100%; background: var(--teal); }"));
 check("SW6: home progress fill gains a dark override", home.includes('tw:bg-primary tw:dark:bg-[#7fd4d8]'));
+// UI/UX3 (§A.3/§D.1) — DELIBERATE assertion update: the same
+// brand-teal/dark-override pair now also styles the home card icons
+// (one q.Icon render site) and the account-menu icons, so the total
+// is no longer 3. Pin the exact per-file counts instead (home 1
+// render site, sidebar 1 brand icon, topbar 5 = brand + menu
+// header/languages/plan/analysis) — every brand icon still carries
+// the dark override, and any silent add/remove still fails.
 check(
-  "SW6: all 3 brand icons gain the dark override",
-  count(home, /tw:dark:text-\[#7fd4d8\]/g) + count(sidebar, /tw:dark:text-\[#7fd4d8\]/g) + count(topbar, /tw:dark:text-\[#7fd4d8\]/g) === 3,
+  "SW6: brand icons gain the dark override (exact per-file counts)",
+  count(home, /tw:dark:text-\[#7fd4d8\]/g) === 1 &&
+    count(sidebar, /tw:dark:text-\[#7fd4d8\]/g) === 1 &&
+    count(topbar, /tw:dark:text-\[#7fd4d8\]/g) === 5,
 );
 check("SW6: light brand-teal icon colour kept", home.includes("tw:text-brand-teal") && sidebar.includes("tw:text-brand-teal") && topbar.includes("tw:text-brand-teal"));
 check("SW6: --teal token itself is NOT redefined in dark mode", !/\[data-theme="dark"\]\s*\{[^}]*--teal:/.test(css));
@@ -129,10 +142,14 @@ check("SW7: no hardcoded accuracy stroke remains", !charts.includes('stroke="#14
 check("SW7: grid + chart wrappers untouched", charts.includes('const GRID = { stroke: "#94a3b8", strokeOpacity: 0.25, vertical: false }') && count(charts, /<div dir="ltr" className="tw:h-64/g) === 2 && charts.includes('<td dir="ltr">{d.date.slice(5)}</td>') && charts.includes('<td dir="ltr">{p.date}</td>') && charts.includes('<span dir="ltr">{p.accuracy}%</span>'));
 
 // ---- SW8: tap targets to 44px ----
-check("SW8: language select is h-11", topbar.includes("tw:h-11 tw:rounded-md"));
-check("SW8: no h-9 select remains in the topbar", !topbar.includes("tw:h-9"));
-check("SW8: hamburger + theme toggle are both size-11", count(topbar, /tw:size-11/g) === 2);
-check("SW8: theme toggle keeps size=icon (override is class-only)", topbar.includes('size="icon"'));
+// UI/UX3 (§D.1) — DELIBERATE assertion update: the language select
+// + theme toggle are replaced by one account-menu button plus
+// segmented language/theme controls. SW8 intent (every topbar
+// control is a 44px target) is pinned on the new controls.
+check("SW8: segmented language/theme controls are min-h-11", topbar.includes('"tw:flex tw:min-h-11 tw:min-w-0 tw:flex-1'));
+check("SW8: no h-9 control remains in the topbar", !topbar.includes("tw:h-9"));
+check("SW8: hamburger + account-menu button are both size-11", count(topbar, /tw:size-11/g) === 2);
+check("SW8: menu button keeps size=icon (override is class-only)", topbar.includes('size="icon"'));
 check("SW8: Review-now link gains min-h-11", sidebar.includes('cn(buttonVariants({ size: "sm" }), "tw:w-full tw:min-h-11")'));
 check("SW8: collapse toggle gains min-h-11", sidebar.includes('cn("tw:w-full tw:min-h-11", collapsed ? "tw:justify-center" : "tw:justify-start")'));
 check("SW8: PWA dismiss is size-11", pwa.includes('className="tw:size-11 tw:shrink-0"') && !pwa.includes("tw:size-8"));
@@ -166,7 +183,11 @@ check("SW11: no bare loading paragraph remains on those pages", [practice, mockR
 check("SW11: analysis export/import feedback line has role=status", analysis.includes('<p dir="auto" className="muted" role="status">'));
 
 // ---- SW12: overflow/truncation hardening bundle ----
-check("SW12: sidebar nav labels expose the full label via title", sidebar.includes('<span className="tw:truncate" title={t(key)}>{t(key)}</span>'));
+// UI/UX3 (§C.3) — DELIBERATE assertion update: the label span gains
+// tw:min-w-0 tw:flex-1 so the due/891 badges sit at the row end
+// without squeezing it. SW12 intent (truncate + full label via
+// title) is unchanged.
+check("SW12: sidebar nav labels expose the full label via title", sidebar.includes('<span className="tw:min-w-0 tw:flex-1 tw:truncate" title={t(key)}>{t(key)}</span>'));
 check("SW12: sidebar brand name + tagline expose full text via title", sidebar.includes('title="ETEA Prep Library"') && sidebar.includes('title={t("brandTagline")}'));
 check("SW12: player label exposes the full label via title", player.includes('<p className="quran-player-label" dir="auto" title={labelTitle}>'));
 check(

@@ -4,9 +4,10 @@
 // Phase 3 modes (?mode=): standard (default — today's behaviour plus
 // an optional timer), revise (previously-wrong questions, across
 // subjects, no subject selector), adaptive (weak-topic-weighted set
-// for one subject, with a transparency line). Standard mode keeps the
-// stored round/seed restore exactly as before; revise/adaptive run on
-// in-memory round/seed and never touch the stored standard state.
+// for one subject, with a transparency line). Standard mode restores
+// each subject's stored round/seed (UI/UX3 §E.4 per-subject map);
+// revise/adaptive run on in-memory round/seed and never touch the
+// stored standard state.
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
@@ -14,7 +15,13 @@ import { useSearchParams } from "next/navigation";
 import { findQuestionsByIds, hashSeed, isTrusted, mulberry32, shuffled, SUBJECT_LABELS, type Question } from "@/lib/data";
 import { BANK_COUNTS, BANK_KEYS, loadBank } from "@/lib/banks";
 import { lri, useLang } from "@/lib/i18n";
-import { loadPracticeState, PRACTICE_STATE_KEY, resolvePracticeInitial } from "@/lib/practice";
+import {
+  hasUnknownPracticeVersion,
+  loadPracticeState,
+  PRACTICE_STATE_KEY,
+  resolvePracticeInitial,
+  type PracticeStateMap,
+} from "@/lib/practice";
 import { buildAdaptiveSet, buildReviseQueue, computeTopicStats, type TopicStat } from "@/lib/practice-advance";
 import { loadAttempts, loadReviews, safeWrite } from "@/lib/tracking";
 import QuizRunner from "@/components/QuizRunner";
@@ -42,14 +49,16 @@ function PracticeInner() {
   const [mode, setMode] = useState<PracticeMode>(
     modeParam === "revise" ? "revise" : modeParam === "adaptive" ? "adaptive" : "standard",
   );
-  // Step 2 fixes — the initial subject/round/seed resolve through one
-  // pure function (src/lib/practice.ts): the bare URL restores the
-  // stored round + seed, so a reload resumes the SAME set and the
-  // stored session. A ?subject= naming a different subject starts
-  // fresh (per-scope sessions are the design).
+  // Step 2 fixes + UI/UX3 §E.4 — the initial subject/round/seed
+  // resolve through one pure function (src/lib/practice.ts) over the
+  // per-subject map: the bare URL restores the last subject's round +
+  // seed, so a reload resumes the SAME set and the stored session. A
+  // ?subject= naming another subject restores THAT subject's stored
+  // entry when one exists, else starts fresh for it — either way the
+  // other subjects' entries stay stored and resumable.
   const [practiceInit] = useState(() => {
     const stored = loadPracticeState(initial || "islamiyat");
-    return resolvePracticeInitial(initial, stored, (k) => (BANK_KEYS as readonly string[]).includes(k), Date.now());
+    return resolvePracticeInitial(initial, stored, (k) => (BANK_KEYS as readonly string[]).includes(k), Date.now(), "islamiyat");
   });
   const [subjectKey, setSubjectKey] = useState(practiceInit.subjectKey);
   const [round, setRound] = useState(practiceInit.round);
@@ -58,7 +67,6 @@ function PracticeInner() {
   // (fresh Date.now() seed at mount). They are never written to
   // PRACTICE_STATE_KEY, so switching modes never overwrites the
   // stored standard run's resume position.
-  // P1 per-subject resume is NOT implemented here (design only).
   const [altSubjectKey, setAltSubjectKey] = useState(practiceInit.subjectKey);
   const [altRound, setAltRound] = useState(0);
   const [altSeed, setAltSeed] = useState(() => Date.now());
@@ -68,10 +76,24 @@ function PracticeInner() {
     // Revise/adaptive use the in-memory round/seed above and must
     // never overwrite the stored standard state, so switching modes
     // never loses the standard run's resume position.
-    // P1 per-subject resume is NOT implemented here (design only).
     if (mode !== "standard") return;
+    // UI/UX3 §E.4 version guard: a stored version > 2 is a future
+    // build's data — skip writes entirely while it is present, so it
+    // is never overwritten by this build's v2 map.
+    if (hasUnknownPracticeVersion()) return;
+    // UI/UX3 §E.4 read-modify-write: re-read the stored map fresh
+    // inside the effect and write the WHOLE map back with only this
+    // subject's entry + lastSubject changed. Writing a single-entry
+    // map from cached state would clobber another subject's entry
+    // (e.g. one written by a second tab).
+    const stored = loadPracticeState(subjectKey);
+    const next: PracticeStateMap = {
+      version: 2,
+      lastSubject: subjectKey,
+      entries: { ...stored.entries, [subjectKey]: { round, seed } },
+    };
     // Stage 1 P1 Tier 2: safeWrite never throws on full/blocked storage.
-    safeWrite(PRACTICE_STATE_KEY, JSON.stringify({ subjectKey, round, seed }));
+    safeWrite(PRACTICE_STATE_KEY, JSON.stringify(next));
   }, [mode, subjectKey, round, seed]);
 
   const labelByKey: Record<string, string> = SUBJECT_LABELS;
@@ -266,9 +288,23 @@ function PracticeInner() {
                 setAltRound(0);
                 setAltSeed(Date.now());
               } else {
-                setSubjectKey(e.target.value);
-                setRound(0);
-                setSeed(Date.now());
+                // UI/UX3 §E.4 — switching subject in standard mode
+                // restores that subject's stored round/seed (same
+                // rule as the ?subject= param path); a subject with
+                // no stored entry starts fresh. Without this the
+                // write effect would stamp the old subject's
+                // round/seed onto the new subject's entry.
+                const nextKey = e.target.value;
+                const resolved = resolvePracticeInitial(
+                  nextKey,
+                  loadPracticeState(nextKey),
+                  (k) => (BANK_KEYS as readonly string[]).includes(k),
+                  Date.now(),
+                  "islamiyat",
+                );
+                setSubjectKey(resolved.subjectKey);
+                setRound(resolved.round);
+                setSeed(resolved.seed);
               }
             }}
           >

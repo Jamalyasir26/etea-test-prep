@@ -1,7 +1,7 @@
 // U1 idiomatic Urdu + UI/UX: glossary consistency, digit preservation,
 // placeholder preservation, no-literal-marker audit, and the C2 flag-8
 // punctuation pins. Scoped to the REWRITTEN surfaces only: chrome
-// (712 STRINGS keys: 700 + 12 ZamungKor section keys), notes/flashcards/plan/mocks (content.json _ur),
+// (760 STRINGS keys: 700 + 12 ZamungKor section keys + 48 UI/UX3 keys), notes/flashcards/plan/mocks (content.json _ur),
 // the Islamiyat pilot bank (500 items, U1), the Tajweed bank
 // (500 items, U2 subject 1), the Arabic bank (500 items, U2
 // subject 2), the Urdu bank (500 items, U2 subject 3), the
@@ -124,10 +124,14 @@ function placeholders(s) {
 }
 
 // ---------- §1 chrome ----------
-// U1 rewrote all 700 ur values (+ 12 ZamungKor section keys added later, not U1-rewritten); key count is pinned by test-i18n/test-phase2.
-check("U1 chrome: 712 STRINGS keys (700 + 12 ZamungKor section keys)", keys.length === 712, `got ${keys.length}`);
+// U1 rewrote all 700 ur values (+ 12 ZamungKor section keys and 48
+// UI/UX3 keys added later, not U1-rewritten); key count is pinned by
+// test-i18n/test-phase2. UI/UX3 (§F) — DELIBERATE count update
+// 712 -> 760; the placeholder/banned checks below now cover the 48
+// new keys too (stronger, not weaker).
+check("U1 chrome: 760 STRINGS keys (700 + 12 ZamungKor + 48 UI/UX3)", keys.length === 760, `got ${keys.length}`);
 const phBad = keys.filter((k) => JSON.stringify(placeholders(STRINGS[k].en)) !== JSON.stringify(placeholders(STRINGS[k].ur)));
-check("U1 chrome: placeholder multisets identical en vs ur (all 712 keys)", phBad.length === 0, phBad.slice(0, 5).join(", "));
+check("U1 chrome: placeholder multisets identical en vs ur (all 760 keys)", phBad.length === 0, phBad.slice(0, 5).join(", "));
 const chromePairs = keys.map((k) => [`chrome:${k}`, STRINGS[k].ur]);
 // Word-boundary-aware: tokens, never substrings — معاشیات must NOT trip
 // the اشیا ban (guard pinned below with live معاشیات occurrences).
@@ -154,6 +158,12 @@ check("U1 chrome: flashDueReviewsLabel ur is دہرائی کے لیے تیار",
 check("U1 chrome: flashGradedNextReview ur uses اگلی دہرائی", (STRINGS.flashGradedNextReview?.ur ?? "").includes("اگلی دہرائی"));
 check("U1 chrome: explainButton ur is وضاحت کریں", STRINGS.explainButton?.ur === "وضاحت کریں");
 check("U1 chrome: homeIntro ur names تدریسی عہدوں کے ٹریک", (STRINGS.homeIntro?.ur ?? "").includes("تدریسی عہدوں کے ٹریک"));
+// UI/UX3 (§F) glossary pins for the new keys: review = دہرائی,
+// mock = موک ٹیسٹ (never فرضی امتحان), practice = مشق.
+check("UI/UX3 chrome: nextReasonDue ur uses دہرائی", (STRINGS.nextReasonDue?.ur ?? "").includes("دہرائی"));
+check("UI/UX3 chrome: cardLastMock ur uses موک", (STRINGS.cardLastMock?.ur ?? "").includes("موک"));
+check("UI/UX3 chrome: nextReasonMockNone ur is موک ٹیسٹ", (STRINGS.nextReasonMockNone?.ur ?? "").includes("موک ٹیسٹ"));
+check("UI/UX3 chrome: nextActionDrill ur uses مشق", (STRINGS.nextActionDrill?.ur ?? "").includes("مشق"));
 const dhiChrome = keys.filter((k) => /ذی الحجہ|ذی القعدہ/.test(STRINGS[k].ur ?? ""));
 check("U1 chrome: no ذی الحجہ / ذی القعدہ forms in any ur value", dhiChrome.length === 0, dhiChrome.join(", "));
 

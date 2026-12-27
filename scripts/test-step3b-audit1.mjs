@@ -303,7 +303,15 @@ for (const lang of ["en", "roman", "ur"]) {
 }
 const home = read("src/app/page.tsx");
 check("counts: mocks card derives from VISIBLE_COUNTS.mocks", /descParams: \{ mocks: VISIBLE_COUNTS\.mocks \}/.test(home));
-check("counts: tracks card derives from VISIBLE_COUNTS.tracks", /descParams: \{ tracks: VISIBLE_COUNTS\.tracks \}/.test(home));
+// UI/UX3 (§A.2) — DELIBERATE assertion update: the Tracks card
+// leaves the home grid by design (8 tasked cards; Tracks stays in
+// the sidebar, the counts line, and /tracks). The intent — the
+// visible tracks count derives from VISIBLE_COUNTS, never a
+// hardcoded number — is now pinned on the counts line, and the
+// card's absence from QUICK is pinned so it cannot silently return
+// with a stale subtitle.
+check("counts: counts line derives tracks from VISIBLE_COUNTS.tracks", /tracks: VISIBLE_COUNTS\.tracks/.test(home));
+check("counts: no Tracks card in home QUICK (UI/UX3 grid)", !/descParams: \{ tracks:/.test(home));
 check("counts: cards render tf() when params exist", /q\.descParams \? tf\(q\.descKey, q\.descParams\) : t\(q\.descKey\)/.test(home));
 check("counts: no '20 timed mocks' literal remains in src", !/20 timed mocks/.test(read("src/lib/i18n.tsx")) && !/20 timed mocks/.test(home));
 check("counts: no '19 post tracks' literal remains in src", !/19 post tracks/.test(read("src/lib/i18n.tsx")) && !/19 post tracks/.test(home));

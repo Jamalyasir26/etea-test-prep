@@ -1,17 +1,20 @@
 // Home — preparation dashboard (live numbers from real attempts only).
 "use client";
 
-import { useEffect, useState } from "react";
+import { Fragment, useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
 import {
   BarChart3,
   BookOpen,
-  Briefcase,
   CalendarDays,
+  Check,
   FileText,
+  Flame,
   GraduationCap,
   Layers,
   PenLine,
+  ScrollText,
+  Target,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -19,6 +22,7 @@ import {
   CORRECTIONS_VERSION,
   COUNTS,
   FLASHCARDS,
+  NOTES,
   PATTERN_BANNER,
   PATTERNS,
   PLAN21,
@@ -34,12 +38,16 @@ import {
   countFlashcardBuckets,
   liveSessions,
   loadAttempts,
+  localDayKey,
   safeRead,
   safeWrite,
+  type Attempt,
   type QuizSession,
   type Stats,
 } from "@/lib/tracking";
 import { countPlanDone, loadMigratedPlanState, planTaskId, resolvePlanTaskText } from "@/lib/plan";
+import { buildReviseQueue } from "@/lib/practice-advance";
+import { greetingKeyForHour, pickNextAction } from "@/lib/next-action";
 import { useLang } from "@/lib/i18n";
 import TutorHealth from "@/components/TutorHealth";
 import { TrackConfidenceBadge } from "@/components/StatusBadges";
@@ -52,6 +60,26 @@ import { FadeIn } from "@/components/motion";
 // re-shows the full notice.
 const CORRECTIONS_ACK_KEY = "etea_corrections_ack_v1";
 
+// UI/UX3 (§E.1) — whole LOCAL days between an attempt timestamp and
+// the mount instant: both ends are reduced to localDayKey() first
+// (the user's local calendar days, never a UTC slice), then the
+// YYYY-MM-DD keys are differenced as plain calendar dates. Null for
+// an unparseable date or before mount, so mock recency simply falls
+// through the priority list instead of guessing.
+function localDaysAgo(dateIso: string, nowTs: number | null): number | null {
+  if (nowTs === null) return null;
+  const then = new Date(dateIso);
+  if (Number.isNaN(then.getTime())) return null;
+  const dayNumber = (key: string) => {
+    const [y, m, d] = key.split("-").map(Number);
+    return Date.UTC(y, m - 1, d) / 86400000;
+  };
+  return Math.max(
+    0,
+    dayNumber(localDayKey(new Date(nowTs))) - dayNumber(localDayKey(then)),
+  );
+}
+
 const QUICK: {
   href: string;
   key: string;
@@ -61,7 +89,9 @@ const QUICK: {
    *  teaching-only counts, never hardcoded numbers. */
   descParams?: Record<string, string | number>;
 }[] = [
-  { href: "/library", key: "library", descKey: "quickLibraryDesc", Icon: BookOpen },
+  // UI/UX3 (§A.3) — study flow first, ZamungKor prominent as the
+  // current preparation. The Tracks card leaves the home grid (it
+  // stays in the sidebar, the counts line, and /tracks).
   { href: "/practice", key: "practice", descKey: "quickPracticeDesc", Icon: PenLine },
   {
     href: "/mock",
@@ -70,22 +100,25 @@ const QUICK: {
     Icon: FileText,
     descParams: { mocks: VISIBLE_COUNTS.mocks },
   },
+  { href: "/zamungkor", key: "zamungkor", descKey: "quickZamungkorDesc", Icon: ScrollText },
   { href: "/flashcards", key: "flashcards", descKey: "quickFlashDesc", Icon: Layers },
-  { href: "/tutor", key: "tutor", descKey: "quickTutorDesc", Icon: GraduationCap },
+  { href: "/library", key: "library", descKey: "quickLibraryDesc", Icon: BookOpen },
   { href: "/plan", key: "plan", descKey: "quickPlanDesc", Icon: CalendarDays },
   { href: "/analysis", key: "analysis", descKey: "quickAnalysisDesc", Icon: BarChart3 },
-  {
-    href: "/tracks",
-    key: "tracks",
-    descKey: "quickTracksDesc",
-    Icon: Briefcase,
-    descParams: { tracks: VISIBLE_COUNTS.tracks },
-  },
+  { href: "/tutor", key: "tutor", descKey: "quickTutorDesc", Icon: GraduationCap },
 ];
 
 export default function Home() {
   const { t, tf, lang } = useLang();
   const [stats, setStats] = useState<Stats | null>(null);
+  // UI/UX3 (§E.1) — the attempts array from the single loadAttempts
+  // call below is retained (no extra storage read) so the revise
+  // queue can be derived from it. `hour`/`nowTs` are mount-gated
+  // device-local clock reads for the greeting and the next-action
+  // deadline math; null before mount keeps SSR/first render stable.
+  const [attempts, setAttempts] = useState<Attempt[]>([]);
+  const [hour, setHour] = useState<number | null>(null);
+  const [nowTs, setNowTs] = useState<number | null>(null);
   const [planDone, setPlanDone] = useState(0);
   const [planState, setPlanState] = useState<Record<string, boolean>>({});
   const [dueCards, setDueCards] = useState(0);
@@ -100,7 +133,11 @@ export default function Home() {
   const [correctionsExpanded, setCorrectionsExpanded] = useState(false);
 
   useEffect(() => {
-    setStats(computeStats(loadAttempts()));
+    const loadedAttempts = loadAttempts();
+    setAttempts(loadedAttempts);
+    setStats(computeStats(loadedAttempts));
+    setHour(new Date().getHours());
+    setNowTs(Date.now());
     const ps = loadMigratedPlanState().state;
     setPlanState(ps);
     setPlanDone(countPlanDone(ps));
@@ -188,14 +225,177 @@ export default function Home() {
     return `/practice?subject=${encodeURIComponent(key)}`;
   }
 
+  // UI/UX3 (§E.1) — ONE primary next action, picked by the pure
+  // priority list in next-action.ts from signals already on this
+  // page. Resume is offered only when resumeAction survived the
+  // hidden-mock guard above; weakest drills via drillHref (bank
+  // key); lastMockDaysAgo is a local-day difference. Everything is
+  // derived read-only — no new storage, no writes.
+  const weakest = stats?.weakest[0] ?? null;
+  const lastMock = stats?.mockHistory[0] ?? null;
+  const nextAction = stats
+    ? pickNextAction({
+        returning,
+        resume:
+          resumeAction && resumeSession
+            ? {
+                href: resumeAction.href,
+                label: resumeAction.label,
+                answered: Object.keys(resumeSession.answers).length,
+                total: resumeSession.questionIds.length,
+                deadlineTs: resumeSession.deadlineTs,
+                mode: resumeSession.mode,
+              }
+            : null,
+        due: buckets.due,
+        fresh: buckets.fresh,
+        flashReviewed: stats.flashReviewed,
+        reviseCount: buildReviseQueue(attempts).length,
+        weakest: weakest
+          ? {
+              subject: weakest.subject,
+              accuracy: weakest.accuracy,
+              total: weakest.total,
+              href: drillHref(weakest.subject),
+            }
+          : null,
+        planDone,
+        nextTask,
+        lastMockDaysAgo: lastMock ? localDaysAgo(lastMock.date, nowTs) : null,
+        hasAttempts: stats.hasData,
+        nowTs,
+      })
+    : null;
+  // Secondary actions: the existing three-action pool (resume-or-
+  // practice, cards-or-mock by variant, plan) minus whichever href
+  // equals the primary's, first two kept.
+  const secondaryActions = nextAction
+    ? [
+        resumeAction
+          ? { href: resumeAction.href, label: resumeAction.label }
+          : { href: "/practice", label: t("startHerePractice") },
+        returning
+          ? { href: "/flashcards", label: t("startHereCards") }
+          : { href: "/mock", label: t("startHereMock") },
+        {
+          href: "/plan",
+          label: returning ? t("startHereContinuePlan") : t("startHerePlan"),
+        },
+      ]
+        .filter((a) => a.href !== nextAction.href)
+        .slice(0, 2)
+    : [];
+
+  // UI/UX3 (§A.3) — check lines per dashboard card: the check means
+  // "included/available", never "answer correct", and the text
+  // carries the meaning without the icon. Values derive at render
+  // from data already on the page; before stats load only the
+  // static lines show (no fake numbers), live lines appear with
+  // stats. cardFlashDue (not a third cardsDueNew) and
+  // cardPlanRemaining (not a third nextTask site) keep the
+  // UI/UX2 M01/SW13 two-site pins honest.
+  function checkLinesFor(href: string): ReactNode[] {
+    switch (href) {
+      case "/practice":
+        return stats
+          ? [
+              tf("cardSubjectsCount", { n: BANK_KEYS.length }),
+              weakest
+                ? tf("cardPracticeWeak", {
+                    subject: weakest.subject,
+                    accuracy: Math.round(weakest.accuracy),
+                  })
+                : t("cardPracticeFresh"),
+            ]
+          : [tf("cardSubjectsCount", { n: BANK_KEYS.length })];
+      case "/mock":
+        return stats
+          ? [
+              lastMock
+                ? tf("cardLastMock", {
+                    correct: lastMock.correct,
+                    total: lastMock.total,
+                  })
+                : t("cardNoMockYet"),
+              t("cardMocksTrusted"),
+            ]
+          : [t("cardMocksTrusted")];
+      case "/zamungkor":
+        return [
+          tf("cardZamCurrent", {
+            n: VISIBLE_MOCKS.filter((m) => m.variant === "891").length,
+          }),
+          t("cardZamPrevious"),
+        ];
+      case "/flashcards":
+        return stats
+          ? [
+              tf("cardFlashDue", { due: buckets.due, fresh: buckets.fresh }),
+              tf("cardFlashReviewed", { n: stats.flashReviewed }),
+            ]
+          : [];
+      case "/library":
+        return [
+          tf("cardLibrarySubjects", {
+            subjects: Object.keys(NOTES).length,
+            notes: COUNTS.notes,
+          }),
+          t("cardLibraryRecall"),
+        ];
+      case "/plan":
+        return stats
+          ? [
+              <Fragment key="plan-done">
+                <span dir="ltr">{planDone} / 63</span> {t("planTasksDone")}
+              </Fragment>,
+              planDone === 63
+                ? t("planComplete")
+                : tf("cardPlanRemaining", { n: 63 - planDone }),
+            ]
+          : [];
+      case "/analysis":
+        return stats
+          ? [
+              stats.hasData
+                ? tf("cardAccuracy", { accuracy: Math.round(stats.accuracy) })
+                : t("accuracyNoData"),
+              tf("homeStreakLine", { n: stats.streakDays }),
+            ]
+          : [];
+      case "/tutor":
+        return [t("cardTutorLibrary"), t("cardTutorAskBar")];
+      default:
+        return [];
+    }
+  }
+
   const p = PATTERNS[pattern];
   return (
     <div>
       {/* Localization Pass 1 (RTL) — the site name is a proper name kept
-          in English; isolated LTR so it cannot reorder in RTL mode. */}
-      <h1>
+          in English; isolated LTR so it cannot reorder in RTL mode.
+          UI/UX3 (§A.1) — demoted to an eyebrow line (span byte-identical,
+          only the wrapper tag changed) above the greeting + question. */}
+      <p className="muted">
         <span dir="ltr">ETEA Prep Library — KP Government Jobs</span>
-      </h1>
+      </p>
+      {/* UI/UX3 (§A.1) — mount-gated greeting (device-local hour, no
+          name: there is no account/profile name to show) with reserved
+          height so the line appearing causes no shift. The streak chip
+          sits beside it once stats load, only at streakDays >= 1 —
+          never a fake "0-day streak" boast. */}
+      <div className="tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+        <p className="tw:m-0 tw:min-h-6 tw:text-base tw:font-medium tw:text-muted-foreground">
+          {hour !== null ? t(greetingKeyForHour(hour)) : null}
+        </p>
+        {stats && stats.streakDays >= 1 && (
+          <span className="tw:inline-flex tw:min-h-6 tw:items-center tw:gap-1 tw:rounded-full tw:bg-[#d9f0ef] tw:px-2.5 tw:py-0.5 tw:text-sm tw:font-medium tw:dark:bg-[#12383d]">
+            <Flame className="tw:size-4 tw:shrink-0" aria-hidden="true" />
+            {tf("homeStreakLine", { n: stats.streakDays })}
+          </span>
+        )}
+      </div>
+      <h1 className="tw:text-3xl tw:font-bold">{t("homeLaunchQuestion")}</h1>
       <p className="muted">
         {tf("homeIntro", {
           total: COUNTS.total,
@@ -209,37 +409,50 @@ export default function Home() {
           the note states it plainly. */}
       <p className="muted">{t("teachingOnlyNote")}</p>
 
-      {/* Step 2a — "Start here": the dominant first card. Fresh learners
-          get the three starting actions; returning learners get Resume
-          / Continue (from the real live session), Review due cards
-          (real New/Due counts), and Continue plan (real next task).
+      {/* Step 2a — "Start here": the dominant first card. UI/UX3
+          (§A.2/§E.1) — transformed into the next-step card: ONE
+          primary recommendation (dark pill CTA) with its reason line,
+          plus two secondaries from the existing three-action pool.
           Rendered only once stats load, so the card never flashes the
           wrong variant. */}
-      {stats && (
+      {stats && nextAction && (
         <div className="card">
           <h2>{t("startHereHeading")}</h2>
           <p className="muted">{returning ? t("startHereReturning") : t("startHereFresh")}</p>
-          {/* UI/UX2 M15 — the three actions share one flex row (gap +
-              wrap) instead of one paragraph, so no action strands
-              alone on a line at 360px. */}
+          {/* UI/UX3 (§E.1) — why this action, under the sub-line. The
+              resume title is the existing label verbatim; other titles
+              and the reason render via t/tf keys from next-action.ts. */}
+          <p className="tw:flex tw:items-start tw:gap-2">
+            <Target className="tw:mt-0.5 tw:size-5 tw:shrink-0" aria-hidden="true" />
+            <span className="tw:min-w-0">
+              {tf(nextAction.reasonKey, nextAction.reasonParams ?? {})}
+              {nextAction.reasonText && (
+                <>
+                  {" "}
+                  <span dir="auto">{nextAction.reasonText}</span>
+                </>
+              )}
+            </span>
+          </p>
+          {/* UI/UX2 M15 — the actions share one flex row (gap + wrap)
+              instead of one paragraph, so no action strands alone on
+              a line at 360px. Primary first as the dark pill
+              (--ink bg / --paper text, inverts via tokens in dark). */}
           <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-            {resumeAction ? (
-              <Link className="btn" href={resumeAction.href}>
-                <span dir="auto">{resumeAction.label}</span>
-              </Link>
-            ) : (
-              <Link className="btn" href="/practice">
-                {t("startHerePractice")}
-              </Link>
-            )}
-            {/* Fresh learners choose a mock; returning learners review
-                due cards — the middle action follows the variant. */}
-            <Link className="btn secondary" href={returning ? "/flashcards" : "/mock"}>
-              {returning ? t("startHereCards") : t("startHereMock")}
+            <Link
+              className="tw:inline-flex tw:min-h-11 tw:items-center tw:justify-center tw:rounded-full tw:bg-[var(--ink)] tw:px-5 tw:font-medium tw:text-[var(--paper)] tw:no-underline"
+              href={nextAction.href}
+            >
+              <span dir="auto">
+                {nextAction.title ??
+                  tf(nextAction.titleKey ?? "", nextAction.titleParams ?? {})}
+              </span>
             </Link>
-            <Link className="btn secondary" href="/plan">
-              {returning ? t("startHereContinuePlan") : t("startHerePlan")}
-            </Link>
+            {secondaryActions.map((a) => (
+              <Link key={a.href} className="btn secondary" href={a.href}>
+                <span dir="auto">{a.label}</span>
+              </Link>
+            ))}
           </div>
           <p className="muted">
             <span dir="auto">
@@ -309,6 +522,59 @@ export default function Home() {
           </p>
         </div>
       )}
+
+      {/* UI/UX3 (§A.3) — dashboard card grid: 8 large rounded cards
+          (icon square, title, desc, check list, dark pill CTA pinned
+          to the card bottom). The whole card is not a link — text
+          stays selectable and the CTA is the one clear 44px target,
+          uniquely labelled per card. 1 column at 360/390/430px. */}
+      <h2>{t("dashboard")}</h2>
+      <div className="tw:grid tw:grid-cols-1 tw:gap-4 tw:sm:grid-cols-2 tw:xl:grid-cols-3">
+        {QUICK.map((q, i) => {
+          const lines = checkLinesFor(q.href);
+          return (
+            <FadeIn key={q.href} delay={i * 0.04} className="tw:h-full tw:min-w-0">
+              <Card className="tw:h-full tw:min-w-0 tw:gap-3 tw:rounded-2xl tw:border-border tw:p-5 tw:shadow-sm tw:break-words">
+                <div className="tw:flex tw:size-11 tw:items-center tw:justify-center tw:rounded-xl tw:bg-[#d9f0ef] tw:dark:bg-[#12383d]">
+                  <q.Icon className="tw:size-6 tw:text-brand-teal tw:dark:text-[#7fd4d8]" aria-hidden="true" />
+                </div>
+                <p className="tw:m-0 tw:flex tw:flex-wrap tw:items-center tw:gap-2">
+                  <span dir="auto" className="tw:min-w-0 tw:text-lg tw:font-semibold">
+                    {t(q.key)}
+                  </span>
+                  {q.href === "/zamungkor" && (
+                    <span className="sbadge sbadge-info">
+                      <span dir="ltr">891</span>
+                    </span>
+                  )}
+                </p>
+                <p className="tw:m-0 tw:min-w-0 tw:text-sm tw:text-muted-foreground">
+                  {q.descParams ? tf(q.descKey, q.descParams) : t(q.descKey)}
+                </p>
+                {lines.length > 0 && (
+                  <ul className="tw:m-0 tw:flex tw:list-none tw:flex-col tw:gap-1.5 tw:p-0">
+                    {lines.map((line, li) => (
+                      <li key={li} className="tw:flex tw:items-start tw:gap-2 tw:text-sm">
+                        <Check
+                          className="tw:mt-0.5 tw:size-4 tw:shrink-0 tw:text-[#1e7d46] tw:dark:text-[#4cc38a]"
+                          aria-hidden="true"
+                        />
+                        <span className="tw:min-w-0 tw:break-words">{line}</span>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <Link
+                  href={q.href}
+                  className="tw:mt-auto tw:inline-flex tw:min-h-11 tw:w-full tw:items-center tw:justify-center tw:rounded-full tw:bg-[var(--ink)] tw:px-4 tw:font-medium tw:text-[var(--paper)] tw:no-underline"
+                >
+                  {tf("homeCardOpen", { title: t(q.key) })}
+                </Link>
+              </Card>
+            </FadeIn>
+          );
+        })}
+      </div>
 
       {/* Stage 3 part 2 — Command Center: the same 6 live stats as
           before (same data, same values), now shadcn Cards with a
@@ -485,25 +751,6 @@ export default function Home() {
               old green/red merge is gone. */}
           <TrackConfidenceBadge conf={p.confidence} />
         </p>
-      </div>
-
-      <h2>{t("dashboard")}</h2>
-      <div className="grid">
-        {QUICK.map((q, i) => (
-          <FadeIn key={q.href} delay={i * 0.04}>
-            <Link href={q.href} className="tw:block tw:h-full" style={{ textDecoration: "none", color: "inherit" }}>
-              <Card className="tw:h-full tw:gap-1 tw:p-4">
-                <p className="tw:m-0 tw:flex tw:items-center tw:gap-2 tw:text-base tw:font-semibold">
-                  <q.Icon className="tw:size-5 tw:shrink-0 tw:text-brand-teal tw:dark:text-[#7fd4d8]" aria-hidden="true" />
-                  {t(q.key)}
-                </p>
-                <p className="tw:m-0 tw:text-sm tw:text-muted-foreground">
-                  {q.descParams ? tf(q.descKey, q.descParams) : t(q.descKey)}
-                </p>
-              </Card>
-            </Link>
-          </FadeIn>
-        ))}
       </div>
 
       {/* Stage 1 P2 (B06) — the stale Stage 0 wording ("answered via

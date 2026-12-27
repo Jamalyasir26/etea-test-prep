@@ -141,6 +141,11 @@ if (fs.existsSync(join(BACKUP, "public/sw.js"))) {
 // Phase A exception (documented, narrow): src/data/banks/pastpapers.json
 // gained ONLY the 480 appended items PPT-021..PPT-500 (first 20 byte-identical
 // to the backup; provenance split paper 329 / textbook 151).
+// UI/UX3 exception (documented, narrow): tracking.ts import guard
+// gained ONLY `|| pref.theme === "system"` (theme "system", DESIGN
+// §D.2 — backup value domain widened, BACKUP_VERSION stays 6). The
+// exact old/new guard lines are pinned below so the exception
+// cannot hide any other tracking.ts change.
 // Phase B exception (documented, narrow): src/data/banks/pastpapers_reworded.json
 // gained ONLY the 480 appended items PPR-021..PPR-500 (first 20 byte-identical
 // to the backup; provenance split paper 329 / textbook 151; 1:1 twins of PPT-021..500).
@@ -178,9 +183,19 @@ if (fs.existsSync(BACKUP)) {
   // comment line (W3 timed mode, comment only) before comparing, and pin
   // the exact old/new texts so the exception cannot hide a code change.
   const normDeadlineComment = (s) => s.replace(/\/\/ absolute end \([^)]*\); countdown = deadlineTs - now/, "// absolute end (X); countdown = deadlineTs - now");
+  // UI/UX3 exception (documented, narrow): normalise the ONE theme
+  // import-guard line; exact old/new texts pinned in the check.
+  const normThemeGuard = (s) =>
+    s.replace(
+      /if \(pref\.theme === "light" \|\| pref\.theme === "dark"(?: \|\| pref\.theme === "system")?\) \{/,
+      "if (pref.theme === THEME_GUARD) {",
+    );
+  const normTracking = (s) => normThemeGuard(normDeadlineComment(stripGradeButtonLabel(s)));
   check(
-    "Phase 2 + Phase 3 tracking.ts: identical to backup outside gradeButtonLabel + the deadlineTs comment, Roman names only in current",
-    normDeadlineComment(stripGradeButtonLabel(curTracking)) === normDeadlineComment(stripGradeButtonLabel(backupTracking)) &&
+    "Phase 2 + Phase 3 + UI/UX3 tracking.ts: identical to backup outside gradeButtonLabel + deadlineTs comment + system-theme guard, Roman names only in current",
+    normTracking(curTracking) === normTracking(backupTracking) &&
+      curTracking.includes('if (pref.theme === "light" || pref.theme === "dark" || pref.theme === "system") {') &&
+      backupTracking.includes('if (pref.theme === "light" || pref.theme === "dark") {') &&
       curTracking.includes("// absolute end (timed runs: mock + timed practice); countdown = deadlineTs - now") &&
       backupTracking.includes("// absolute end (mock only); countdown = deadlineTs - now") &&
       ["Dobara", "Mushkil", "Achha", "Asan"].every((n) => curTracking.includes(`"${n}"`)) &&

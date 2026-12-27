@@ -18,10 +18,12 @@
 //  - API codes: every `code:` in the 4 routes is in API_ERROR_KEYS;
 //    both clients render through apiErrorText; the `error` string is
 //    still present for backward compatibility;
-//  - Roman sweep residual: exactly the 39 documented keep-list keys
+//  - Roman sweep residual: exactly the 42 documented keep-list keys
 //    (35 original + 4 ZamungKor section keys whose Roman is English
 //    by design: zamungkor, zamSectionCurrentBadge,
-//    zamSectionSyllabusLink, zamSectionViewLedger)
+//    zamSectionSyllabusLink, zamSectionViewLedger
+//    + 3 UI/UX3 keys whose Roman is the same loanword: askTypeNote
+//    "Note", themeLabel "Theme", themeSystem "System")
 //    still have roman === en (borrowings/codes/names whose Urdu
 //    counterparts are themselves transliterations);
 //  - date call sites: no toLocaleString() in src; toLocaleDateString
@@ -316,13 +318,15 @@ const KEEP_LIST = [
   "passWord", "patternHeading", "prestartPatternLabel", "pwaOfflineBadge", "quranPlayerLabel",
   "scoringDefaultOption", "sessionLabel", "structuralPass", "tracks",
   "zamSectionCurrentBadge", "zamSectionSyllabusLink", "zamSectionViewLedger", "zamungkor",
+  // UI/UX3: Roman loanwords identical to English by design.
+  "askTypeNote", "themeLabel", "themeSystem",
 ];
 const residual = Object.entries(STRINGS)
   .filter(([, v]) => v.roman === v.en)
   .map(([k]) => k)
   .sort();
 check(
-  "chrome: roman===en residual is exactly the 39-key documented keep-list",
+  "chrome: roman===en residual is exactly the 42-key documented keep-list",
   JSON.stringify(residual) === JSON.stringify([...KEEP_LIST].sort()),
   `extra: ${residual.filter((k) => !KEEP_LIST.includes(k)).join(",")} | missing: ${KEEP_LIST.filter((k) => !residual.includes(k)).join(",")}`,
 );

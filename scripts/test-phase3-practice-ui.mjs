@@ -63,15 +63,27 @@ check(
   "write effect returns early outside standard mode",
   src.includes('if (mode !== "standard") return;'),
 );
+// UI/UX3 (§E.4) — DELIBERATE assertion update: the standard-mode
+// write payload is now the whole v2 per-subject map, written
+// read-modify-write so other subjects' entries survive; a stored
+// version > 2 is never overwritten. The gate intent (only standard
+// mode writes, pinned above/below) is unchanged.
 check(
-  "standard write payload unchanged (subjectKey/round/seed)",
-  src.includes("safeWrite(PRACTICE_STATE_KEY, JSON.stringify({ subjectKey, round, seed }))"),
+  "standard write payload is the whole v2 map (read-modify-write, version-guarded)",
+  src.includes("entries: { ...stored.entries, [subjectKey]: { round, seed } }") &&
+    src.includes("safeWrite(PRACTICE_STATE_KEY, JSON.stringify(next))") &&
+    src.includes("if (hasUnknownPracticeVersion()) return;"),
 );
 check("write effect depends on mode + standard state", src.includes("}, [mode, subjectKey, round, seed]);"));
+// UI/UX3 (§E.4) — DELIBERATE assertion update: P1 per-subject
+// resume is now implemented (Phase 3 §3 exactly), so the old
+// "NOT implemented" literal is gone by design. Pin the new reality:
+// only standard mode writes, and the write is the per-subject map.
 check(
-  "mode rule documented: only standard writes, P1 resume not implemented",
+  "mode rule documented: only standard writes, per-subject resume implemented",
   src.includes("ONLY standard mode writes PRACTICE_STATE_KEY") &&
-    src.includes("P1 per-subject resume is NOT implemented"),
+    !src.includes("P1 per-subject resume is NOT implemented") &&
+    src.includes("per-subject map"),
 );
 check(
   "revise/adaptive use in-memory round/seed (Date.now() at mount)",
@@ -208,9 +220,16 @@ check(
   "standard new-set still bumps round + fresh seed",
   src.includes("setRound((r) => r + 1)") && src.includes("setSeed(Date.now())"),
 );
+// UI/UX3 (§E.4) — DELIBERATE assertion update: a standard-mode
+// subject change restores that subject's stored round/seed (fresh
+// only when no entry exists, via the resolver); adaptive keeps its
+// in-memory fresh set. Pin both halves.
 check(
-  "subject change still starts a fresh set",
-  src.includes("setSubjectKey(e.target.value)") && src.includes("setRound(0)"),
+  "subject change restores stored round/seed (adaptive still fresh)",
+  src.includes("loadPracticeState(nextKey)") &&
+    src.includes("setRound(resolved.round)") &&
+    src.includes("setSeed(resolved.seed)") &&
+    src.includes("setAltRound(0)"),
 );
 check(
   "no denylisted hardcoded English strings in the page",

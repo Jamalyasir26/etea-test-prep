@@ -168,6 +168,31 @@ const rV6 = importProgress(
 check("v6 file restores ok", rV6.ok === true, rV6.error ?? "");
 check("v6 attempt merged", loadAttempts().some((a) => a.id === "v6-one"));
 
+// 6b. UI/UX3 (§D.2): "system" theme preference round-trips through
+// import (BACKUP_VERSION stays 6 — value domain widened only); an
+// invalid theme value is still not applied.
+store.clear();
+store.set("etea_theme_next", "dark");
+const rSystem = importProgress(
+  JSON.stringify({
+    app: "etea-prep-next",
+    version: 6,
+    attempts: [attempt("v6-system")],
+    preferences: { language: "en", theme: "system" },
+  }),
+);
+check("v6 system-theme file restores ok", rSystem.ok === true, rSystem.error ?? "");
+check("system theme applied on import", store.get("etea_theme_next") === "system", store.get("etea_theme_next"));
+const rBadTheme = importProgress(
+  JSON.stringify({
+    app: "etea-prep-next",
+    version: 6,
+    attempts: [attempt("v6-bad-theme")],
+    preferences: { language: "en", theme: "sepia" },
+  }),
+);
+check("invalid theme value not applied (system kept)", rBadTheme.ok === true && store.get("etea_theme_next") === "system");
+
 // 7. Export -> import round trip (self-consistency).
 store.clear();
 const exported = exportProgress();

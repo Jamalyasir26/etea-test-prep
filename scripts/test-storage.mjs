@@ -179,6 +179,11 @@ check("v5 attempts merged with v4 (no duplicates, no loss)", loadAttempts().leng
 const r6 = importProgress(JSON.stringify({ ...v5, version: 6 }));
 check("v6 file imports OK", r6.ok === true, r6.error ?? "");
 check("v6 import dedupes (attempts still 2)", loadAttempts().length === 2, String(loadAttempts().length));
+// UI/UX3 (§D.2): the widened theme domain — a "system" preference
+// in a backup must be applied on import (previously dropped).
+const rSystem = importProgress(JSON.stringify({ ...v5, version: 6, preferences: { language: "en", theme: "system" } }));
+check("v6 system-theme import OK", rSystem.ok === true, rSystem.error ?? "");
+check("system theme applied to etea_theme_next", store.get("etea_theme_next") === "system", store.get("etea_theme_next"));
 const r7 = importProgress(JSON.stringify({ ...v5, version: 7 }));
 check("v7 file rejected as newer than this build", r7.ok === false && /version 7/i.test(r7.error ?? ""), r7.error ?? "");
 check("Rejected v7 import changed nothing", loadAttempts().length === 2);

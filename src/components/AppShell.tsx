@@ -25,6 +25,7 @@ import {
   safeWrite,
 } from "@/lib/tracking";
 import Footer from "./Footer";
+import AskBar, { askBarVisible } from "./AskBar";
 import Sidebar from "./Sidebar";
 import ShellTopbar from "./ShellTopbar";
 import PwaProvider from "./PwaProvider";
@@ -175,6 +176,18 @@ export default function AppShell({ children }: { children: ReactNode }) {
             <PageFade key={pathname}>{children}</PageFade>
           </main>
           <Footer />
+          {/* UI/UX3 §B.5 — AskBar inside the inert region (inert
+              while the mobile drawer is open) and outside PageFade
+              (its transform would break position:fixed). The in-flow
+              spacer renders only where the bar is visible, so footer
+              text/CTAs scroll clear of the floating pill. */}
+          {askBarVisible(pathname) && (
+            <div
+              aria-hidden="true"
+              style={{ height: "calc(88px + env(safe-area-inset-bottom))" }}
+            />
+          )}
+          <AskBar collapsed={effectiveCollapsed} />
         </div>
       </div>
     </div>

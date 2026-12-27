@@ -299,6 +299,12 @@ export default function QuizRunner({
   const [startTs, setStartTs] = useState(() => Date.now());
   const [deadlineTs, setDeadlineTs] = useState<number | null>(null);
   const [now, setNow] = useState(() => Date.now());
+  // UI/UX3 §E.3 — restart uses an inline two-step confirm, never a
+  // native confirm dialog (a dismissed/suppressed one returned false
+  // silently and the click looked dead). First click arms;
+  // navigating (goTo/choose) or Cancel disarms, so a stale armed
+  // state can never fire later.
+  const [restartArmed, setRestartArmed] = useState(false);
 
   // Step 2b — flag-for-review state (qid -> true), persisted in the
   // version 3 session. Empty until Resume restores it or the user
@@ -637,17 +643,23 @@ export default function QuizRunner({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [secondsLeft, done]);
 
+  // UI/UX3 §E.3 — confirmed restart (second step of the inline
+  // confirm; the button row below arms it). Discards the stored
+  // session, resets the run state, and returns to the pre-start
+  // disclosure screen: a visible, unambiguous change, unlike the old
+  // in-place reset at Q1. No deadline is set here — beginFresh sets
+  // it when the user actually starts again, so no timer runs during
+  // disclosure and auto-submit can never fire there. The save effect
+  // stays gated on `started`, so no fresh session is written until
+  // then. Recorded attempts are untouched.
   function restart() {
-    if (!window.confirm(t("restartConfirm"))) {
-      return;
-    }
+    setRestartArmed(false);
     clearSession(scope);
     submittedRef.current = false;
     shownAtRef.current = {};
     const fresh = Date.now();
     setStartTs(fresh);
     setNow(fresh);
-    setDeadlineTs(timed ? fresh + minutes * 60 * 1000 : null);
     setAnswers({});
     setFirstPass({});
     setRetries([]);
@@ -658,6 +670,9 @@ export default function QuizRunner({
     setPicked(null);
     setRevealed(false);
     setDone(false);
+    setStoredCheck({ status: "none", session: null });
+    setDeadlineTs(null);
+    setStarted(false);
   }
 
   if (total === 0) return <p>{t("noQuestions")}</p>;
@@ -1021,6 +1036,7 @@ export default function QuizRunner({
   const pickedCorrect = picked !== null && picked === q.correctIndex;
 
   function choose(i: number) {
+    setRestartArmed(false);
     const qid = q.question.id;
     if (mode === "practice" && revealed) return; // go Back first to retry
     const nowMs = Date.now();
@@ -1043,6 +1059,7 @@ export default function QuizRunner({
   }
 
   function goTo(n: number) {
+    setRestartArmed(false);
     setIdx(n);
     setPicked(answers[prepared[n].question.id] ?? null);
     setRevealed(false);
@@ -1290,9 +1307,23 @@ export default function QuizRunner({
         >
           {flags[q.question.id] ? t("flaggedButton") : t("flagButton")}
         </button>
-        <button className="secondary" onClick={restart}>
-          {t("restartButton")}
-        </button>
+        {restartArmed ? (
+          <>
+            <span role="alert" style={{ flexBasis: "100%" }}>
+              {t("restartConfirm")}
+            </span>
+            <button className="secondary" onClick={restart}>
+              {t("restartConfirmAction")}
+            </button>
+            <button className="secondary" onClick={() => setRestartArmed(false)}>
+              {t("cancel")}
+            </button>
+          </>
+        ) : (
+          <button className="secondary" onClick={() => setRestartArmed(true)}>
+            {t("restartButton")}
+          </button>
+        )}
       </div>
       <p className="muted">
         {t("firstPassSoFar")} {firstPassCount} {t("correctCount")}

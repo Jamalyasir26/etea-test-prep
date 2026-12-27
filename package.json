@@ -101,6 +101,7 @@
     "test:phase4organize": "node scripts/test-phase4-organize.mjs",
     "test:uiux": "node scripts/test-uiux.mjs",
     "test:uiux2": "node scripts/test-uiux2.mjs",
+    "test:uiux3": "node scripts/test-uiux3.mjs",
     "test:idiomaticurdu": "node scripts/test-idiomatic-urdu.mjs"
   },
   "version": "3.0.0"
